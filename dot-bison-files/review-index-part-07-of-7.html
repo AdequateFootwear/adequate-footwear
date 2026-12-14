@@ -1,0 +1,176 @@
+<!-- Review copy: lines 5616-5790 of dot-bison-files/index.html, split so Copilot can review it. Not served. -->
+  $('mp-out').addEventListener('click', () => zoomAt(W() / 2, H() / 2, 1 / 1.6));
+  $('mp-fit').addEventListener('click', fit);
+  $('mp-op').addEventListener('input', schedule);
+  const loads = []; // for each of the other map files, which tick of its box is the latest
+  panel.querySelectorAll('.bf-over input[type=checkbox]').forEach((box) => box.addEventListener('change', async () => {
+    const i = +box.dataset.o, o = others[i], why = $(`mp-why-${i}`);
+    const mine = layers.filter((l) => l.entry === o), req = loads[i] = (loads[i] || 0) + 1;
+    if (!box.checked) { if (why.textContent === 'Reading…') why.hidden = true; mine.forEach((l) => { l.on = false; }); if (sel) sel = sel.filter((h) => h.L.entry !== o); legend(); schedule(); return; }
+    if (mine.length) { mine.forEach((l) => { l.on = true; }); legend(); schedule(); return; }
+    why.hidden = false; why.textContent = 'Reading…';
+    let src;
+    const stale = () => !live(tok) || loads[i] !== req;
+    try { if (curOpts.readEntry) { await curOpts.readEntry(o); if (stale()) return; } src = await mapSource(o, nameReader('map', o.name)); } catch (err) { if (stale()) return; why.textContent = `Can’t be drawn: ${reasonOf(err)}`; box.checked = false; return; }
+    if (stale()) return;
+    const msgs = [];
+    let added = 0;
+    for (const L of src) { const d = prep(o, L); if (d.why) msgs.push(`${L.label ? `Table “${L.label}”: ` : ''}${d.why}`); else { layers.push(d); added++; } }
+    why.textContent = msgs.join(' ');
+    why.hidden = !msgs.length;
+    if (!added) box.checked = false;
+    legend(); schedule();
+  }));
+  const ro = new ResizeObserver(schedule); ro.observe(cv);
+  cleanup = () => { ro.disconnect(); cancelAnimationFrame(raf); };
+  schedule();
+}
+
+/* ---------- the Listen and Watch views: this browser's own player ---------- */
+/* What each error code means, as the HTML standard defines it; nothing more is guessed. */
+const MEDIA_ERRORS = {
+  1: ['MEDIA_ERR_ABORTED', 'that reading the file was stopped before it finished'],
+  2: ['MEDIA_ERR_NETWORK', 'an error while reading the file'],
+  3: ['MEDIA_ERR_DECODE', 'an error while decoding it'],
+  4: ['MEDIA_ERR_SRC_NOT_SUPPORTED', 'that the file, or its format, isn’t one it can play'],
+};
+function mediaWhy(err) {
+  if (!err) return 'This browser can’t play the file, and it gives no reason.';
+  const [name, says] = MEDIA_ERRORS[err.code] || ['', ''];
+  const msg = err.message ? String(err.message).trim() : '';
+  return `This browser can’t play the file. It reports ${says || 'an error'} (error code ${String(err.code)}${name ? ', ' + name : ''})${msg ? `, with the message “${msg}”` : ''}.`;
+}
+function lengthText(d) { // '2 min 05 s (125.373 seconds)', from the length the browser reports
+  if (d === Infinity) return 'This browser reports no fixed length for it.';
+  if (!isFinite(d)) return 'This browser reports no length for it.';
+  const exact = d.toLocaleString('en-US', { maximumFractionDigits: 3 }), secs = `${exact} second${exact === '1' ? '' : 's'}`;
+  if (d < 60) return `Length: ${secs}.`;
+  const t = Math.round(d), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60, two = (n) => String(n).padStart(2, '0');
+  return `Length: ${h ? `${fmtInt(h)} h ${two(m)} min` : `${m} min`} ${two(s)} s (${secs}).`;
+}
+function renderMedia(e, panel, tok, video) {
+  const u8 = bytesOf(e);
+  if (!u8.length) { panel.innerHTML = failNote(e, 'The file is empty, so there is nothing to play.'); return; }
+  // one copy of the bytes for the player, made the first time and kept for the file, so going back
+  // to this view doesn't need a second copy of a big file (the name alone gives its media type)
+  const s = st(e);
+  if (!s.mediaUrl) s.mediaUrl = URL.createObjectURL(new Blob([u8], { type: AUDIO_TYPES[extOf(e.name)] || VIDEO_TYPES[extOf(e.name)] || '' }));
+  const url = s.mediaUrl;
+  const tag = video ? 'video' : 'audio';
+  // no autoplay, only the length is read until the person presses play, and it stays on this device
+  panel.innerHTML = `<div class="bf-media${video ? ' vid' : ''}"><${tag} id="av-el" controls preload="metadata"${video ? ' playsinline' : ''} disableremoteplayback aria-label="${esc(`The ${video ? 'video' : 'sound'} in ${e.name}`)}" aria-describedby="av-meta"></${tag}></div>
+    <p class="bf-meta" id="av-meta" aria-live="polite">Reading the length…</p>`;
+  const el = $('av-el'), meta = $('av-meta');
+  let done = false;
+  const stop = () => { // pause and let go of the file; its address is freed by forget
+    if (done) return;
+    done = true;
+    try { el.pause(); el.removeAttribute('src'); el.load(); } catch (err) { /* already stopped */ }
+  };
+  cleanup = stop;
+  const describe = () => {
+    if (!live(tok) || done) return;
+    let t = lengthText(el.duration);
+    if (video) t += el.videoWidth && el.videoHeight ? ` Picture: ${fmtInt(el.videoWidth)} × ${fmtInt(el.videoHeight)} pixels.` : ' This browser reports no picture in it.';
+    if (meta.textContent !== t) meta.textContent = t;
+  };
+  el.addEventListener('loadedmetadata', describe);
+  el.addEventListener('durationchange', () => { if (el.readyState >= 1) describe(); });
+  if (video) el.addEventListener('resize', () => { if (el.readyState >= 1) describe(); });
+  el.addEventListener('error', () => {
+    if (!live(tok) || done) return;
+    const why = mediaWhy(el.error);
+    stop();
+    panel.innerHTML = failNote(e, why);
+  });
+  el.src = url;
+}
+
+const RENDER = { text: renderText, bytes: renderBytes, table: renderTable, tables: renderTables, map: renderMap, picture: renderPicture, contents: renderContents, code: renderCode, formatted: renderFormatted,
+  listen: (e, panel, tok) => renderMedia(e, panel, tok, false), watch: (e, panel, tok) => renderMedia(e, panel, tok, true) };
+
+return {
+  viewsFor, allViews, labelOf, resolve, open, forget,
+  readers: R, helpers: { esc, fmtInt, plural, hex2: HEX2, reasonOf, utf8Len, extOf },
+};
+}
+const FV = fileViewer({ SQ, PQ, FM });
+
+/* ---------- small helpers ---------- */
+const $ = (id) => document.getElementById(id);
+const { esc, plural } = FV.helpers;
+
+/* ---------- the files, decoded only when first opened ---------- */
+const coll = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
+const entries = FILES.map((f) => {
+  const b64 = String(f.b64 || ''), pad = b64.endsWith('==') ? 2 : b64.endsWith('=') ? 1 : 0;
+  return { name: String(f.name), b64, size: b64.length ? b64.length / 4 * 3 - pad : 0, u8: null, get bytes() { return bytesOf(this); } };
+}).sort((a, b) => coll.compare(a.name, b.name) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+function bytesOf(e) {
+  if (!e.u8) {
+    const bin = atob(e.b64), u = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    e.u8 = u; e.b64 = '';
+  }
+  return e.u8;
+}
+
+/* ---------- remembering the open file and view ---------- */
+const KEY = 'dot-bison-files:v1';
+let prefs = {};
+try { const p = JSON.parse(localStorage.getItem(KEY) || '{}'); if (p && typeof p === 'object') prefs = p; } catch (err) { /* storage unavailable */ }
+function savePrefs() { try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch (err) { /* storage unavailable */ } }
+function setHash(e, view) {
+  const h = '#' + encodeURIComponent(e.name) + (view && view !== FV.viewsFor(e.name)[0] ? ':' + view : '');
+  try { if (location.hash !== h) history.replaceState(null, '', h); } catch (err) { /* some frames don't allow it */ }
+}
+function readHash() {
+  const h = location.hash.slice(1);
+  if (!h) return null;
+  const i = h.lastIndexOf(':');
+  try { return { name: decodeURIComponent(i >= 0 ? h.slice(0, i) : h), view: i >= 0 ? h.slice(i + 1) : null }; } catch (err) { return null; }
+}
+
+/* ---------- panel 1: the list of files ---------- */
+const list = $('bf-list');
+if (!entries.length) list.innerHTML = '<li class="help">No files are built into this copy of the page.</li>';
+else list.innerHTML = entries.map((e, i) => `<li><button type="button" class="bf-file" data-i="${i}" aria-current="false"><span class="bf-fn">${esc(e.name)}</span><span class="bf-fs">${esc(plural(e.size, 'byte'))}</span></button></li>`).join('');
+$('bf-files-help').textContent = entries.length ? `${plural(entries.length, 'file')}, listed by name. Choose one to open it in the viewer below.` : '';
+list.addEventListener('click', (ev) => {
+  const b = ev.target.closest('.bf-file'); if (!b) return;
+  const e = entries[+b.dataset.i];
+  openFile(e, e === cur ? curView : null, { focus: true });
+});
+
+/* ---------- panel 2: the viewer, from the shared core ---------- */
+let cur = null, curView = null;
+function openFile(e, view, opts) {
+  cur = e;
+  list.querySelectorAll('.bf-file').forEach((b) => b.setAttribute('aria-current', String(entries[+b.dataset.i] === e)));
+  $('bf-empty').hidden = true; $('bf-open').hidden = false;
+  const focus = !!(opts && opts.focus);
+  FV.open($('bf-open'), e, {
+    initialView: view, otherEntries: entries, settings: prefs, onSettingsChange: savePrefs, focus, scrollTo: focus ? $('viewer') : null,
+    onViewChange: (v) => { curView = v; prefs.file = e.name; prefs.view = v; savePrefs(); setHash(e, v); },
+  });
+}
+
+/* ---------- start: a linked view first, then the one open last time ---------- */
+function fromHash(scroll) {
+  const h = readHash();
+  const e = h && entries.find((x) => x.name === h.name);
+  if (!e) return false;
+  openFile(e, h.view, {});
+  if (scroll) $('viewer').scrollIntoView({ block: 'start' });
+  return true;
+}
+window.addEventListener('hashchange', () => { const h = readHash(); if (h && (!cur || h.name !== cur.name || (h.view || FV.viewsFor(cur.name)[0]) !== curView)) fromHash(true); });
+if (!fromHash(true)) {
+  const e = typeof prefs.file === 'string' && entries.find((x) => x.name === prefs.file);
+  if (e) openFile(e, prefs.view, {});
+}
+})();
+</script>
+</body>
+</html>
+

@@ -70,7 +70,7 @@ body{
 button,input,textarea,select{font:inherit;color:inherit}
 ::placeholder{color:var(--muted);opacity:1} /* browsers default to a pale grey that fails 4.5:1 */
 :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-::selection{background:var(--accent-soft)}
+::selection{background:var(--accent-soft);color:var(--ink)}
 .mono,.num{font-family:"IBM Plex Mono","SFMono-Regular",Menlo,Consolas,monospace}
 .wrap{max-width:var(--page);margin:0 auto;padding:24px 16px 64px}
 var{overflow-wrap:anywhere}
@@ -1271,6 +1271,9 @@ onmessage=function(ev){const m=ev.data;try{
     });
     return function run(o){
       const { p, g, h, sym, hSym } = o; const G = o.gSym || 'g';
+      // an "anyway" holds only for the numbers it was pressed for: once they change (or the boxes are cleared), ask again
+      if (forcedF && forcedF !== (o.pOk ? (p - 1n).toString() : '')) forcedF = '';
+      if (forced && forced !== (o.pOk && o.gOk && o.hOk ? [p, g, h].join(':') : '')) forced = '';
       $('#h4-s').innerHTML = `Find <var>${sym}</var> from <var>${hSym} = ${G}<sup>${sym}</sup> mod p</var>`;
       $('#lead4').innerHTML = o.lead;
       /* Step 3 */

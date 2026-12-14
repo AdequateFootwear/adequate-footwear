@@ -70,7 +70,7 @@ body{
 button,input,textarea,select{font:inherit;color:inherit}
 ::placeholder{color:var(--muted);opacity:1} /* browsers default to a pale grey that fails 4.5:1 */
 :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-::selection{background:var(--accent-soft)}
+::selection{background:var(--accent-soft);color:var(--ink)}
 .mono,.num{font-family:"IBM Plex Mono","SFMono-Regular",Menlo,Consolas,monospace}
 .wrap{max-width:var(--page);margin:0 auto;padding:24px 16px 64px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -465,7 +465,7 @@ ul.plist button[aria-current]{background:var(--accent-soft);box-shadow:inset 4px
 @media (max-width:700px){.viewer{grid-template-columns:minmax(0,1fr)}}
 .stage{position:relative;aspect-ratio:1/1;width:100%;border:1px solid var(--line);border-radius:12px;background:radial-gradient(circle at 50% 40%,var(--surface) 0%,var(--surface-2) 78%);overflow:hidden}
 #cv{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
-#cv[hidden]{display:none}
+#cv[hidden],.vctl[hidden]{display:none}
 #cv:active{cursor:grabbing}
 #cv:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}
 .nogl{padding:16px;color:var(--muted)}
@@ -1062,9 +1062,13 @@ function qmat(q) {
   const [x, y, z, w] = q;
   return [1 - 2 * (y * y + z * z), 2 * (x * y + z * w), 2 * (x * z - y * w), 0, 2 * (x * y - z * w), 1 - 2 * (x * x + z * z), 2 * (y * z + x * w), 0, 2 * (x * z + y * w), 2 * (y * z - x * w), 1 - 2 * (x * x + y * y), 0, 0, 0, 0, 1];
 }
+function noGL() { // no 3D view: say so, and put away the controls that only work on it
+  $('nogl').hidden = false; cv.hidden = true;
+  const ctl = cv.closest('.viewer').querySelector('.vctl'); if (ctl) ctl.hidden = true;
+}
 function initGL() {
   try { gl = cv.getContext('webgl', { antialias: true, alpha: true }) || cv.getContext('experimental-webgl'); } catch (e) { gl = null; }
-  if (!gl) { $('nogl').hidden = false; cv.hidden = true; return; }
+  if (!gl) return noGL();
   const vs = `attribute vec3 p;attribute vec3 n;attribute vec3 c;uniform mat4 M;uniform mat4 P;uniform float mir;uniform float ps;varying vec3 vn;varying vec3 vc;
 void main(){vec3 q=vec3(p.x*mir,p.y,p.z);vn=mat3(M)*vec3(n.x*mir,n.y,n.z);vc=c;gl_Position=P*(M*vec4(q,1.0));gl_PointSize=ps;}`;
   const fs = `precision mediump float;varying vec3 vn;varying vec3 vc;uniform float uflat;
@@ -1073,7 +1077,7 @@ void main(){vec3 nn=normalize(vn);float d=abs(dot(nn,normalize(vec3(0.35,0.55,0.
   prog = gl.createProgram();
   gl.attachShader(prog, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, fs));
   gl.linkProgram(prog);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { gl = null; $('nogl').hidden = false; cv.hidden = true; return; }
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { gl = null; return noGL(); }
   gl.useProgram(prog);
   ['tri', 'line', 'pt'].forEach((k) => { buf[k] = { p: gl.createBuffer(), n: gl.createBuffer(), c: gl.createBuffer() }; });
   gl.enable(gl.DEPTH_TEST);
@@ -1353,8 +1357,10 @@ function digitsOut() {
 }
 ['h-dig', 'h-ns', 'h-ew'].forEach((id) => $(id).addEventListener(id === 'h-dig' ? 'input' : 'change', digitsOut));
 function convOut() {
-  const t = $('h-conv').value.trim();
-  const hs = (t.toUpperCase().match(/[NSEW]/g) || []);
+  // an "s" straight after the number that follows a minutes mark ("51m 29s") is a seconds mark, not south
+  const t = $('h-conv').value.trim().replace(/(\d\s*m\s*\d+(?:[.,]\d+)?)\s*s(?!\p{L})/giu, '$1″');
+  // a hemisphere is a word on its own: N, S, E or W (or North, South, East, West), never a letter inside a word
+  const hs = (t.match(/\p{L}+/gu) || []).map((w) => w.toUpperCase()).filter((w) => /^(N|S|E|W|NORTH|SOUTH|EAST|WEST)$/.test(w)).map((w) => w[0]);
   // here an E is always east, so numbers are read without exponents; a point straight after a number (as when
   // "48.85,2.35" or ".5,2.35" becomes "48.85.2.35" or ".5.2.35") ends that number rather than starting the next
   // one as ".2", and a point straight after a letter (N.12, lat.12.5) is an abbreviation's, not the start of a number
@@ -1366,6 +1372,7 @@ function convOut() {
   else if (nums.length === 6) { lat = sg(nums[0]) * (Math.abs(nums[0]) + nums[1] / 60 + nums[2] / 3600); lon = sg(nums[3]) * (Math.abs(nums[3]) + nums[4] / 60 + nums[5] / 3600); }
   let out = '', bad = '';
   if (!t) out = '';
+  else if (hs.length > 2 || (hs.length === 2 && !('NS'.includes(hs[0]) && 'EW'.includes(hs[1])))) bad = 'Give at most one N or S for the latitude, then one E or W for the longitude. For seconds, write ″ or put an m after the minutes (51m 29s).';
   else if (lat === null) bad = 'Give two numbers (decimal degrees), four (degrees and minutes) or six (degrees, minutes, seconds).';
   else if (nums.length > 2 && nums.some((x, i) => i % (nums.length / 2) > 0 && (x < 0 || Object.is(x, -0) || x >= 60))) bad = 'Minutes and seconds go from 0 to just under 60, with no minus sign. Put a minus on the degrees, or use N, S, E or W.';
   else {

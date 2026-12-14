@@ -70,7 +70,7 @@ body{
 button,input,textarea,select{font:inherit;color:inherit}
 ::placeholder{color:var(--muted);opacity:1} /* browsers default to a pale grey that fails 4.5:1 */
 :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-::selection{background:var(--accent-soft)}
+::selection{background:var(--accent-soft);color:var(--ink)}
 .mono,.num{font-family:"IBM Plex Mono","SFMono-Regular",Menlo,Consolas,monospace}
 .wrap{max-width:var(--page);margin:0 auto;padding:24px 16px 64px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -860,7 +860,7 @@ input[aria-invalid="true"]{border-color:var(--error)}
       <p class="help" id="ip-north-away" hidden>North is set under “School”, at the top of this step.</p>
       <div class="ip-northhome" id="ip-north-home"><div class="ip-north" id="ip-north-box">
         <div class="ip-dial-wrap">
-          <svg id="ip-dial" class="ip-dial" viewBox="-60 -60 120 120" tabindex="0" role="slider" aria-label="North on the plan" aria-valuemin="0" aria-valuemax="359" aria-valuenow="0" aria-valuetext="North points to the top of the plan (0°)">
+          <svg id="ip-dial" class="ip-dial" viewBox="-60 -60 120 120" tabindex="0" role="slider" aria-label="North on the plan" aria-valuemin="0" aria-valuemax="359.9" aria-valuenow="0" aria-valuetext="North points to the top of the plan (0°)">
             <circle r="54" class="ip-dial-face"/>
             <g class="ip-dial-ticks"></g>
             <g id="ip-needle" class="ip-needle"><path class="n" d="M0 -46 L7 0 L-7 0 Z"/><path class="s" d="M0 46 L7 0 L-7 0 Z"/><circle r="4" class="hub"/><text y="-26" class="ip-dial-n">N</text></g>
@@ -1348,7 +1348,10 @@ function doorKey(c, r) { // front-door method: the door wall holds Knowledge, Ca
   }
   return 'C';
 }
-function squareKey(c, r) { // compass method, nine squares: each outer square takes the direction it lies closest to
+function squareKey(c, r) { // compass method, nine squares: the eight outer squares take the eight directions, one each
+  // Measured on the grid's rows and columns rather than its drawn shape on purpose: a square's own nearest direction on a
+  // long room could give two squares one direction and leave another out. Fitting the eight directions to the drawn
+  // shape, one per square, gives the same answer as this for every bearing and shape checked.
   if (c === 1 && r === 1) return 'C';
   return sector(screenAngle(c - 1, r - 1) - S.north);
 }
@@ -1845,7 +1848,19 @@ function readRoom(explain = true) {
 }
 function refreshProbeText() { if (S.probe) { const k0 = S.area; probe(S.probe.x, S.probe.y, S.intent !== '' || S.item !== '' || (S.area !== null && S.area !== S.markerArea)); if (!areaAt(S.probe.x, S.probe.y) && k0) { S.area = k0; showCard(k0); } } }
 ROOM_IDS.forEach((id) => { $(id).addEventListener('input', () => readRoom(false)); $(id).addEventListener('change', () => readRoom(true)); });
-$('ip-unit').addEventListener('change', () => { S.unit = $('ip-unit').value; drawPlan(); if (S.probe) refreshProbeText(); save(); });
+$('ip-unit').addEventListener('change', () => {
+  // a sample plan has a real size, so its lengths change with the unit; the solver's own room keeps its numbers and only its label changes
+  const kOf = (u) => (u === 'ft' ? 3.28084 : 1), f = curPlan() ? kOf($('ip-unit').value) / kOf(S.unit) : 1;
+  S.unit = $('ip-unit').value;
+  if (f !== 1) {
+    S.W = r3(S.W * f); S.D = r3(S.D * f); S.dpos = r3(S.dpos * f); S.dw = r3(S.dw * f);
+    if (S.grid) S.grid = { x: S.grid.x * f, y: S.grid.y * f, w: S.grid.w * f, h: S.grid.h * f };
+    if (S.probe) S.probe = { x: S.probe.x * f, y: S.probe.y * f };
+    $('ip-w').value = fmt(S.W); $('ip-d').value = fmt(S.D); $('ip-dpos').value = fmt(S.dpos); $('ip-dw').value = fmt(S.dw);
+    syncGridInputs();
+  }
+  drawPlan(); if (S.probe) refreshProbeText(); save();
+});
 $('ip-dwall').addEventListener('change', () => setWall($('ip-dwall').value));
 function doorLabel() { $('ip-dpos-lbl').textContent = (S.dwall === 'top' || S.dwall === 'bottom') ? 'Door starts this far from the left corner' : 'Door starts this far from the top corner'; }
 // the room settings' heading: north is set there for the Black Hat school, and next to the school for the compass school
@@ -1878,7 +1893,7 @@ const dial = $('ip-dial');
 function setNorth(v, fromInput) {
   v = mod(Math.round(v * 10) / 10, 360); S.north = v;
   $('ip-needle').setAttribute('transform', `rotate(${v})`);
-  dial.setAttribute('aria-valuenow', String(Math.round(v)));
+  dial.setAttribute('aria-valuenow', String(r3(v))); // the bearing as set, to a tenth of a degree like S.north, so 359.95 reads 0 and 359.9 stays within the 359.9 maximum
   const side = ['top', 'upper right', 'right', 'lower right', 'bottom', 'lower left', 'left', 'upper left'][mod(Math.round(v / 45), 8)];
   dial.setAttribute('aria-valuetext', `North points ${fmt(v)}° clockwise from the top of the plan, toward its ${side}`);
   if (!fromInput) $('ip-north').value = fmt(v);
@@ -1924,23 +1939,25 @@ function readGrid(explain) {
 GRID_IDS.forEach((id) => { $(id).addEventListener('input', () => readGrid(false)); $(id).addEventListener('change', () => readGrid(true)); });
 $('ip-gfit').addEventListener('click', () => { S.grid = null; fieldsWhy('ip-grid-why', GRID_IDS, [], true); syncGridInputs(); drawPlan(); refreshProbeText(); save(); });
 $('ip-lock').addEventListener('change', () => { S.lock = $('ip-lock').checked; drawGrid(); save(); });
+let imgReq = 0; // the latest picture asked for: a picture that finishes loading after another choice, or after Remove, is dropped
 $('ip-file').addEventListener('change', () => {
   const f = $('ip-file').files && $('ip-file').files[0]; $('ip-img-why').textContent = '';
   if (!f) return;
-  const url = URL.createObjectURL(f), im = new Image();
+  const req = ++imgReq, url = URL.createObjectURL(f), im = new Image();
   im.onload = () => {
+    if (req !== imgReq) { URL.revokeObjectURL(url); return; }
     if (img) URL.revokeObjectURL(img.url);
     img = { url, w: im.naturalWidth || 1, h: im.naturalHeight || 1, name: f.name };
     $('ip-img-name').textContent = `Showing ${f.name} (${img.w} × ${img.h} pixels), stretched to the room’s width.`;
     $('ip-imgmatch').disabled = false; $('ip-imgclear').disabled = false;
     drawPlan();
   };
-  im.onerror = () => { URL.revokeObjectURL(url); $('ip-img-why').textContent = `This browser couldn’t open ${f.name} as a picture.`; };
+  im.onerror = () => { URL.revokeObjectURL(url); if (req !== imgReq) return; $('ip-img-why').textContent = `This browser couldn’t open ${f.name} as a picture.`; };
   im.src = url;
   $('ip-file').value = '';
 });
 $('ip-imgmatch').addEventListener('click', () => { if (!img) return; $('ip-d').value = fmt(S.W * img.h / img.w); readRoom(); });
-$('ip-imgclear').addEventListener('click', () => { if (img) URL.revokeObjectURL(img.url); img = null; $('ip-img-name').textContent = ''; $('ip-imgmatch').disabled = true; $('ip-imgclear').disabled = true; drawPlan(); });
+$('ip-imgclear').addEventListener('click', () => { imgReq++; if (img) URL.revokeObjectURL(img.url); img = null; $('ip-img-name').textContent = ''; $('ip-imgmatch').disabled = true; $('ip-imgclear').disabled = true; drawPlan(); });
 $('ip-imgop').addEventListener('input', () => { S.imgop = +$('ip-imgop').value; drawImage(); save(); });
 $('ip-showroom').addEventListener('change', () => { S.showRoom = $('ip-showroom').checked; drawRoom(); save(); });
 $('ip-showsketch').addEventListener('change', () => { S.showSketch = $('ip-showsketch').checked; drawSketch(); drawGrid(); syncPicker(); save(); });

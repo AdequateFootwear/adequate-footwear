@@ -70,7 +70,7 @@ body{
 button,input,textarea,select{font:inherit;color:inherit}
 ::placeholder{color:var(--muted);opacity:1} /* browsers default to a pale grey that fails 4.5:1 */
 :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-::selection{background:var(--accent-soft)}
+::selection{background:var(--accent-soft);color:var(--ink)}
 .mono,.num{font-family:"IBM Plex Mono","SFMono-Regular",Menlo,Consolas,monospace}
 .wrap{max-width:var(--page);margin:0 auto;padding:24px 16px 64px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -465,7 +465,7 @@ ul.plist button[aria-current]{background:var(--accent-soft);box-shadow:inset 4px
 @media (max-width:700px){.viewer{grid-template-columns:minmax(0,1fr)}}
 .stage{position:relative;aspect-ratio:1/1;width:100%;border:1px solid var(--line);border-radius:12px;background:radial-gradient(circle at 50% 40%,var(--surface) 0%,var(--surface-2) 78%);overflow:hidden}
 #cv{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
-#cv[hidden]{display:none}
+#cv[hidden],.vctl[hidden]{display:none}
 #cv:active{cursor:grabbing}
 #cv:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}
 .nogl{padding:16px;color:var(--muted)}
@@ -495,6 +495,7 @@ dl.flist{margin:0}
 .foldstage{position:relative;aspect-ratio:1/1;width:100%;border:1px solid var(--line);border-radius:12px;background:radial-gradient(circle at 50% 40%,var(--surface) 0%,var(--surface-2) 78%);overflow:hidden}
 .foldstage canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
 .foldstage canvas:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}
+.foldstage canvas[hidden]{display:none}
 .foldlabels{position:absolute;inset:0;pointer-events:none}
 .flabel{position:absolute;transform:translate(-50%,-50%);font:600 14px "IBM Plex Mono",monospace;color:var(--ink);background:var(--surface);border:1px solid var(--line-strong);border-radius:4px;padding:0 4px;white-space:nowrap;max-width:7em;overflow:hidden;text-overflow:ellipsis}
 .slider{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--ink-2)}
@@ -689,7 +690,7 @@ input.hin.wide{width:min(100%,18em)}
         <p class="nogl pA-nogl" id="pA-nogl" hidden>This browser can't draw the 3D view, but the flat net and the facts are below.</p>
       </div>
       <div class="vctl">
-        <label class="slider" for="pA-t">Folded <input type="range" id="pA-t" min="0" max="100" step="1" value="0"> <output id="pA-tv" for="pA-t" aria-live="off">0&nbsp;%</output></label>
+        <label class="slider" for="pA-t" id="pA-slider">Folded <input type="range" id="pA-t" min="0" max="100" step="1" value="0"> <output id="pA-tv" for="pA-t" aria-live="off">0&nbsp;%</output></label>
         <div class="btnrow">
           <button type="button" class="btn quiet" id="pA-play">Play</button>
           <button type="button" class="btn quiet" id="pA-reset">Reset view</button>
@@ -698,7 +699,7 @@ input.hin.wide{width:min(100%,18em)}
         </div>
         <p class="count" id="pA-which" aria-live="polite"></p>
         <div class="legend3" id="pA-legend" role="list" aria-label="Face colours"></div>
-        <p class="help">Drag the slider, or press Play, to fold the net up. Face 1 stays put and the others fold up from it. Drag the 3D view to turn it, or click it and use the arrow keys.</p>
+        <p class="help" id="pA-help3d">Drag the slider, or press Play, to fold the net up. Face 1 stays put and the others fold up from it. Drag the 3D view to turn it, or click it and use the arrow keys.</p>
       </div>
     </div>
     <h3>The flat net</h3>
@@ -750,9 +751,9 @@ input.hin.wide{width:min(100%,18em)}
           <p class="nogl" id="pB-nogl" hidden>This browser can’t draw the 3D view, but the result and the lists still work.</p>
         </div>
         <div class="vctl">
-          <label class="slider">Fold <input type="range" id="pB-t" min="0" max="100" step="1" value="100"></label>
-          <div class="btnrow"><button type="button" class="btn quiet" id="pB-play">Fold it up</button><button type="button" class="btn quiet" id="pB-reset">Reset view</button></div>
-          <p class="help">Drag to turn it, or click it and use the arrow keys. Tap <b>+</b> to copy a line to your notepad.</p>
+          <label class="slider" id="pB-slider">Fold <input type="range" id="pB-t" min="0" max="100" step="1" value="100"></label>
+          <div class="btnrow" id="pB-btns"><button type="button" class="btn quiet" id="pB-play">Fold it up</button><button type="button" class="btn quiet" id="pB-reset">Reset view</button></div>
+          <p class="help"><span id="pB-drag">Drag to turn it, or click it and use the arrow keys. </span>Tap <b>+</b> to copy a line to your notepad.</p>
           <h4 class="pB-h4">Opposite faces</h4>
           <div id="pB-opp"></div>
           <details class="pB-nbd" id="pB-nbd"><summary>Each face’s neighbours</summary><dl class="flist" id="pB-nb"></dl></details>
@@ -1403,7 +1404,10 @@ function partA_init() {
   try { const v = localStorage.getItem(pA_KEY); if (v && pA_list.some((s) => s.id === v)) last = v; } catch (e) { /* storage blocked */ }
   sel.value = last;
   pA_view = makeFoldView($('pA-cv'), $('pA-labels'), pA_vopts);
-  if (!pA_view.ok) $('pA-nogl').hidden = false;
+  if (!pA_view.ok) { // no 3D view: say so, and put away what only works on it (Another net and Face numbers still change the flat net)
+    $('pA-nogl').hidden = false;
+    ['pA-cv', 'pA-slider', 'pA-play', 'pA-reset', 'pA-help3d'].forEach((id) => { $(id).hidden = true; });
+  }
   sel.addEventListener('change', () => { pA_pick(sel.value); try { localStorage.setItem(pA_KEY, sel.value); } catch (e) { /* storage blocked */ } });
   $('pA-t').addEventListener('input', () => { pA_stop(); pA_setT(Number($('pA-t').value) / 100); });
   $('pA-play').addEventListener('click', () => { if (pA_playing) pA_stop(); else pA_play(); });
@@ -1920,7 +1924,10 @@ function partB_init() {
     pB_say(`${p.name} loaded.`);
   });
   pB_view = makeFoldView($('pB-cv'), $('pB-ov'));
-  if (!pB_view.ok) { $('pB-nogl').hidden = false; $('pB-cv').hidden = true; }
+  if (!pB_view.ok) { // no 3D view: say so, and put away what only works on it (the opposite faces and neighbours stay)
+    $('pB-nogl').hidden = false;
+    ['pB-cv', 'pB-slider', 'pB-btns', 'pB-drag'].forEach((id) => { $(id).hidden = true; });
+  }
   // grid type, target solid, tap mode
   const setType = (t) => { if (pB_st.type === t) return; pB_stop(); pB_st.type = t; pB_refresh(); $('pB-preset').value = ''; $('pB-clue').hidden = true; };
   $('pB-sq').addEventListener('click', () => setType('sq'));
@@ -2787,8 +2794,10 @@ function digitsOut() {
 }
 ['h-dig', 'h-ns', 'h-ew'].forEach((id) => $(id).addEventListener(id === 'h-dig' ? 'input' : 'change', digitsOut));
 function convOut() {
-  const t = $('h-conv').value.trim();
-  const hs = (t.toUpperCase().match(/[NSEW]/g) || []);
+  // an "s" straight after the number that follows a minutes mark ("51m 29s") is a seconds mark, not south
+  const t = $('h-conv').value.trim().replace(/(\d\s*m\s*\d+(?:[.,]\d+)?)\s*s(?!\p{L})/giu, '$1″');
+  // a hemisphere is a word on its own: N, S, E or W (or North, South, East, West), never a letter inside a word
+  const hs = (t.match(/\p{L}+/gu) || []).map((w) => w.toUpperCase()).filter((w) => /^(N|S|E|W|NORTH|SOUTH|EAST|WEST)$/.test(w)).map((w) => w[0]);
   // here an E is always east, so numbers are read without exponents; a point straight after a number (as when
   // "48.85,2.35" or ".5,2.35" becomes "48.85.2.35" or ".5.2.35") ends that number rather than starting the next
   // one as ".2", and a point straight after a letter (N.12, lat.12.5) is an abbreviation's, not the start of a number
@@ -2800,6 +2809,7 @@ function convOut() {
   else if (nums.length === 6) { lat = sg(nums[0]) * (Math.abs(nums[0]) + nums[1] / 60 + nums[2] / 3600); lon = sg(nums[3]) * (Math.abs(nums[3]) + nums[4] / 60 + nums[5] / 3600); }
   let out = '', bad = '';
   if (!t) out = '';
+  else if (hs.length > 2 || (hs.length === 2 && !('NS'.includes(hs[0]) && 'EW'.includes(hs[1])))) bad = 'Give at most one N or S for the latitude, then one E or W for the longitude. For seconds, write ″ or put an m after the minutes (51m 29s).';
   else if (lat === null) bad = 'Give two numbers (decimal degrees), four (degrees and minutes) or six (degrees, minutes, seconds).';
   else if (nums.length > 2 && nums.some((x, i) => i % (nums.length / 2) > 0 && (x < 0 || Object.is(x, -0) || x >= 60))) bad = 'Minutes and seconds go from 0 to just under 60, with no minus sign. Put a minus on the degrees, or use N, S, E or W.';
   else {

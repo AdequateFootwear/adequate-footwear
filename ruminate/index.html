@@ -2843,6 +2843,20 @@ function tifGeo(u8, dv, le, T, width, height) {
   };
 }
 
+/* Decimal text, read exactly as a whole number (a BigInt), or null when it isn't one: "-9999",
+   "-9999.0", "1.8446744073709551615e19". Anything past 64 bits can't match a sample, so it's null. */
+function exactWhole(s) {
+  const m = /^([+-]?)(\d*)(?:\.(\d*))?(?:e([+-]?\d+))?$/i.exec(s);
+  if (!m || (m[2] + (m[3] || '')) === '') return null;
+  let digits = m[2] + (m[3] || ''), exp = (m[4] ? Number(m[4]) : 0) - (m[3] || '').length;
+  digits = digits.replace(/^0+/, '');
+  if (digits === '') return 0n;
+  while (exp < 0 && digits.endsWith('0')) { digits = digits.slice(0, -1); exp++; }
+  if (exp < 0 || digits.length + exp > 21) return null;
+  const v = BigInt(digits + '0'.repeat(exp));
+  return m[1] === '-' ? -v : v;
+}
+
 /* The image as RGBA pixels for a canvas. With {band}, that one band is shown in grey;
    otherwise palette and colour images show their colours and others show the first band.
    8-bit samples are used as they are, fewer bits are scaled to the full range, and other depths
@@ -2852,7 +2866,7 @@ function tiffToRGBA(t, opts = {}) {
   const data = new Uint8ClampedArray(N * 4);
   const nod = t.nodata;
   // 64-bit samples are compared with the no-data text read exactly as a whole number: as a Number it could round (2^64 − 1 to 2^64)
-  const nodT = t.nodataText == null ? '' : t.nodataText.trim(), nodBig = /^[+-]?\d+$/.test(nodT) ? BigInt(nodT) : Number.isSafeInteger(nod) ? BigInt(nod) : null; // "-9999.0" still counts
+  const nodBig = exactWhole(t.nodataText == null ? '' : t.nodataText.trim()); // "-9999.0" and "-9.2e18" count too
   const isNod = (v) => {
     if (typeof v === 'bigint') return nodBig !== null && v === nodBig;
     return Number.isNaN(v) || (nod != null && v === nod);

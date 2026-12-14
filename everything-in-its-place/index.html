@@ -1857,6 +1857,7 @@ $('ip-unit').addEventListener('change', () => {
     if (S.grid) S.grid = { x: S.grid.x * f, y: S.grid.y * f, w: S.grid.w * f, h: S.grid.h * f };
     if (S.probe) S.probe = { x: S.probe.x * f, y: S.probe.y * f };
     $('ip-w').value = fmt(S.W); $('ip-d').value = fmt(S.D); $('ip-dpos').value = fmt(S.dpos); $('ip-dw').value = fmt(S.dw);
+    fieldsWhy('ip-room-why', ROOM_IDS, [], true); // the fields now hold the plan's own sizes, so an earlier typing slip no longer applies
     syncGridInputs();
   }
   drawPlan(); if (S.probe) refreshProbeText(); save();

@@ -5311,7 +5311,7 @@ async function renderMap(e, panel, tok, fmt) {
         ? `It uses ${L.crs.label}${datumOf(L.crs) === null ? ', which doesn’t say which datum it is on' : `, and this map’s ${disp.label} doesn’t say which datum it is on`}, so the two can’t be lined up: the same place could be drawn tens of metres or more apart. It isn’t drawn here.`
         : `It uses ${L.crs.label}, which may be on a different datum from this map’s ${disp.label}, so the same place could be drawn tens of metres or more apart; it isn’t drawn here.`)
       : disp.mode === 'native' && L.crs.mode === 'native' && L.crs.label === disp.label
-        ? `It uses ${L.crs.label} too, but the two files don’t both give it the same number that says exactly which system it is, so they can’t be lined up. It isn’t drawn here.`
+        ? `It uses ${L.crs.label} too, but ${main.includes(L) ? 'through a different entry in this file, and the two entries don’t both give' : 'the two files don’t both give it'} the same number that says exactly which system it is, so they can’t be lined up. It isn’t drawn here.`
         : `It uses ${L.crs.label}, which can’t be drawn on this map of ${disp.label}.` };
     const conv = disp.mode === 'll' && L.crs.mode === 'merc' ? mercToLL : (x, y) => [x, y];
     const out = { entry, label: L.label, colour: COLOURS[colourN++ % COLOURS.length], feats: [], raster: null, on: true, bad: 0, badWhy: '' };
@@ -5329,11 +5329,16 @@ async function renderMap(e, panel, tok, fmt) {
       if (conv === mercToLL) {
         const yN = Math.max(b.north, b.south), yS = Math.min(b.north, b.south), toY = (lat) => R_MERC * Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360));
         rowFrac = (y) => (yN - toY(y)) / (yN - yS);
-        const H = c.height, r2 = document.createElement('canvas'); r2.width = c.width; r2.height = H;
-        const g2 = r2.getContext('2d');
-        for (let j = 0; j < H; j++) { // output row j, counted from the north edge, takes the source row at its latitude
-          const k = Math.min(H - 1, Math.max(0, Math.floor(rowFrac(n - (j + 0.5) / H * (n - s)) * H)));
-          g2.drawImage(c, 0, fy ? H - 1 - k : k, c.width, 1, 0, fy ? H - 1 - j : j, c.width, 1);
+        // each source row becomes a band from its north to its south latitude; rows are thinnest in latitude toward the pole,
+        // so the redrawn picture is made tall enough for the thinnest to get a pixel row of its own (within a size limit)
+        const H = c.height, lat = (k) => mercToLL(0, yN - k / H * (yN - yS))[1], edges = Array.from({ length: H + 1 }, (_, k) => lat(k));
+        let thin = Infinity; for (let k = 0; k < H; k++) thin = Math.min(thin, edges[k] - edges[k + 1]);
+        const H2 = Math.max(H, Math.min(Math.ceil((n - s) / thin), 16384, Math.floor(33554432 / Math.max(1, c.width))));
+        const r2 = document.createElement('canvas'); r2.width = c.width; r2.height = H2;
+        const g2 = r2.getContext('2d'), at = (k) => Math.round((n - edges[k]) / (n - s) * H2);
+        for (let k = 0; k < H; k++) { // source row k, counted from the north edge
+          const a = at(k), b = Math.max(a + 1, at(k + 1));
+          g2.drawImage(c, 0, fy ? H - 1 - k : k, c.width, 1, 0, fy ? H2 - b : a, c.width, b - a);
         }
         c = r2;
       }

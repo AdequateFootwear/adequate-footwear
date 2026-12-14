@@ -1347,10 +1347,12 @@ function digitsOut() {
 }
 ['h-dig', 'h-ns', 'h-ew'].forEach((id) => $(id).addEventListener(id === 'h-dig' ? 'input' : 'change', digitsOut));
 function convOut() {
-  // an "s" straight after the number that follows a minutes mark ("51m 29s") is a seconds mark, not south
-  const t = $('h-conv').value.trim().replace(/(\d\s*m\s*\d+(?:[.,]\d+)?)\s*s(?!\p{L})/giu, '$1″');
-  // a hemisphere is a word on its own: N, S, E or W (or North, South, East, West), never a letter inside a word
-  const hs = (t.match(/\p{L}+/gu) || []).map((w) => w.toUpperCase()).filter((w) => /^(N|S|E|W|NORTH|SOUTH|EAST|WEST)$/.test(w)).map((w) => w[0]);
+  // º and ˚ are degree signs here; a small "s" written straight after the number that follows a minutes mark
+  // ("51m 29s", "36sS") is a seconds mark, not south, while an "S" or an "s" standing apart ("56 S") is south
+  const t = $('h-conv').value.trim().replace(/[º˚]/gu, '°').replace(/(\d\s*[mM]\s*\d+(?:[.,]\d+)?)s(?=[NSEW]?(?!\p{L}))/gu, '$1″');
+  // a hemisphere is a word on its own: N, S, E or W (or North, South, East, West), or a capital N, S, E or W
+  // straight after small mark letters ("33d51mS"), never a letter inside a word
+  const hs = (t.match(/\p{L}+/gu) || []).map((w) => (/^\p{Ll}+[NSEW]$/u.test(w) ? w.slice(-1) : w.toUpperCase())).filter((w) => /^(N|S|E|W|NORTH|SOUTH|EAST|WEST)$/.test(w)).map((w) => w[0]);
   // here an E is always east, so numbers are read without exponents; a point straight after a number (as when
   // "48.85,2.35" or ".5,2.35" becomes "48.85.2.35" or ".5.2.35") ends that number rather than starting the next
   // one as ".2", and a point straight after a letter (N.12, lat.12.5) is an abbreviation's, not the start of a number

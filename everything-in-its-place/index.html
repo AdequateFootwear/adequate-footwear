@@ -1853,7 +1853,11 @@ $('ip-unit').addEventListener('change', () => {
   const kOf = (u) => (u === 'ft' ? 3.28084 : 1), f = curPlan() ? kOf($('ip-unit').value) / kOf(S.unit) : 1;
   S.unit = $('ip-unit').value;
   if (f !== 1) {
-    S.W = r3(S.W * f); S.D = r3(S.D * f); S.dpos = r3(S.dpos * f); S.dw = r3(S.dw * f);
+    // rounded as the fields show them (two places), with the door kept within its wall after rounding
+    const r2 = (x) => Math.round(x * 100) / 100;
+    S.W = r2(S.W * f); S.D = r2(S.D * f); S.dw = r2(S.dw * f); S.dpos = r2(S.dpos * f);
+    const len = (S.dwall === 'top' || S.dwall === 'bottom') ? S.W : S.D;
+    S.dw = Math.min(S.dw, len); S.dpos = Math.max(0, Math.min(S.dpos, r2(len - S.dw)));
     if (S.grid) S.grid = { x: S.grid.x * f, y: S.grid.y * f, w: S.grid.w * f, h: S.grid.h * f };
     if (S.probe) S.probe = { x: S.probe.x * f, y: S.probe.y * f };
     $('ip-w').value = fmt(S.W); $('ip-d').value = fmt(S.D); $('ip-dpos').value = fmt(S.dpos); $('ip-dw').value = fmt(S.dw);

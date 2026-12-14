@@ -5582,7 +5582,8 @@ async function renderMap(e, panel, tok, fmt) {
       const r = L.raster;
       if (x < Math.min(r.w, r.e) || x > Math.max(r.w, r.e) || y < Math.min(r.s, r.n) || y > Math.max(r.s, r.n)) continue;
       const fx = (x - r.w) / (r.e - r.w), fy = r.rowFrac(y);
-      const ix = Math.min(r.t.width - 1, Math.floor((r.fx ? 1 - fx : fx) * r.t.width)), iy = Math.min(r.t.height - 1, Math.floor((r.fy ? 1 - fy : fy) * r.t.height));
+      // kept within the picture: on its very edge, rounding (as in a Web Mercator picture's latitudes) can land a hair outside
+      const ix = Math.max(0, Math.min(r.t.width - 1, Math.floor((r.fx ? 1 - fx : fx) * r.t.width))), iy = Math.max(0, Math.min(r.t.height - 1, Math.floor((r.fy ? 1 - fy : fy) * r.t.height)));
       let v; try { v = Array.from(FM.tiffPixel(r.t, ix, iy), String).join(', '); } catch (err) { v = reasonOf(err); }
       html += `<p>The picture in <span class="fn">${esc(L.entry.name)}</span> at pixel ${ix}, ${iy}: ${esc(v)}</p>`;
     }

@@ -2598,10 +2598,11 @@ function tifGeo(u8, dv, le, T, width, height) {
   const modelType = key.get(1024) ?? null, rasterType = key.get(1025) ?? 1;
   const code = (v) => (typeof v === 'number' && v > 0 && v < 32767 ? v : null);
   // the model type says which key names the coordinates: a projected model's own system (3072), or a geographic model's
-  // (2048). A projected model of its own making (32767) stays in its own coordinates: the geographic system it's based on
-  // doesn't describe its eastings and northings. With no model type, a projected key wins whenever there is one.
+  // (2048), which a geocentric model (3) uses too. A projected model of its own making (32767) stays in its own coordinates:
+  // the geographic system it's based on doesn't describe its eastings and northings. With no model type, or one not
+  // listed here, a projected key wins whenever there is one.
   const proj = key.get(3072), geog = key.get(2048);
-  const epsg = modelType === 1 ? code(proj) : modelType === 2 ? code(geog) : modelType === null ? (proj !== undefined ? code(proj) : code(geog)) : null;
+  const epsg = modelType === 1 ? code(proj) : modelType === 2 || modelType === 3 ? code(geog) : modelType === 32767 ? null : proj !== undefined ? code(proj) : code(geog);
   const citation = [1026, 3073, 2049].map((k) => key.get(k)).find((v) => typeof v === 'string') ?? null;
   const tiepoints = [];
   if (tie) for (let i = 0; i + 6 <= tie.length; i += 6) tiepoints.push({ i: tie[i], j: tie[i + 1], k: tie[i + 2], x: tie[i + 3], y: tie[i + 4], z: tie[i + 5] });

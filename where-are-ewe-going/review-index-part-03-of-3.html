@@ -1,0 +1,174 @@
+<!-- Review copy: lines 1556-1728 of where-are-ewe-going/index.html, split so Copilot can review it. Not served. -->
+function fillBtn(pairs, label) {
+  const what = listText(pairs.map(([n, v]) => `${n} with ${v}`));
+  return `<button type="button" class="btn quiet sm mono rest-btn" data-fill="${esc(JSON.stringify(Object.fromEntries(pairs)))}" aria-label="Fill in ${esc(what)}">${esc(label)}</button>`;
+}
+function valueList(name, list, run, tag) {
+  const all = run.open.has(tag), shown = all ? list : list.slice(0, REST_SHOW);
+  return `<div class="rest-list" data-list="${tag}">${shown.map((v) => fillBtn([[name, v]], v)).join('')}</div>` +
+    (list.length > shown.length ? `<p class="btnrow"><button type="button" class="btn quiet sm" data-restall="${tag}">Show all ${nf(list.length)}</button></p>` : '');
+}
+function showRest(run) {
+  const s = run.s, n = s.hits.length, out = $('rest-out');
+  const names = listText(s.empty.map((e) => `<b class="mono">${e.name}</b>`));
+  let html, said;
+  if (!n) {
+    html = `<p class="caution">No values for ${names} make a valid set of codes with what’s filled in so far. A value, a digit count or the pattern may be wrong.</p>`;
+    said = 'No values for the empty variables make a valid set of codes.';
+  } else if (s.empty.length === 1) {
+    const e = s.empty[0], list = s.hits.map((i) => FILL.values(s, i)[0][1]);
+    html = `<p class="rest-sum">${names} could be ${n === 1 ? 'only this value' : `any of these ${nf(n)} values`}:</p>` + valueList(e.name, list, run, e.name);
+    said = `${e.name} could be ${n === 1 ? 'only ' + list[0] : 'any of ' + nf(n) + ' values'}.`;
+  } else if (n <= REST_COMBOS) {
+    html = `<p class="rest-sum">${n === 1 ? 'Only this combination makes' : `These ${n} combinations make`} a valid set of codes:</p><div class="rest-list">` +
+      s.hits.map((i) => { const pr = FILL.values(s, i); return fillBtn(pr, pr.map(([nm, v]) => `${nm} ${v}`).join(' · ')); }).join('') + '</div>';
+    said = `${n === 1 ? 'One combination makes' : n + ' combinations make'} a valid set of codes.`;
+  } else {
+    const per = FILL.perVariable(s);
+    html = `<p class="rest-sum">${nf(n)} combinations make a valid set of codes. Each empty variable could be:</p>` +
+      per.map((pv) => `<div class="rest-var"><p class="rest-vh"><b class="mono">${pv.name}</b> <span class="rest-n">${pv.values.length === 10 ** pv.k ? `any of its ${nf(pv.values.length)} values, given the right ${s.empty.length === 2 ? 'value' : 'values'} for the ${s.empty.length === 2 ? 'other' : 'others'}` : pv.values.length === 1 ? 'only this value' : nf(pv.values.length) + ' values'}</span></p>${pv.values.length === 10 ** pv.k ? '' : valueList(pv.name, pv.values, run, pv.name)}</div>`).join('');
+    said = `${nf(n)} combinations make a valid set of codes.`;
+  }
+  out.innerHTML = html;
+  clearTimeout(restStop.t);
+  restStop.t = setTimeout(() => { if (run === restRun) $('rest-status').textContent = said; }, 700);
+}
+$('rest').addEventListener('click', (e) => {
+  const all = e.target.closest('[data-restall]');
+  if (all && restRun && restRun.s && restRun.s.done) {
+    const tag = all.dataset.restall;
+    restRun.open.add(tag); showRest(restRun);
+    const list = $('rest-out').querySelector(`.rest-list[data-list="${tag}"]`); // keep the keyboard on the list just opened, at its first new value
+    const at = list && list.querySelectorAll('[data-fill]')[REST_SHOW];
+    (at || $('rest')).focus({ preventScroll: true });
+    return;
+  }
+  const b = e.target.closest('[data-fill]'); if (!b) return;
+  let pairs; try { pairs = JSON.parse(b.dataset.fill); } catch (x) { return; }
+  Object.keys(pairs).forEach((n) => { if (!/^[A-Z]$/.test(n)) return; state.values[n] = pairs[n]; const box = $(`v-${n}`); if (box) box.value = pairs[n]; });
+  update();
+  $('rest-status').textContent = `Filled in ${listText(Object.keys(pairs).map((n) => `${n} with ${pairs[n]}`))}.`;
+  ($('rest').hidden ? $('decode') : $('rest')).focus({ preventScroll: true });
+});
+
+/* ---------- putting it together ---------- */
+function update() {
+  let cells = null;
+  if (state.mode === 'pattern') {
+    cells = patternCells();
+    lastPatternDigits = cells && cells.every((c) => c.d !== null) ? cells.map((c) => c.d).join('') : null;
+  } else {
+    patternCells(); // keeps the variable messages current for when the pattern comes back
+    const t = typedCells(); cells = t.cells.some((c) => c.d !== null) ? t.cells : null;
+  }
+  renderRest();
+  renderCodes(cells);
+  renderDecode(cells);
+  save();
+}
+
+/* ---------- encoding: coordinates to the three codes ---------- */
+const UNITS = ['°', '′', '″'];
+const FORM = { dd: 'decimal degrees', dm: 'degrees and minutes', dms: 'degrees, minutes and seconds' };
+const typedHemi = (h) => h.sign < 0 ? (h.kind === 'lat' ? 'S' : 'W') : (h.kind === 'lat' ? 'N' : 'E');
+const typedText = (h) => typedHemi(h) + ' ' + h.parts.map((x, k) => x + UNITS[k]).join(' '); // the half as it was read: "N 43° 58.957′"
+const uText = (u, intW) => { const s = String(u).padStart(intW + 5, '0'); return s.slice(0, intW) + '.' + s.slice(intW); };
+function metresMoved(r) { // the rounding, as a distance on the ground (a sphere of radius 6371 km is plenty here)
+  const ex = (h) => Number(h.exact.n * 1000000000n / h.exact.d) / 1e9;
+  const dLat = (r.lat.U / 1e5 - ex(r.lat)), dLon = (r.lon.U / 1e5 - ex(r.lon));
+  const k = 6371000 * Math.PI / 180;
+  return Math.hypot(dLat * k, dLon * k * Math.cos(r.lat.U / 1e5 * Math.PI / 180));
+}
+let lastEnc = null;
+function renderEncode() {
+  clearTimeout(renderEncode.t);
+  const r = RW.readCoords(state.enc), msg = $('enc-msg');
+  $('enc-in').setAttribute('aria-invalid', r.err ? 'true' : 'false');
+  lastEnc = null;
+  if (r.empty || r.err) {
+    msgList(msg, r.empty ? [['info', 'Type coordinates to get started, or try the example at the top of the page.']] : [['bad', esc(r.err)]]);
+    $('enc-read').innerHTML = ''; $('enc-wait').hidden = false; $('enc-body').hidden = true; $('enc-status').textContent = '';
+    return;
+  }
+  const items = [['ok', `Read as ${FORM[r.lat.form]}${r.lat.form === r.lon.form ? '' : ' and ' + FORM[r.lon.form]}: latitude <b class="nb">${esc(typedText(r.lat))}</b>, longitude <b class="nb">${esc(typedText(r.lon))}</b>.`]];
+  if (r.swapped) items.push(['info', 'The longitude came first; its letter says so, and it’s used as the longitude.']);
+  [r.lat, r.lon].forEach((h) => {
+    const nm = h.kind === 'lat' ? 'latitude' : 'longitude', dir = { N: 'north', S: 'south', E: 'east', W: 'west' };
+    const was = dir[typedHemi(h)];
+    if (h.from === 'minus' && !h.zeroed) items.push(['info', `The minus sign makes the ${nm} ${was}.`]);
+    if (h.from === 'none' && h.U !== 0) items.push(['info', `With no letter or sign, the ${nm} is taken as ${dir[h.hemi]}.`]);
+    if (h.U === 0) items.push(['info', `The ${nm} rounds to 0°, ${h.kind === 'lat' ? 'the equator, where north and south meet' : 'where east and west meet'}, so it counts as ${dir[h.hemi]}${h.zeroed ? `, though it was typed as ${was}` : ''}.`]);
+  });
+  msgList(msg, items);
+  const moved = metresMoved(r), same = [r.lat, r.lon].every((h) => h.exact.n * 100000n % h.exact.d === 0n);
+  $('enc-read').innerHTML = `<div class="readbox">` + [['Latitude', r.lat, 2], ['Longitude', r.lon, 3]].map(([lab, h, w]) => `
+    <div class="readhalf"><span class="hl-lbl">${lab}</span><dl>
+      <dt>Typed</dt><dd class="mono">${esc(typedText(h))}</dd>
+      <dt>Exactly</dt><dd class="mono">${esc(typedHemi(h) + ' ' + RW.ratDecimal(h.exact, 7))}°</dd>
+      <dt>To 5 places</dt><dd class="mono strong">${esc(h.hemi + ' ' + uText(h.U, w))}°</dd></dl></div>`).join('') + `</div>
+    <p class="help round-note">The codes hold a coordinate to the nearest 0.00001°, so it’s rounded to that, with an exact half rounding up. ${same ? 'These needed no rounding.' : `Here the rounding moves the point about ${moved < 0.05 ? 'less than 0.05' : moved.toFixed(2)} m.`}</p>`;
+  const e = RW.encode(r.lat.U, r.lon.U, r.quad); lastEnc = e;
+  const back = RW.decode(e.digits), f = RW.formats(back);
+  $('enc-wait').hidden = true; $('enc-body').hidden = false;
+  const rows = e.codes.map((c, i) => `<div class="code-row" role="group" aria-label="Code ${i + 1}: ${c.split('').join(' ')}"><span class="code-lbl" aria-hidden="true">Code ${i + 1}</span><span class="cells" aria-hidden="true">${[...c].map((d) => `<span class="cell typed"><b>${d}</b></span>`).join('')}</span><span class="code-num mono" aria-hidden="true">${c}</span></div>`).join('');
+  const text = e.codes.join(' ');
+  $('enc-view').innerHTML = `<div class="code-rows">${rows}</div><p class="btnrow"><span class="mono code-all">${text}</span> ${copyBtn(text, 'the three codes')} <button type="button" class="btn quiet sm" id="enc-to-dec">Decode these codes</button></p>`;
+  const good = back.latU === r.lat.U && back.lonU === r.lon.U && back.quadDigit === r.quad && back.checks.every((k) => k.ok);
+  msgList($('enc-checks'), [
+    good ? ['ok', `Decoding these codes gives back <b class="nb">${esc(f.parts.gc[0])}</b> <b class="nb">${esc(f.parts.gc[1])}</b> (<span class="nb">${esc(f.dec)}</span>), the rounded coordinates, and both check digits pass.`]
+      : ['bad', 'Decoding these codes doesn’t give back the coordinates. That shouldn’t happen; please don’t rely on these codes.'],
+  ]);
+  clearTimeout(renderEncode.t);
+  renderEncode.t = setTimeout(() => { $('enc-status').textContent = `The three codes are ${e.codes.map((c) => c.split('').join(' ')).join(', then ')}.`; }, 700);
+}
+$('enc-in').addEventListener('input', () => { state.enc = $('enc-in').value.slice(0, 200); renderEncode(); save(); });
+document.addEventListener('click', (ev) => {
+  if (!ev.target.closest('#enc-to-dec') || !lastEnc) return;
+  state.typed = lastEnc.codes.slice(); [0, 1, 2].forEach((i) => { $(`code-${i + 1}`).value = state.typed[i]; });
+  setDir('decode'); setMode('typed');
+  $('codes').scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
+  $('code-1').focus({ preventScroll: true });
+});
+
+/* ---------- which way: decode or encode ---------- */
+function setDir(d) {
+  state.dir = d;
+  $('dir-decode').checked = d === 'decode'; $('dir-encode').checked = d === 'encode';
+  $('dec-area').hidden = d !== 'decode'; $('enc-area').hidden = d !== 'encode';
+  if (d === 'encode') renderEncode();
+  save();
+}
+document.querySelectorAll('input[name="dir"]').forEach((r) => r.addEventListener('change', () => setDir(r.value)));
+
+/* ---------- the examples (made up) ---------- */
+const EXAMPLE = { pattern: 'WWW3OO LLLLEE BBBAAW', values: { W: '1697', O: '23', L: '4800 − 39', E: '4', B: '7 × 119', A: '52 ÷ 2' } };
+const ENC_EXAMPLE = '38°27′51.6″S 163°08′44.2″E';
+$('btn-example').addEventListener('click', () => {
+  if (state.dir === 'encode') {
+    state.enc = ENC_EXAMPLE; $('enc-in').value = ENC_EXAMPLE; renderEncode(); save();
+    say('A made-up spot out in the Tasman Sea, typed in degrees, minutes and seconds. See how it’s rounded to five decimal places of a degree.');
+    hop();
+    $('enc').scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
+    return;
+  }
+  state.pattern = EXAMPLE.pattern; state.values = Object.assign({}, EXAMPLE.values); state.counts = {}; state.pad = true;
+  $('pat-in').value = state.pattern; $('opt-pad').checked = true;
+  varSig = ''; renderPattern(); setMode('pattern');
+  say('A made-up example: six variables, one fixed digit, a variable in two places and a few sums. It leads to a pasture in rural Vermont.');
+  hop();
+  $('pattern').scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
+});
+
+/* ---------- start ---------- */
+load();
+$('pat-in').value = state.pattern; $('opt-pad').checked = state.pad;
+[0, 1, 2].forEach((i) => { $(`code-${i + 1}`).value = state.typed[i]; });
+$('enc-in').value = state.enc;
+renderPattern();
+setMode(state.mode);
+setDir(state.dir);
+})();
+</script>
+</body>
+</html>
+

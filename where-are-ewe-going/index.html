@@ -70,7 +70,7 @@ body{
 button,input,textarea,select{font:inherit;color:inherit}
 ::placeholder{color:var(--muted);opacity:1} /* browsers default to a pale grey that fails 4.5:1 */
 :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-::selection{background:var(--accent-soft)}
+::selection{background:var(--accent-soft);color:var(--ink)}
 .mono,.num{font-family:"IBM Plex Mono","SFMono-Regular",Menlo,Consolas,monospace}
 .wrap{max-width:var(--page);margin:0 auto;padding:24px 16px 64px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -709,7 +709,7 @@ ul.forms .mono{color:var(--ink-2)}
     <div id="pat-on">
       <p class="help">Type how the three six-digit codes are built: a letter for each digit that comes from a variable, and a digit for each one that’s fixed. The same letter is the same variable, wherever it appears, and its letters are filled with its digits in order. Letters can be capitals or not; they’re shown as capitals.</p>
       <label class="lbl" for="pat-in">Pattern</label>
-      <input type="text" id="pat-in" class="coordin pat-in" placeholder="e.g. PPPPQQ RRRSSS TTUUVV" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="pat-msg">
+      <input type="text" id="pat-in" maxlength="200" class="coordin pat-in" placeholder="e.g. PPPPQQ RRRSSS TTUUVV" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="pat-msg">
       <p class="btnrow pat-skip"><button type="button" class="btn quiet sm" id="to-typed">I have the three codes already</button></p>
       <ul class="checks" id="pat-msg" aria-live="polite"></ul>
       <div id="vars-wrap" hidden>
@@ -769,7 +769,7 @@ ul.forms .mono{color:var(--ink-2)}
     <div class="panel-head"><span class="step">Step 1</span><h2 id="h-enc">The coordinates</h2></div>
     <p class="help">Type a latitude and a longitude in any common format. Hemisphere letters can go before or after the numbers, or leave them out and use a minus sign for south and west.</p>
     <label class="lbl" for="enc-in">Coordinates</label>
-    <input type="text" id="enc-in" class="coordin enc-in" placeholder="e.g. N 12° 34.567 W 123° 45.678" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="enc-msg enc-forms">
+    <input type="text" id="enc-in" maxlength="200" class="coordin enc-in" placeholder="e.g. N 12° 34.567 W 123° 45.678" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="enc-msg enc-forms">
     <ul class="forms help" id="enc-forms">
       <li><span class="ft">Degrees and minutes</span> <span class="mono nb">N 12° 34.567 W 123° 45.678</span></li>
       <li><span class="ft">Decimal degrees</span> <span class="mono nb">12.57612, -123.76130</span></li>
@@ -1321,7 +1321,7 @@ function renderPattern() {
   $('vars').innerHTML = pat.vars.map((v) => `
     <div class="var c${v.index % NCOL}">
       <div class="vh"><label class="vname mono" for="v-${v.name}">${v.name}</label>${countPicker(v)}</div>
-      <input type="text" id="v-${v.name}" data-name="${v.name}" autocomplete="off" spellcheck="false" inputmode="text" aria-describedby="v-${v.name}-where v-${v.name}-msg" value="${esc(state.values[v.name] || '')}">
+      <input type="text" id="v-${v.name}" data-name="${v.name}" maxlength="200" autocomplete="off" spellcheck="false" inputmode="text" aria-describedby="v-${v.name}-where v-${v.name}-msg" value="${esc(state.values[v.name] || '')}">
       <p class="vwhere" id="v-${v.name}-where"><span id="v-${v.name}-pl">${esc(placesText(v))}</span><span class="vrep" id="v-${v.name}-rep">${esc(repText(v))}</span></p>
       <p class="vmsg" id="v-${v.name}-msg" aria-live="polite"></p>
     </div>`).join('');
@@ -1521,7 +1521,7 @@ function restStop() { if (restRun) clearTimeout(restRun.t); restRun = null; clea
 function renderRest() {
   const box = $('rest'), vals = patternCells.vals;
   const off = () => { restStop(); box.hidden = true; $('rest-out').innerHTML = ''; };
-  if (state.mode !== 'pattern' || pat.empty || pat.err || !vals) return off();
+  if (state.dir !== 'decode' || state.mode !== 'pattern' || pat.empty || pat.err || !vals) return off(); // only the decoder shows it, so only it runs it
   const empty = pat.vars.filter((v) => vals[v.name] && vals[v.name].empty);
   if (!empty.length) return off();
   box.hidden = false;
@@ -1690,6 +1690,7 @@ function setDir(d) {
   $('dir-decode').checked = d === 'decode'; $('dir-encode').checked = d === 'encode';
   $('dec-area').hidden = d !== 'decode'; $('enc-area').hidden = d !== 'encode';
   if (d === 'encode') renderEncode();
+  renderRest(); // stops the search in Encode, starts it again back in Decode
   save();
 }
 document.querySelectorAll('input[name="dir"]').forEach((r) => r.addEventListener('change', () => setDir(r.value)));

@@ -70,7 +70,7 @@ body{
 button,input,textarea,select{font:inherit;color:inherit}
 ::placeholder{color:var(--muted);opacity:1} /* browsers default to a pale grey that fails 4.5:1 */
 :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-::selection{background:var(--accent-soft)}
+::selection{background:var(--accent-soft);color:var(--ink)}
 .mono,.num{font-family:"IBM Plex Mono","SFMono-Regular",Menlo,Consolas,monospace}
 .wrap{max-width:var(--page);margin:0 auto;padding:24px 16px 64px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -465,7 +465,7 @@ ul.plist button[aria-current]{background:var(--accent-soft);box-shadow:inset 4px
 @media (max-width:700px){.viewer{grid-template-columns:minmax(0,1fr)}}
 .stage{position:relative;aspect-ratio:1/1;width:100%;border:1px solid var(--line);border-radius:12px;background:radial-gradient(circle at 50% 40%,var(--surface) 0%,var(--surface-2) 78%);overflow:hidden}
 #cv{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
-#cv[hidden]{display:none}
+#cv[hidden],.vctl[hidden]{display:none}
 #cv:active{cursor:grabbing}
 #cv:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}
 .nogl{padding:16px;color:var(--muted)}
@@ -1225,8 +1225,14 @@ function digitsOut() {
 }
 ['h-dig', 'h-ns', 'h-ew'].forEach((id) => $(id).addEventListener(id === 'h-dig' ? 'input' : 'change', digitsOut));
 function convOut() {
-  const t = $('h-conv').value.trim();
-  const hs = (t.toUpperCase().match(/[NSEW]/g) || []);
+  // º and ˚ are degree signs here; a small "s" written straight after the number that follows a minutes mark
+  // ("51m 29s", "36sS") is a seconds mark, not south, while an "S" or an "s" standing apart ("56 S") is south
+  const t = $('h-conv').value.trim().replace(/[º˚]/gu, '°').replace(/(\d\s*[mM]\s*\d+(?:[.,]\d+)?)s(?=[NSEW]?(?!\p{L}))/gu, '$1″');
+  // a hemisphere is a word on its own: N, S, E or W (or North, South, East, West), or the letter straight after
+  // d, m or s marks ("33d51mS", "33°51.6MS") or after small letters ("lat33S"), never a letter inside a word
+  const hs = (t.match(/\p{L}+/gu) || []).map((w) => (/^[dms]+[nsew]$/i.test(w) || /^\p{Ll}+[NSEW]$/u.test(w) ? w.slice(-1) : w).toUpperCase()).filter((w) => /^(N|S|E|W|NORTH|SOUTH|EAST|WEST)$/.test(w)).map((w) => w[0]);
+  // a capital S straight after the number that follows a minutes mark ("51M 36S") could be seconds or south
+  const sAmbig = /\d\s*[mM]\s*\d+(?:[.,]\d+)?S(?!\p{L})/u.test(t);
   // here an E is always east, so numbers are read without exponents; a point straight after a number (as when
   // "48.85,2.35" or ".5,2.35" becomes "48.85.2.35" or ".5.2.35") ends that number rather than starting the next
   // one as ".2", and a point straight after a letter (N.12, lat.12.5) is an abbreviation's, not the start of a number
@@ -1238,6 +1244,8 @@ function convOut() {
   else if (nums.length === 6) { lat = sg(nums[0]) * (Math.abs(nums[0]) + nums[1] / 60 + nums[2] / 3600); lon = sg(nums[3]) * (Math.abs(nums[3]) + nums[4] / 60 + nums[5] / 3600); }
   let out = '', bad = '';
   if (!t) out = '';
+  else if (sAmbig) bad = 'An S straight after the seconds could mean seconds or south. For seconds, write ″ or a small s (36s); for south, leave a space before the S (36 S).';
+  else if (hs.length > 2 || (hs.length === 2 && !('NS'.includes(hs[0]) && 'EW'.includes(hs[1])))) bad = 'Give at most one N or S for the latitude, then one E or W for the longitude. For seconds, write ″ or put an m after the minutes (51m 29s).';
   else if (lat === null) bad = 'Give two numbers (decimal degrees), four (degrees and minutes) or six (degrees, minutes, seconds).';
   else if (nums.length > 2 && nums.some((x, i) => i % (nums.length / 2) > 0 && (x < 0 || Object.is(x, -0) || x >= 60))) bad = 'Minutes and seconds go from 0 to just under 60, with no minus sign. Put a minus on the degrees, or use N, S, E or W.';
   else {

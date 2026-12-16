@@ -71,7 +71,7 @@ body{
 button,input,textarea,select{font:inherit;color:inherit}
 ::placeholder{color:var(--muted);opacity:1} /* browsers default to a pale grey that fails 4.5:1 */
 :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-::selection{background:var(--accent-soft)}
+::selection{background:var(--accent-soft);color:var(--ink)}
 .mono,.num{font-family:"IBM Plex Mono","SFMono-Regular",Menlo,Consolas,monospace}
 .wrap{max-width:var(--page);margin:0 auto;padding:24px 16px 64px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -2597,7 +2597,12 @@ function tifGeo(u8, dv, le, T, width, height) {
   }
   const modelType = key.get(1024) ?? null, rasterType = key.get(1025) ?? 1;
   const code = (v) => (typeof v === 'number' && v > 0 && v < 32767 ? v : null);
-  const epsg = code(key.get(3072)) ?? code(key.get(2048));
+  // the model type says which key names the coordinates: a projected model's own system (3072), or a geographic model's
+  // (2048), which a geocentric model (3) uses too. A projected model of its own making (32767) stays in its own coordinates:
+  // the geographic system it's based on doesn't describe its eastings and northings. With no model type, or one not
+  // listed here, a projected key wins whenever there is one.
+  const proj = key.get(3072), geog = key.get(2048);
+  const epsg = modelType === 1 ? code(proj) : modelType === 2 || modelType === 3 ? code(geog) : modelType === 32767 ? null : proj !== undefined ? code(proj) : code(geog);
   const citation = [1026, 3073, 2049].map((k) => key.get(k)).find((v) => typeof v === 'string') ?? null;
   const tiepoints = [];
   if (tie) for (let i = 0; i + 6 <= tie.length; i += 6) tiepoints.push({ i: tie[i], j: tie[i + 1], k: tie[i + 2], x: tie[i + 3], y: tie[i + 4], z: tie[i + 5] });
@@ -2629,6 +2634,20 @@ function tifGeo(u8, dv, le, T, width, height) {
   };
 }
 
+/* Decimal text, read exactly as a whole number (a BigInt), or null when it isn't one: "-9999",
+   "-9999.0", "1.8446744073709551615e19". Anything past 64 bits can't match a sample, so it's null. */
+function exactWhole(s) {
+  const m = /^([+-]?)(\d*)(?:\.(\d*))?(?:e([+-]?\d+))?$/i.exec(s);
+  if (!m || (m[2] + (m[3] || '')) === '') return null;
+  let digits = m[2] + (m[3] || ''), exp = (m[4] ? Number(m[4]) : 0) - (m[3] || '').length;
+  digits = digits.replace(/^0+/, '');
+  if (digits === '') return 0n;
+  while (exp < 0 && digits.endsWith('0')) { digits = digits.slice(0, -1); exp++; }
+  if (exp < 0 || digits.length + exp > 21) return null;
+  const v = BigInt(digits + '0'.repeat(exp));
+  return m[1] === '-' ? -v : v;
+}
+
 /* The image as RGBA pixels for a canvas. With {band}, that one band is shown in grey;
    otherwise palette and colour images show their colours and others show the first band.
    8-bit samples are used as they are, fewer bits are scaled to the full range, and other depths
@@ -2637,8 +2656,10 @@ function tiffToRGBA(t, opts = {}) {
   const { width, height } = t, N = width * height;
   const data = new Uint8ClampedArray(N * 4);
   const nod = t.nodata;
+  // 64-bit samples are compared with the no-data text read exactly as a whole number: as a Number it could round (2^64 − 1 to 2^64)
+  const nodBig = exactWhole(t.nodataText == null ? '' : t.nodataText.trim()); // "-9999.0" and "-9.2e18" count too
   const isNod = (v) => {
-    if (typeof v === 'bigint') return nod != null && Number.isFinite(nod) && v === BigInt(Math.trunc(nod)) && Number.isInteger(nod);
+    if (typeof v === 'bigint') return nodBig !== null && v === nodBig;
     return Number.isNaN(v) || (nod != null && v === nod);
   };
   const intLike = t.sampleFormat !== 3;
@@ -4909,12 +4930,14 @@ function renderContents(e, panel) {
   panel.innerHTML = `<div class="bf-tools"><button type="button" class="btn small" id="ct-copy">Copy</button><span class="bf-count" id="ct-said" aria-live="polite"></span></div>
     <p class="bf-meta">What the file holds, written out as text. Reading it here never runs any code from the file.</p>
     <pre class="bf-pre" id="ct-pre" tabindex="0"></pre>`;
-  $('ct-pre').textContent = text;
+  // this view's own elements: a message or a late clipboard answer after the view has changed touches nothing on the new one
+  const pre = $('ct-pre'), saidEl = $('ct-said'); let saidT = 0;
+  pre.textContent = text;
   $('ct-copy').addEventListener('click', () => {
-    const said = (t) => { $('ct-said').textContent = t; setTimeout(() => { $('ct-said').textContent = ''; }, 2000); };
+    const said = (t) => { if (!saidEl.isConnected) return; saidEl.textContent = t; clearTimeout(saidT); saidT = setTimeout(() => { saidEl.textContent = ''; }, 2000); };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => said('Copied.'), () => selectPre());
     else selectPre();
-    function selectPre() { const r = document.createRange(); r.selectNodeContents($('ct-pre')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); said('Selected: copy it with your device’s copy command.'); }
+    function selectPre() { if (!pre.isConnected) return; const r = document.createRange(); r.selectNodeContents(pre); const s = getSelection(); s.removeAllRanges(); s.addRange(r); said('Selected: copy it with your device’s copy command.'); }
   });
 }
 
@@ -5079,7 +5102,7 @@ function tiffDetails(t) {
   if (t.description) rows.push(['Description', String(t.description)]);
   if (t.software) rows.push(['Software', String(t.software)]);
   if (t.datetime) rows.push(['Date and time', String(t.datetime)]);
-  if (t.nodata != null && t.nodata !== '') rows.push(['No-data value', String(t.nodata)]);
+  if (t.nodata != null && t.nodata !== '') rows.push(['No-data value', t.nodataText != null ? t.nodataText.trim() : String(t.nodata)]); // as the file writes it
   const g = t.geo;
   if (g) {
     if (g.epsg) rows.push(['Coordinate system', `EPSG:${g.epsg}`]);
@@ -5260,7 +5283,9 @@ async function renderMap(e, panel, tok, fmt) {
   const srsKey = (x) => (x === undefined ? undefined : x !== null && Number(x) !== 0 ? String(x) : '0');
   const sameSrs = (L) => L === main[0] || (main.includes(L) && srsKey(L.srsId) !== undefined && srsKey(L.srsId) === srsKey(main[0].srsId));
   const fits = (crs, L) => (disp.mode === 'll' ? crs.mode !== 'native' && (sameSrs(L) || (datumOf(crs) !== null && datumOf(crs) === datumOf(first)))
-    : crs.mode === 'native' && crs.code === disp.code && crs.label === disp.label);
+    : crs.mode === 'native' && (sameSrs(L) || (typeof crs.code === 'number' && crs.code > 0 && crs.code === disp.code)));
+  // in the file's own units, a layer lines up only on the same numbered system, or in the same file on the very same one:
+  // two systems that share a name, or are both undefined (−1), may be quite different
   const hasTab = (id) => curTabs.some((t) => t.key === id);
   const seeAlso = fmt === 'tiff' ? (hasTab('picture:tiff') ? 'The picture’s pixel values are in the Picture view.' : '')
     : fmt === 'gpkg' ? (hasTab('tables:sqlite') ? 'The same features are listed in the Tables view.' : '')
@@ -5286,7 +5311,9 @@ async function renderMap(e, panel, tok, fmt) {
       ? (datumOf(L.crs) === null || datumOf(first) === null
         ? `It uses ${L.crs.label}${datumOf(L.crs) === null ? ', which doesn’t say which datum it is on' : `, and this map’s ${disp.label} doesn’t say which datum it is on`}, so the two can’t be lined up: the same place could be drawn tens of metres or more apart. It isn’t drawn here.`
         : `It uses ${L.crs.label}, which may be on a different datum from this map’s ${disp.label}, so the same place could be drawn tens of metres or more apart; it isn’t drawn here.`)
-      : `It uses ${L.crs.label}, which can’t be drawn on this map of ${disp.label}.` };
+      : disp.mode === 'native' && L.crs.mode === 'native' && L.crs.label === disp.label
+        ? `It uses ${L.crs.label} too, but ${main.includes(L) ? 'through a different entry in this file, and the two entries don’t both give' : 'the two files don’t both give it'} the same number that says exactly which system it is, so they can’t be lined up. It isn’t drawn here.`
+        : `It uses ${L.crs.label}, which can’t be drawn on this map of ${disp.label}.` };
     const conv = disp.mode === 'll' && L.crs.mode === 'merc' ? mercToLL : (x, y) => [x, y];
     const out = { entry, label: L.label, colour: COLOURS[colourN++ % COLOURS.length], feats: [], raster: null, on: true, bad: 0, badWhy: '' };
     if (L.raster) {
@@ -5294,9 +5321,29 @@ async function renderMap(e, panel, tok, fmt) {
       if (tr && (tr[2] !== 0 || tr[4] !== 0)) return { why: 'The picture is turned or slanted on the Earth (its geographic transform rotates or shears it), and this map places only pictures that line up north to south. The Picture view shows it.' };
       let rgba;
       try { rgba = FM.tiffToRGBA(t); } catch (err) { return { why: reasonOf(err) }; }
-      const c = document.createElement('canvas'); c.width = rgba.width; c.height = rgba.height;
+      let c = document.createElement('canvas'); c.width = rgba.width; c.height = rgba.height;
       c.getContext('2d').putImageData(new ImageData(rgba.data, rgba.width, rgba.height), 0, 0);
-      out.raster = { img: c, t, w, s, e: ea, n, fx: !!tr && tr[1] < 0, fy: !!tr && tr[5] > 0 }; // fx: its first column is the east edge; fy: its first row is the south edge
+      const fx = !!tr && tr[1] < 0, fy = !!tr && tr[5] > 0; // fx: its first column is the east edge; fy: its first row is the south edge
+      // rowFrac(latitude or y on this map) → how far down from the picture's north edge, 0 to 1. A Web Mercator picture's rows
+      // are evenly spaced in Mercator northing, not in latitude, so on a latitude map it's redrawn row by row to match
+      let rowFrac = (y) => (n - y) / (n - s);
+      if (conv === mercToLL) {
+        const yN = Math.max(b.north, b.south), yS = Math.min(b.north, b.south), toY = (lat) => R_MERC * Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360));
+        rowFrac = (y) => (yN - toY(y)) / (yN - yS);
+        // each source row becomes a band from its north to its south latitude; rows are thinnest in latitude toward the pole,
+        // so the redrawn picture is made tall enough for the thinnest to get a pixel row of its own (within a size limit)
+        const H = c.height, lat = (k) => mercToLL(0, yN - k / H * (yN - yS))[1], edges = Array.from({ length: H + 1 }, (_, k) => lat(k));
+        let thin = Infinity; for (let k = 0; k < H; k++) thin = Math.min(thin, edges[k] - edges[k + 1]);
+        const H2 = Math.max(H, Math.min(Math.ceil((n - s) / thin), 16384, Math.floor(33554432 / Math.max(1, c.width))));
+        const r2 = document.createElement('canvas'); r2.width = c.width; r2.height = H2;
+        const g2 = r2.getContext('2d'), at = (k) => Math.round((n - edges[k]) / (n - s) * H2);
+        for (let k = 0; k < H; k++) { // source row k, counted from the north edge
+          const a = at(k), b = Math.max(a + 1, at(k + 1));
+          g2.drawImage(c, 0, fy ? H - 1 - k : k, c.width, 1, 0, fy ? H2 - b : a, c.width, b - a);
+        }
+        c = r2;
+      }
+      out.raster = { img: c, t, w, s, e: ea, n, fx, fy, rowFrac };
       out.bbox = [w, s, ea, n];
       return out;
     }
@@ -5534,8 +5581,9 @@ async function renderMap(e, panel, tok, fmt) {
       if (!L.on || L.off || !L.raster) continue;
       const r = L.raster;
       if (x < Math.min(r.w, r.e) || x > Math.max(r.w, r.e) || y < Math.min(r.s, r.n) || y > Math.max(r.s, r.n)) continue;
-      const fx = (x - r.w) / (r.e - r.w), fy = (r.n - y) / (r.n - r.s);
-      const ix = Math.min(r.t.width - 1, Math.floor((r.fx ? 1 - fx : fx) * r.t.width)), iy = Math.min(r.t.height - 1, Math.floor((r.fy ? 1 - fy : fy) * r.t.height));
+      const fx = (x - r.w) / (r.e - r.w), fy = r.rowFrac(y);
+      // kept within the picture: on its very edge, rounding (as in a Web Mercator picture's latitudes) can land a hair outside
+      const ix = Math.max(0, Math.min(r.t.width - 1, Math.floor((r.fx ? 1 - fx : fx) * r.t.width))), iy = Math.max(0, Math.min(r.t.height - 1, Math.floor((r.fy ? 1 - fy : fy) * r.t.height)));
       let v; try { v = Array.from(FM.tiffPixel(r.t, ix, iy), String).join(', '); } catch (err) { v = reasonOf(err); }
       html += `<p>The picture in <span class="fn">${esc(L.entry.name)}</span> at pixel ${ix}, ${iy}: ${esc(v)}</p>`;
     }

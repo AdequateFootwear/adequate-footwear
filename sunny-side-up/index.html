@@ -553,7 +553,7 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
       <summary>How to read a face’s bearing and tilt</summary>
       <div class="explain">
         <p>Stand in front of the face and look straight at it. Your compass reading points into the rock, so the face looks the opposite way: add 180° to your reading, or take 180° away if your reading is 180° or more.</p>
-        <p>For the tilt, hold something flat and straight, such as a phone, a notebook or a ruler, against the face along its steepest line. A phone’s level (many phones have one built in, and level apps do the same) reads its angle from level ground: for a face that leans back, that reading is the tilt; for an overhang, take it away from 180°. By eye, steps of 15° are a fair start. A few degrees matter most when the sun only grazes a face, as it does on a steep face at midday in summer. For a flat top (tilt 0°) or a flat underside (180°), the bearing doesn’t matter, and you can leave it empty.</p>
+        <p>For the tilt, hold something flat and straight, such as a phone, a notebook or a ruler, against the face along its steepest line. A phone’s level (many phones have one built in, and level apps do the same) reads its angle from level ground: for a face that leans back, that reading is the tilt; for an overhang, take it away from 180°. By eye, steps of 15° are a fair start. A few degrees matter most when the sun only grazes a face, as it does on a steep face at midday in summer. A face that leans less than 45° from flat (a tilt under 45°, or over 135° for an underside) can go without a bearing: the page then averages its sun over every direction it could face. For a flat top or underside, that is exact.</p>
         <p>Real rocks are lumpy, so treat each face as the flat surface that fits it best, and the results as estimates.</p>
       </div>
     </details>
@@ -689,6 +689,8 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
   // Rounding leaves crumbs like sin 180° = 1.2e-16; they are cleared, so a face that looks straight down gets exactly no sun.
   const snap = (v) => (Math.abs(v) < 1e-12 ? 0 : v);
   const faceVector = (bearing, tilt) => [Math.sin(tilt * RAD) * Math.sin(bearing * RAD), Math.sin(tilt * RAD) * Math.cos(bearing * RAD), Math.cos(tilt * RAD)].map(snap);
+  // A face with no bearing: its sun is averaged over every direction it could look, for a given tilt.
+  const faceAround = (tilt) => ({ around: true, ca: snap(Math.cos(tilt * RAD)), sa: snap(Math.sin(tilt * RAD)) });
   // One day at one latitude: hours the sun is up, its highest altitude and which way it lies then, and
   // for each face the clear-sky direct sun (kWh/m²), hours of direct sun and strongest beam (W/m²).
   function sunDay(latDeg, doy, n, vecs){
@@ -705,8 +707,16 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
       const am = 1 / (U + 0.50572 * Math.pow(96.07995 - z, -1.6364));   // Kasten and Young (1989)
       const dni = 1.353 * Math.pow(0.7, Math.pow(am, 0.678));            // Meinel clear-sky beam, kW/m²
       for (let k = 0; k < vecs.length; k++) {
-        const v = vecs[k], c = v[0] * E + v[1] * N + v[2] * U;
-        if (c > 0) { const w = dni * c; faces[k].kwh += w * DT; faces[k].hours += DT; if (w > faces[k].peak) faces[k].peak = w; }
+        const v = vecs[k];
+        let c, lit = 1;
+        if (v.around) {
+          // The mean of max(0, a + b cos φ) over every direction φ, and the share of directions the sun reaches.
+          const a = v.ca * U, b = v.sa * Math.sqrt(E * E + N * N);
+          if (a >= b) c = a;
+          else if (a <= -b) c = 0;
+          else { const th = Math.acos(-a / b); c = (a * th + Math.sqrt(b * b - a * a)) / Math.PI; lit = th / Math.PI; }
+        } else c = v[0] * E + v[1] * N + v[2] * U;
+        if (c > 0) { const w = dni * c; faces[k].kwh += w * DT; faces[k].hours += lit * DT; if (w > faces[k].peak) faces[k].peak = w; }
       }
     }
     return { up, maxAlt: Math.asin(Math.max(-1, Math.min(1, maxU))) / RAD, noonNorth: Math.sin(d - phi), faces };
@@ -845,16 +855,19 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
     const dateOk = !!date && +dm[1] >= 1900 && +dm[1] <= 2100 && date.getUTCMonth() === +dm[2] - 1 && date.getUTCDate() === +dm[3];
     $('#ss-date').setAttribute('aria-invalid', String(!dateOk));
     const faces = [];
-    const left = [];
+    const left = [], around = [];
     st.faces.forEach((f, i) => {
-      const t = num(f.tilt), flat = t === 0 || t === 180, b = flat && String(f.bearing).trim() === '' ? 0 : num(f.bearing);
+      // A face within 45° of flat (a top, or an underside) may go without a bearing; it is then averaged over every direction.
+      const t = num(f.tilt), b = num(f.bearing);
+      if (tiltOk(t) && (t < 45 || t > 135) && String(f.bearing).trim() === '') { faces.push({ name: faceLabel(f, i), vec: faceAround(t) }); around.push(faceLabel(f, i)); return; }
       if (bearingOk(b) && tiltOk(t)) { faces.push({ name: faceLabel(f, i), vec: faceVector(((b + dc) % 360 + 360) % 360, t) }); return; }
       const why = [];
-      if (!bearingOk(b)) why.push(String(f.bearing).trim() === '' ? 'needs a bearing' : 'bearing must be from 0 to 360');
+      if (!bearingOk(b)) why.push(String(f.bearing).trim() === '' ? 'needs a bearing, as it leans 45° or more' : 'bearing must be from 0 to 360');
       if (!tiltOk(t)) why.push(String(f.tilt).trim() === '' ? 'needs a tilt' : 'tilt must be from 0 to 180');
       left.push([faceLabel(f, i), `face ${i + 1}`, why.join(', ')]);
     });
-    const leftMsg = left.length ? `Not in the results: ${left.map(([nm, , w]) => `${nm} (${w})`).join('; ')}.` : '';
+    const leftMsg = [left.length ? `Not in the results: ${left.map(([nm, , w]) => `${nm} (${w})`).join('; ')}.` : '',
+      around.length ? `No bearing, so averaged over every direction it could face: ${around.join('; ')}.` : ''].filter(Boolean).join(' ');
     if ($('#ss-faces-msg').textContent !== leftMsg) $('#ss-faces-msg').textContent = leftMsg;
     // Announced by number, so typing a face's name doesn't make the note speak at every letter.
     const leftSay = left.length ? `Not in the results: ${left.map(([, no, w]) => `${no} (${w})`).join('; ')}.` : '';
@@ -869,7 +882,7 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
     const doy = dayNo(year, date.getUTCMonth(), date.getUTCDate());
     const vecs = faces.map((f) => f.vec), names = faces.map((f) => f.name);
     // The year only changes with the latitude, the year and the faces' directions, so a new name or a date in the same year reuses it.
-    const yrKey = `${c.lat}|${year}|${vecs.map((v) => v.join(',')).join(';')}`;
+    const yrKey = `${c.lat}|${year}|${vecs.map((v) => (v.around ? `around ${v.ca},${v.sa}` : v.join(','))).join(';')}`;
     if (yrKey !== lastYrKey) { lastYr = sunYear(c.lat, year, vecs); lastYrKey = yrKey; }
     const yr = lastYr;
 

@@ -685,7 +685,9 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
   }
   // A face's outward normal as east, north and up parts. Bearing is clockwise from true north;
   // tilt is 0 for a flat top, 90 for an upright side, up to 180 for an underside.
-  const faceVector = (bearing, tilt) => [Math.sin(tilt * RAD) * Math.sin(bearing * RAD), Math.sin(tilt * RAD) * Math.cos(bearing * RAD), Math.cos(tilt * RAD)];
+  // Rounding leaves crumbs like sin 180° = 1.2e-16; they are cleared, so a face that looks straight down gets exactly no sun.
+  const snap = (v) => (Math.abs(v) < 1e-12 ? 0 : v);
+  const faceVector = (bearing, tilt) => [Math.sin(tilt * RAD) * Math.sin(bearing * RAD), Math.sin(tilt * RAD) * Math.cos(bearing * RAD), Math.cos(tilt * RAD)].map(snap);
   // One day at one latitude: hours the sun is up, its highest altitude and which way it lies then, and
   // for each face the clear-sky direct sun (kWh/m²), hours of direct sun and strongest beam (W/m²).
   function sunDay(latDeg, doy, n, vecs){

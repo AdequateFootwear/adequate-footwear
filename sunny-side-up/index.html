@@ -500,6 +500,20 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
 @keyframes egg-z{from{opacity:1;transform:translate(0,0)}to{opacity:0;transform:translate(10px,-16px)}}
 @keyframes egg-spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.egg-sun,.egg-shell{transition:none}}
+
+/* the tilt diagram: a boulder in cross-section */
+.tilt-fig{margin:6px 0 12px;max-width:440px}
+.tilt-fig svg{display:block;width:100%;height:auto}
+.tilt-fig figcaption{font-size:14px;color:var(--ink-2);margin-top:4px}
+.tilt-ground{stroke:var(--line-strong);stroke-width:1.5}
+.tilt-rock{fill:var(--surface-2);stroke:var(--line-strong);stroke-width:1.5;stroke-linejoin:round}
+.tilt-face{fill:none;stroke:var(--accent);stroke-width:4;stroke-linecap:round}
+.tilt-arrow{fill:none;stroke:var(--accent);stroke-width:2}
+.tilt-head{fill:var(--accent)}
+.tilt-up{fill:none;stroke:var(--muted);stroke-width:1.2;stroke-dasharray:3 3}
+.tilt-arc{fill:none;stroke:var(--ink-2);stroke-width:1.3}
+.tilt-name{fill:var(--ink-2);font:12px "IBM Plex Mono",monospace}
+.tilt-deg{fill:var(--ink);font:600 12px "IBM Plex Mono",monospace}
 </style>
 </head>
 <body>
@@ -549,10 +563,28 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
       <p class="help" id="ss-decl-help">Leave this at 0 if your bearings are true bearings (from true north). If you read them from a compass that shows magnetic north, enter the local magnetic declination here, east positive and west negative, and it is added to every bearing. NOAA’s declination calculator gives the value for any place.</p>
     </div>
     <details class="more">
-      <summary>How to read a face’s bearing and tilt</summary>
+      <summary>How to read a face’s bearing and tilt, with a diagram</summary>
       <div class="explain">
         <p>Stand in front of the face and look straight at it. Your compass reading points into the rock, so the face looks the opposite way: add 180° to your reading, or take 180° away if your reading is 180° or more.</p>
-        <p>For the tilt, judge the angle between the face and level ground. A face that leans back toward the sky has a tilt under 90°; one that leans out over you has a tilt over 90°. For a flat top, the bearing doesn’t matter.</p>
+        <figure class="tilt-fig">
+          <svg viewBox="0 0 320 200" role="img" aria-labelledby="ss-tilt-t ss-tilt-d">
+            <title id="ss-tilt-t">Tilt on a boulder, seen in cross-section</title>
+            <desc id="ss-tilt-d">A boulder cut through from side to side. Its flat top looks straight up: tilt 0°. Its upright side looks straight out: tilt 90°. Its overhang looks out and partly down: tilt 135°.</desc>
+            <defs><marker id="ss-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tilt-head" d="M0 0L10 5L0 10Z"/></marker></defs>
+            <line class="tilt-ground" x1="16" y1="176" x2="304" y2="176"/>
+            <path class="tilt-rock" d="M70 176L70 84Q70 62 92 62L214 62Q246 62 248 100L196 152L196 176Z"/>
+            <path class="tilt-face" d="M100 62L204 62M70 96L70 164M204 144L240 108"/>
+            <path class="tilt-up" d="M222 126L222 100"/>
+            <path class="tilt-arc" d="M70 116A14 14 0 0 0 56 130M222 112A14 14 0 0 1 231.9 135.9"/>
+            <path class="tilt-arrow" marker-end="url(#ss-arr)" d="M152 62L152 30"/><path class="tilt-arrow" marker-end="url(#ss-arr)" d="M70 130L38 130"/><path class="tilt-arrow" marker-end="url(#ss-arr)" d="M222 126L244 148"/>
+            <text class="tilt-name" x="102" y="54">top</text><text class="tilt-deg" x="160" y="38">0°</text>
+            <text class="tilt-name" x="78" y="160">side</text><text class="tilt-deg" x="34" y="112">90°</text>
+            <text class="tilt-name" x="256" y="170">overhang</text><text class="tilt-deg" x="247" y="121">135°</text>
+          </svg>
+          <figcaption>Each arrow points the way its face looks, square to the face. The tilt is how far that arrow is turned from straight up: 0° for a top that looks at the sky, 90° for an upright side, more than 90° for an overhang that looks partly down, and 180° for an underside that looks straight at the ground.</figcaption>
+        </figure>
+        <p>For a face that leans back toward the sky, the tilt is also the angle between the face and level ground. For a flat top, the bearing doesn’t matter.</p>
+        <p>To estimate a tilt, hold something flat and straight, such as a phone, a notebook or a ruler, against the face along its steepest line. A phone’s level (many phones have one built in, and level apps do the same) reads its angle from level: for a face that leans back, that reading is the tilt; for an overhang, take it away from 180°. By eye, steps of 15° are a fair start: 45° is halfway between flat and upright, and 135° is halfway between upright and looking straight down. A few degrees matter most when the sun only grazes a face, as it does on a steep face at midday in summer.</p>
         <p>Real rocks are lumpy, so treat each face as the flat surface that fits it best, and the results as estimates.</p>
       </div>
     </details>

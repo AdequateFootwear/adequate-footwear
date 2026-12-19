@@ -686,7 +686,8 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
         <button class="btn quiet small" type="button" data-rm="${i}" aria-label="Remove ${esc(faceLabel(f, i))}">Remove</button>
       </fieldset>`).join('');
     markFaces();
-    $('#ss-add').disabled = $('#ss-add-four').disabled = st.faces.length >= MAX_FACES;
+    $('#ss-add').disabled = st.faces.length >= MAX_FACES;
+    $('#ss-add-four').disabled = st.faces.length + FOUR.length > MAX_FACES;
   }
   function markFaces(){
     document.querySelectorAll('#ss-faces .face').forEach((el) => {
@@ -752,15 +753,20 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
         cin.setAttribute('aria-invalid', 'false');
       }
     }
-    const decl = num(st.decl), dc = Number.isFinite(decl) && Math.abs(decl) <= 60 ? decl : 0;
-    $('#ss-decl').setAttribute('aria-invalid', String(String(st.decl).trim() !== '' && !(Number.isFinite(decl) && Math.abs(decl) <= 60)));
+    const decl = num(st.decl), declBlank = String(st.decl).trim() === '';
+    const declOk = declBlank || (Number.isFinite(decl) && Math.abs(decl) <= 60), dc = declBlank ? 0 : decl;
+    $('#ss-decl').setAttribute('aria-invalid', String(!declOk));
+    const dm = String(st.date).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    const date = dm ? new Date(+dm[1], +dm[2] - 1, +dm[3]) : null;
+    const dateOk = !!date && +dm[1] >= 1900 && +dm[1] <= 2100 && date.getMonth() === +dm[2] - 1 && date.getDate() === +dm[3];
+    $('#ss-date').setAttribute('aria-invalid', String(!dateOk));
     const faces = [];
     st.faces.forEach((f, i) => { const b = num(f.bearing), t = num(f.tilt); if (bearingOk(b) && tiltOk(t)) faces.push({ name: faceLabel(f, i), vec: faceVector(((b + dc) % 360 + 360) % 360, t) }); });
     if (!c) { const why = st.coord.trim() ? 'Needs coordinates that can be read, in Step 1.' : 'Needs coordinates in Step 1.'; wait(s3, why); wait(s4, why); return; }
+    if (!declOk) { const why = 'Needs a compass correction from −60 to 60 degrees, in Step 2.'; wait(s3, why); wait(s4, why); return; }
     if (!faces.length) { const why = 'Needs at least one face with a bearing from 0 to 360 and a tilt from 0 to 180, in Step 2.'; wait(s3, why); wait(s4, why); return; }
-    const dm = String(st.date).match(/^(\d{4})-(\d{2})-(\d{2})$/);
-    const date = dm ? new Date(+dm[1], +dm[2] - 1, +dm[3]) : new Date();
-    const year = Math.min(2100, Math.max(1900, date.getFullYear())), n = daysInYear(year);
+    if (!dateOk) { const why = 'Needs a date from 1900 to 2100, in Step 4.'; wait(s3, why); wait(s4, why); return; }
+    const year = date.getFullYear(), n = daysInYear(year);
     const doy = Math.round((new Date(year, date.getMonth(), date.getDate()) - new Date(year, 0, 1)) / 864e5) + 1;
     const vecs = faces.map((f) => f.vec), names = faces.map((f) => f.name);
     const yr = sunYear(c.lat, year, vecs);
@@ -815,7 +821,10 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
     document.querySelector(`#ss-faces .face[data-i="${st.faces.length - 1}"] [data-k="name"]`).focus();
   });
   $('#ss-add-four').addEventListener('click', () => {
-    st.faces = st.faces.concat(FOUR.map(clean)).slice(0, MAX_FACES); save(); renderFaces(); compute();
+    if (st.faces.length + FOUR.length > MAX_FACES) return;
+    const first = st.faces.length;
+    st.faces = st.faces.concat(FOUR.map(clean)); save(); renderFaces(); compute();
+    document.querySelector(`#ss-faces .face[data-i="${first}"] [data-k="name"]`).focus();
   });
   $('#btn-example').addEventListener('click', () => {
     st = Object.assign(st, JSON.parse(JSON.stringify(EXAMPLE)), { date: todayISO() }); st.faces = st.faces.map(clean);

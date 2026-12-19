@@ -48,7 +48,7 @@ Helpers for visiting an EarthCache: they help you understand what you see at a s
 
 | Tool | Address | What it does |
 |---|---|---|
-| Sunny Side Up | https://adequatefootwear.github.io/adequate-footwear/sunny-side-up/ | Estimates the direct sunlight that reaches each face of a rock or other object, from its coordinates and the way each face points and leans: a chart and table for a whole year under a clear sky, and the numbers for any one date. Light from the open sky, clouds and shade are left out. Press the egg to see the sun’s path for the date. |
+| Sunny Side Up | https://adequatefootwear.github.io/adequate-footwear/sunny-side-up/ | Estimates the direct sunlight that reaches each face of a rock or other object, from its coordinates and the way each face points and leans: a chart and table for a whole year under a clear sky, and the numbers for any one date. Light from the open sky, clouds and shade are left out. Press the egg to see the sun’s path for the date and the light on a little rock. |
 
 ## Specific cache files
 

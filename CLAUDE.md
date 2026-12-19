@@ -102,7 +102,8 @@ tools they never mention a specific cache.
   between the tools and Specific cache files.
 - Today that is **Sunny Side Up** (`sunny-side-up/`): clear-sky direct sunlight on each face of a
   rock or other object, from its coordinates and the way each face points and leans. Its egg
-  stays uncracked: pressed, it rises as the sun along that date's path and comes back down an egg.
+  stays uncracked: pressed, it rises as the sun along that date's path, lighting the sides of a little
+  rock as the real sun would reach them, and comes back down an egg.
 
 ## Specific cache files
 Everything above governs **the tools**: general helpers that never mention a specific cache, a

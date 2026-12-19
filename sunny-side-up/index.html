@@ -468,9 +468,9 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
 @media (max-width:560px){.tbl th,.tbl td{padding:5px 4px}.tbl .sw{width:20px}.tbl th[scope=row]{min-width:5.5em}}
 
 /* Sunny, the egg: press it and it follows the sun's path for the date */
-:root{--egg:#FFF6E6;--egg-line:#8A6A3C;--egg-face:#4E3A22;--egg-cheek:#F08D6A;--egg-sun:#F6BC3E;--egg-sun-line:#7E4E06}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--egg:#EFE6D2;--egg-line:#C9B48A;--egg-face:#3A2C18;--egg-cheek:#D97A5A;--egg-sun:#F0C252;--egg-sun-line:#F0C252}}
-:root[data-theme="dark"]{--egg:#EFE6D2;--egg-line:#C9B48A;--egg-face:#3A2C18;--egg-cheek:#D97A5A;--egg-sun:#F0C252;--egg-sun-line:#F0C252}
+:root{--egg-rock:#B5AD9F;--egg:#FFF6E6;--egg-line:#8A6A3C;--egg-face:#4E3A22;--egg-cheek:#F08D6A;--egg-sun:#F6BC3E;--egg-sun-line:#7E4E06}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--egg-rock:#77716A;--egg:#EFE6D2;--egg-line:#C9B48A;--egg-face:#3A2C18;--egg-cheek:#D97A5A;--egg-sun:#F0C252;--egg-sun-line:#F0C252}}
+:root[data-theme="dark"]{--egg-rock:#77716A;--egg:#EFE6D2;--egg-line:#C9B48A;--egg-face:#3A2C18;--egg-cheek:#D97A5A;--egg-sun:#F0C252;--egg-sun-line:#F0C252}
 .ss-egg{display:block;width:100%;max-width:460px;margin:2px 0 0;padding:0;border:1px solid transparent;border-radius:10px;background:transparent;cursor:pointer;color:inherit}
 .ss-egg:hover{background:var(--surface-2)}
 .ss-egg:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -501,6 +501,10 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
 @keyframes egg-spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.egg-sun,.egg-shell{transition:none}}
 #ss-faces-msg{overflow-wrap:anywhere}
+.rock-face{fill:var(--egg-rock)}
+.rock-lit{fill:var(--egg-sun);opacity:0}
+.rock-edge{fill:none;stroke:var(--egg-line);stroke-width:1.2;stroke-linejoin:round}
+.rock-shadow{fill:var(--ink);opacity:.2}
 </style>
 </head>
 <body>
@@ -604,8 +608,9 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
           <defs><clipPath id="ss-egg-sky"><rect x="0" y="-40" width="320" height="158"/></clipPath></defs>
           <path class="egg-arc" id="ss-egg-arc" d=""/>
           <line class="egg-ground" x1="6" y1="118" x2="314" y2="118"/>
+          <ellipse class="rock-shadow" id="ss-rock-shadow" cx="160" cy="119" rx="0" ry="3"/>
           <g clip-path="url(#ss-egg-sky)">
-            <g id="ss-egg-pos" transform="translate(160 118)">
+            <g id="ss-egg-pos" transform="translate(46 118)">
               <g id="ss-egg-rot">
                 <g class="egg-sun"><path class="egg-rays" id="ss-egg-rays" d=""/><circle class="egg-disc" cx="0" cy="-14" r="11.5"/></g>
                 <path class="egg-shell" d="M0 -30C8.5 -30 13 -16 12.5 -9.5C12 -3.5 7 0 0 0C-7 0 -12 -3.5 -12.5 -9.5C-13 -16 -8.5 -30 0 -30Z"/>
@@ -617,13 +622,19 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
               <text class="egg-z" x="9" y="-30">z</text>
             </g>
           </g>
+          <g class="rock">
+            <path class="rock-face" d="M130 118L142 94L160 106L160 118Z"/><path class="rock-lit" id="ss-rock-l" d="M130 118L142 94L160 106L160 118Z"/>
+            <path class="rock-face" d="M142 94L178 91L160 106Z"/><path class="rock-lit" id="ss-rock-t" d="M142 94L178 91L160 106Z"/>
+            <path class="rock-face" d="M178 91L192 118L160 118L160 106Z"/><path class="rock-lit" id="ss-rock-r" d="M178 91L192 118L160 118L160 106Z"/>
+            <path class="rock-edge" d="M130 118L142 94L178 91L192 118M142 94L160 106L178 91M160 106L160 118"/>
+          </g>
           <text class="egg-peak" id="ss-egg-peak"></text>
           <text class="egg-lbl" id="ss-egg-l" x="8" y="134">east</text>
           <text class="egg-lbl" id="ss-egg-c" x="160" y="134" text-anchor="middle">facing south</text>
           <text class="egg-lbl" id="ss-egg-r" x="312" y="134" text-anchor="end">west</text>
         </svg>
       </button>
-      <p class="help" id="ss-egg-help">Press the egg. It follows the sun’s path for this date: as wide as the hours of sun, and as high as the sun climbs.</p>
+      <p class="help" id="ss-egg-help">Press the egg. It rises as the sun along this date’s path, as wide as the hours of sun and as high as the sun climbs, and lights each side of the rock as the sun reaches it.</p>
       <p id="ss-day-sun"></p>
       <div class="tbl" role="region" tabindex="0" aria-labelledby="ss-day-cap">
         <table>
@@ -912,7 +923,7 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
 
     s4.classList.remove('waiting');
     const day = sunDay(c.lat, doy, n, vecs);
-    egg.set(day);
+    egg.set(day, c.lat, declination(doy, n));
     const dl = date.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
     $('#ss-day-sun').textContent = day.up <= 0 ? `On ${dl} the sun stays below the horizon all day.`
       : `On ${dl} the sun is up for ${day.up.toFixed(1)} hours and climbs to ${day.maxAlt.toFixed(0)}° above the horizon${day.maxAlt > 89.5 ? ', straight overhead' : `, toward the ${day.noonNorth > 0 ? 'north' : 'south'}`}.`;
@@ -922,8 +933,8 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
   /* ---------- Sunny, the egg: press it and it follows the sun's path for the date ---------- */
   const egg = (() => {
     const btn = $('#ss-egg'), pos = $('#ss-egg-pos'), rot = $('#ss-egg-rot'), arc = $('#ss-egg-arc'), peak = $('#ss-egg-peak');
-    const GY = 118, CX = 160, CY = -14, R = 12, MAXH = 82, SPAN = 300;
-    let x = CX, lift = 0, ang = 0, busy = false, day = null, key = '', seen = false, idleT = 0, gen = 0;
+    const GY = 118, CX = 160, CY = -14, R = 12, MAXH = 82, SPAN = 300, HOME = 46;  // the egg waits to the left of the rock
+    let x = HOME, lift = 0, ang = 0, busy = false, day = null, key = '', seen = false, idleT = 0, gen = 0;
     const CANCEL = {};  // a new date stops whatever the egg was doing
     // twelve rays round the sun's centre
     let rays = '';
@@ -967,20 +978,35 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
       peak.textContent = `${Math.round(day.maxAlt)}°`;
       peak.setAttribute('x', String(CX + 24)); peak.setAttribute('y', (GY - g.h - 10).toFixed(1));
     };
+    // The rock: three sides that light up as the real sun reaches them, and a shadow along the ground.
+    const lit = ['#ss-rock-l', '#ss-rock-t', '#ss-rock-r'].map((q) => $(q)), shade = $('#ss-rock-shadow'), RH = 27;
+    let sky = null;  // latitude, declination and the sunrise hour angle for the date
+    const sideTilt = 63 * RAD;
+    function light(t){
+      if (!sky) return;
+      const hr = -sky.h0 + 2 * sky.h0 * t, cd = Math.cos(sky.dec), sd = Math.sin(sky.dec), cp = Math.cos(sky.phi), sp = Math.sin(sky.phi);
+      const E = -cd * Math.sin(hr), U = sd * sp + cd * cp * Math.cos(hr);
+      const south = !(day.noonNorth > 0), left = south ? 1 : -1;  // the left side looks east when facing south
+      const sides = [[left * Math.sin(sideTilt), Math.cos(sideTilt)], [0, 1], [-left * Math.sin(sideTilt), Math.cos(sideTilt)]];
+      sides.forEach(([e, u], k) => { const c = U > 0 ? e * E + u * U : 0; lit[k].style.opacity = c > 0 ? (0.2 + 0.7 * c).toFixed(2) : '0'; });
+      if (U > 0.01) { const dx = Math.max(-130, Math.min(130, (south ? E : -E) / U * RH)); shade.setAttribute('cx', (CX + dx / 2).toFixed(1)); shade.setAttribute('rx', (31 + Math.abs(dx) / 2).toFixed(1)); }
+      else shade.setAttribute('rx', '0');
+    }
+    const dark = () => { lit.forEach((el) => { el.style.opacity = '0'; }); shade.setAttribute('rx', '0'); };
     const become = (sun) => { btn.classList.toggle('is-sun', sun); return tween(300, (t) => { lift = sun ? -14 * t : -14 * (1 - t); }); };
     async function go(){
       const g = path();
       if (still()) {
-        showArc(g); btn.classList.add('is-sun'); x = CX; lift = g.h + CY; draw();
-        await wait(1800);
-        btn.classList.remove('is-sun'); lift = 0; draw(); return;
+        showArc(g); btn.classList.add('is-sun'); x = CX; lift = g.h + CY; draw(); light(0.5);
+        try { await wait(1800); } finally { dark(); }
+        btn.classList.remove('is-sun'); x = HOME; lift = 0; draw(); return;
       }
       await rollTo(g.xs);
       await become(true);                                  // sinks to the horizon as the sun
       showArc(g);
-      await tween(2600, (t) => { x = g.xs + g.dx * t; lift = 4 * g.h * t * (1 - t) - 14; });
+      try { await tween(2600, (t) => { x = g.xs + g.dx * t; lift = 4 * g.h * t * (1 - t) - 14; light(t); }); } finally { dark(); }
       await become(false);                                 // and comes back up as an egg
-      await rollTo(CX);
+      await rollTo(HOME);
     }
     async function nap(){
       btn.classList.remove('snore'); void btn.offsetWidth; btn.classList.add('snore');
@@ -1003,7 +1029,7 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
           idling = (async () => {
             try {
               if (day.up <= 0 || Math.random() < 0.5) await wobble();
-              else await rollTo(Math.max(110, Math.min(210, x + (Math.random() < 0.5 ? -1 : 1) * (25 + Math.random() * 45))));
+              else await rollTo(Math.max(24, Math.min(100, x + (Math.random() < 0.5 ? -1 : 1) * (20 + Math.random() * 30))));
             } catch (e) { if (e !== CANCEL) throw e; } finally { busy = false; ang = 0; draw(); }
           })();
           await idling; idling = null;
@@ -1014,12 +1040,14 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
     if ('IntersectionObserver' in window) new IntersectionObserver((es) => { seen = es[0].isIntersecting; }).observe(btn);
     idle(); draw();
     return {
-      set(d){
+      set(d, lat, dec){
+        const phi = Math.max(-89.999, Math.min(89.999, lat)) * RAD, ch = -Math.tan(phi) * Math.tan(dec);
+        sky = { phi, dec, h0: ch >= 1 ? 0 : ch <= -1 ? Math.PI : Math.acos(ch) };
         const k = `${d.up.toFixed(2)}|${d.maxAlt.toFixed(1)}|${d.noonNorth > 0}`;
         day = { up: d.up, maxAlt: d.maxAlt, noonNorth: d.noonNorth };
         if (k === key) return;
         key = k; stop(); arc.setAttribute('d', ''); peak.textContent = '';
-        x = CX; lift = 0; ang = 0; btn.classList.remove('is-sun', 'snore'); draw();
+        x = HOME; lift = 0; ang = 0; btn.classList.remove('is-sun', 'snore'); dark(); draw();
         btn.classList.toggle('asleep', d.up <= 0);
         const north = d.noonNorth > 0;
         $('#ss-egg-l').textContent = north ? 'west' : 'east';

@@ -447,7 +447,7 @@ table.nums td:last-child{overflow-wrap:anywhere;white-space:normal}
 .face label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--ink-2)}
 .face input[type=text]{width:100%}
 .face [aria-invalid="true"],#ss-decl[aria-invalid="true"],#ss-coord[aria-invalid="true"]{border-color:var(--error);box-shadow:0 0 0 1px var(--error)}
-@media (max-width:560px){.face{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.face .nm{grid-column:1/-1}.face .btn{grid-column:1/-1;justify-self:start}}
+@media (max-width:560px){.face{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.face .ss-nm{grid-column:1/-1}.face .btn{grid-column:1/-1;justify-self:start}}
 input[type=date]{border:1px solid var(--line-strong);border-radius:6px;background:var(--surface);padding:7px 9px;font-size:15px;color:var(--ink);font-family:"IBM Plex Mono",monospace}
 .chart-wrap{margin:6px 0 10px}
 .chart{display:block;width:100%;height:auto}
@@ -456,12 +456,12 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
 .chart .dot{stroke:var(--surface);stroke-width:1}
 .chart .date{stroke:var(--ink-2);stroke-width:1.5;stroke-dasharray:2 3}
 .chart text{fill:var(--muted);font:12px "IBM Plex Mono",monospace}
-.legend{list-style:none;display:flex;flex-wrap:wrap;gap:6px 18px;padding:0;margin:8px 0 0}
-.legend li{display:flex;align-items:center;gap:6px;font-size:14px;min-width:0;max-width:100%}
-.legend li span{min-width:0;overflow-wrap:anywhere}
+.ss-legend{list-style:none;display:flex;flex-wrap:wrap;gap:6px 18px;padding:0;margin:8px 0 0}
+.ss-legend li{display:flex;align-items:center;gap:6px;font-size:14px;min-width:0;max-width:100%}
+.ss-legend li span{min-width:0;overflow-wrap:anywhere}
 .sw{width:34px;height:10px;flex:none;vertical-align:middle}
 .tbl{overflow-x:auto;margin-top:10px}
-.tbl th[scope=col]{white-space:normal;vertical-align:bottom}
+.tbl th[scope=col]{white-space:normal;vertical-align:bottom;text-transform:none}
 .tbl th[scope=row]{white-space:normal;min-width:7em;text-transform:none;letter-spacing:0;font-family:"Barlow",sans-serif;font-size:14px;color:var(--ink);font-weight:500}
 .tbl caption.cap{caption-side:top;text-align:left;color:var(--muted);font-size:14px;padding:0 0 6px}
 #ss-day-sun{margin:4px 0 0;color:var(--ink-2)}
@@ -500,6 +500,7 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
 @keyframes egg-z{from{opacity:1;transform:translate(0,0)}to{opacity:0;transform:translate(10px,-16px)}}
 @keyframes egg-spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.egg-sun,.egg-shell{transition:none}}
+#ss-faces-msg{overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -538,7 +539,7 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
     <div class="panel-head"><span class="step">Step 2</span><h2 id="h2-s">The faces</h2></div>
     <p class="lead">One row for each face you want to compare. <b>Faces toward</b> is the compass bearing that the face looks toward. <b>Tilt</b> is how far the face leans from flat: 0° for a flat top that faces the sky, 90° for an upright side, and more than 90° for an overhang that faces partly down.</p>
     <div class="faces" id="ss-faces"></div>
-    <p class="help" id="ss-faces-msg" aria-live="polite"></p>
+    <p class="help" id="ss-faces-msg"></p><p class="sr" id="ss-faces-live" aria-live="polite"></p>
     <div class="conv-opts">
       <button class="btn" id="ss-add" type="button">Add a face</button>
       <button class="btn" id="ss-add-four" type="button">Add the four sides and the top</button>
@@ -552,7 +553,7 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
       <summary>How to read a face’s bearing and tilt</summary>
       <div class="explain">
         <p>Stand in front of the face and look straight at it. Your compass reading points into the rock, so the face looks the opposite way: add 180° to your reading, or take 180° away if your reading is 180° or more.</p>
-        <p>For the tilt, hold something flat and straight, such as a phone, a notebook or a ruler, against the face along its steepest line. A phone’s level (many phones have one built in, and level apps do the same) reads its angle from level ground: for a face that leans back, that reading is the tilt; for an overhang, take it away from 180°. By eye, steps of 15° are a fair start. A few degrees matter most when the sun only grazes a face, as it does on a steep face at midday in summer. For a flat top, the bearing doesn’t matter.</p>
+        <p>For the tilt, hold something flat and straight, such as a phone, a notebook or a ruler, against the face along its steepest line. A phone’s level (many phones have one built in, and level apps do the same) reads its angle from level ground: for a face that leans back, that reading is the tilt; for an overhang, take it away from 180°. By eye, steps of 15° are a fair start. A few degrees matter most when the sun only grazes a face, as it does on a steep face at midday in summer. For a flat top (tilt 0°) or a flat underside (180°), the bearing doesn’t matter, and you can leave it empty.</p>
         <p>Real rocks are lumpy, so treat each face as the flat surface that fits it best, and the results as estimates.</p>
       </div>
     </details>
@@ -567,12 +568,12 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
     <div class="body">
       <figure class="chart-wrap">
         <div id="ss-chart"></div>
-        <ul class="legend" id="ss-legend"></ul>
+        <ul class="ss-legend" id="ss-legend"></ul>
       </figure>
       <div class="tbl" role="region" tabindex="0" aria-labelledby="ss-year-cap">
         <table>
           <caption id="ss-year-cap" class="sr">Each face over the year</caption>
-          <thead><tr><th scope="col">Face</th><th scope="col">Year total (kWh/m²)</th><th scope="col">Days with no direct sun</th><th scope="col">Sunniest day</th></tr></thead>
+          <thead><tr><th scope="col">Face</th><th scope="col">Year total (kWh/m²)</th><th scope="col">Days with no direct sun</th><th scope="col">Sunniest day (kWh/m²)</th></tr></thead>
           <tbody id="ss-year"></tbody>
         </table>
       </div>
@@ -637,7 +638,7 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
   <details class="howto">
     <summary>How this works</summary>
     <div class="explain">
-      <p>For every minute of every day, the page works out where the sun is in the sky at the latitude you gave, using NOAA’s formula for the sun’s declination. It then estimates the strength of the direct beam under a clear sky with the Meinel model, using the Kasten–Young formula for how much air the light passes through, and adds up the share of that beam that falls on each face, given the way the face points and leans.</p>
+      <p>For every minute of every day, the page works out where the sun is in the sky at the latitude you gave, using NOAA’s formula for the sun’s declination. That short formula can put printed dates a day or two off the real sun’s, and daily totals a little off. It then estimates the strength of the direct beam under a clear sky with the Meinel model, using the Kasten–Young formula for how much air the light passes through, and adds up the share of that beam that falls on each face, given the way the face points and leans.</p>
       <ul class="facts">
         <li>It counts only <b>direct</b> sunlight. Light from the open sky, which reaches even a north face, is left out.</li>
         <li>It assumes a <b>clear sky</b> every day. Clouds, haze, snow cover and the weather of a real year are left out.</li>
@@ -719,7 +720,7 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
 
   /* ---------- coordinates ---------- */
   function parseCoord(t){
-    t = t.toUpperCase().replace(/[°'′"″,]/g, ' ').trim();
+    t = t.toUpperCase().replace(/[°º'’‘′"″,]/g, ' ').trim();
     let m = t.match(/^([NS])\s*(\d{1,2})\s+(\d{1,2}(?:\.\d+)?)\s+([EW])\s*(\d{1,3})\s+(\d{1,2}(?:\.\d+)?)$/);
     let c = null;
     if (m) { if (+m[3] >= 60 || +m[6] >= 60) return { err: 'minutes' }; c = { lat: (m[1] === 'S' ? -1 : 1) * (+m[2] + +m[3] / 60), lon: (m[4] === 'W' ? -1 : 1) * (+m[5] + +m[6] / 60) }; }
@@ -731,10 +732,11 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
 
   /* ---------- state ---------- */
   const clean = (f) => ({ name: String((f && f.name) || '').slice(0, 40), bearing: String((f && f.bearing) ?? ''), tilt: String((f && f.tilt) ?? '') });
-  let st = { coord: '', decl: '0', date: todayISO(), faces: FOUR.map(clean) };
+  let st = { coord: '', decl: '0', date: todayISO(), dateChosen: false, faces: FOUR.map(clean) };
   try { const s = JSON.parse(localStorage.getItem(LS) || 'null'); if (s && typeof s === 'object') st = Object.assign(st, s); } catch (e) {}
   st.faces = Array.isArray(st.faces) ? st.faces.slice(0, MAX_FACES).map(clean) : FOUR.map(clean);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(st.date))) st.date = todayISO();
+  // A date the visitor never picked is today's on every visit.
+  if (!st.dateChosen || !/^\d{4}-\d{2}-\d{2}$/.test(String(st.date))) { st.date = todayISO(); st.dateChosen = false; }
   const save = () => { try { localStorage.setItem(LS, JSON.stringify(st)); } catch (e) {} };
 
   /* ---------- the faces ---------- */
@@ -746,7 +748,7 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
     $('#ss-faces').innerHTML = st.faces.map((f, i) => `
       <fieldset class="face" data-i="${i}">
         <legend class="sr">Face ${i + 1}</legend>
-        <label class="nm">Name<input type="text" data-k="name" maxlength="40" autocomplete="off" value="${esc(f.name)}"></label>
+        <label class="ss-nm">Name<input type="text" data-k="name" maxlength="40" autocomplete="off" value="${esc(f.name)}"></label>
         <label>Faces toward (°)<input type="number" data-k="bearing" min="0" max="360" step="any" inputmode="decimal" value="${esc(f.bearing)}"></label>
         <label>Tilt (°)<input type="number" data-k="tilt" min="0" max="180" step="any" inputmode="decimal" value="${esc(f.tilt)}"></label>
         <button class="btn quiet small" type="button" data-rm="${i}" aria-label="Remove ${esc(faceLabel(f, i))}">Remove</button>
@@ -766,14 +768,25 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
   }
 
   /* ---------- results ---------- */
+  // The sunniest days at the precision shown: a sun-facing side has two equal peaks either side of midwinter,
+  // so every run of days that rounds to the top value is one peak, named by its best day (a run may wrap past New Year).
+  function peaks(a){
+    let mx = 0; a.forEach((v) => { if (v > mx) mx = v; });
+    if (!(mx > 0)) return { mx: 0, days: [] };
+    const top = mx.toFixed(2), on = a.map((v) => v.toFixed(2) === top), runs = [];
+    for (let i = 0; i < a.length; i++) if (on[i] && (i === 0 || !on[i - 1])) { let e = i; while (e + 1 < a.length && on[e + 1]) e++; runs.push([i, e]); }
+    if (runs.length > 1 && runs[0][0] === 0 && runs[runs.length - 1][1] === a.length - 1) { const l = runs.pop(); runs[0] = [l[0], runs[0][1] + a.length]; }
+    const days = runs.map(([s0, e0]) => { let b = s0; for (let j = s0; j <= e0; j++) if (a[j % a.length] > a[b % a.length]) b = j; return b % a.length + 1; }).sort((p, q) => p - q);
+    return { mx, days: days.slice(0, 3) };
+  }
   const COLORS = 6, DASH = ['', '8 4', '2 3', '10 3 2 3', '5 2 1 2', '1 3'];
   // Faces 7 to 12 reuse the colours and the dashes in new pairs, and carry dots too, so no two faces differ by colour alone.
   const look = (k) => ({ color: `var(--s${(k % COLORS) + 1})`, dash: DASH[(k + Math.floor(k / COLORS)) % DASH.length], dot: k >= COLORS });
-  const swatch = (k) => { const s = look(k); return `<svg class="sw" viewBox="0 0 34 10" aria-hidden="true" focusable="false"><line x1="1" y1="5" x2="33" y2="5" style="stroke:${s.color}" stroke-width="3" stroke-linecap="round"${s.dash ? ` stroke-dasharray="${s.dash}"` : ''}/>${s.dot ? `<circle cx="17" cy="5" r="3.4" style="fill:${s.color}"/>` : ''}</svg>`; };
+  const swatch = (k) => { const s = look(k); return `<svg class="sw" viewBox="0 0 34 10" aria-hidden="true" focusable="false"><line x1="1" y1="5" x2="33" y2="5" style="stroke:${s.color}" stroke-width="3" stroke-linecap="butt"${s.dash ? ` stroke-dasharray="${s.dash}"` : ''}/>${s.dot ? `<circle cx="17" cy="5" r="3.4" style="fill:${s.color}"/>` : ''}</svg>`; };
   // Calendar days are counted in UTC, so the local time zone (and its clock changes) can't shift a date.
   const dayNo = (y, m, d) => Math.round((Date.UTC(y, m, d) - Date.UTC(y, 0, 1)) / 864e5) + 1;
-  const fmtDay = (year, doy) => new Date(Date.UTC(year, 0, doy)).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
-  const MONTHS = Array.from({ length: 12 }, (_, m) => new Date(2001, m, 1).toLocaleDateString(undefined, { month: 'short' }));
+  const fmtDay = (year, doy) => new Date(Date.UTC(year, 0, doy)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  const MONTHS = Array.from({ length: 12 }, (_, m) => new Date(2001, m, 1).toLocaleDateString('en-US', { month: 'short' }));
   function zeroRuns(a){ // runs of days with no direct sun, a run across New Year counted as one
     const runs = []; let s = -1;
     for (let i = 0; i <= a.length; i++) { const z = i < a.length && a[i] < 1e-9; if (z && s < 0) s = i; if (!z && s >= 0) { runs.push([s, i - 1]); s = -1; } }
@@ -802,11 +815,11 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
       if (s.dot) for (let m = 0; m < 12; m++) { const i = dayNo(year, m, 15) - 1; g += `<circle class="dot" cx="${x(i + 1).toFixed(1)}" cy="${y(a[i]).toFixed(1)}" r="3.2" style="fill:${s.color}"/>`; }
     });
     g += `<text class="ytitle" transform="translate(12 ${(mt + (H - mb)) / 2}) rotate(-90)" text-anchor="middle">kWh/m² per day</text>`;
-    const desc = names.map((nm, k) => { let mx = 0, at = 0; kwh[k].forEach((v, i) => { if (v > mx) { mx = v; at = i + 1; } }); return mx > 0 ? `${nm}: most on ${fmtDay(year, at)}, ${mx.toFixed(2)}` : `${nm}: no direct sun all year`; }).join('; ');
+    const desc = names.map((nm, k) => { const p = peaks(kwh[k]); return p.mx > 0 ? `${nm}: most on ${p.days.map((d) => fmtDay(year, d)).join(' and ')}, ${p.mx.toFixed(2)}` : `${nm}: no direct sun all year`; }).join('; ');
     return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-labelledby="ss-ct ss-cd"><title id="ss-ct">Direct sun on each face through ${year}, clear sky</title><desc id="ss-cd">Line chart, one line per face, in kilowatt-hours per square metre per day. ${esc(desc)}. The tables below give the numbers.</desc>${g}</svg>`;
   }
 
-  let timer = 0, lastChart = null, lastW = 0, lastYr = null, lastYrKey = '';
+  let timer = 0, lastChart = null, lastW = 0, lastYr = null, lastYrKey = '', declBad = false, leftKey = '';
   const later = () => { clearTimeout(timer); timer = setTimeout(compute, 120); };
   function wait(sec, msg){ sec.classList.add('waiting'); sec.querySelector('.wait').textContent = msg; }
   function say(t){ const el = $('#ss-status'); if (el.textContent !== t) el.textContent = t; }
@@ -815,9 +828,9 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
     let c = null;
     if (!st.coord.trim()) { msg.innerHTML = ''; cin.removeAttribute('aria-invalid'); }
     else {
-      c = parseCoord(st.coord);
+      c = /\d,\d/.test(st.coord) ? { err: 'comma' } : parseCoord(st.coord);
       if (!c || c.err) {
-        msg.innerHTML = li('bad', !c ? 'I can’t read these coordinates. Try N 45° 12.000 W 093° 55.000 or 45.2 -93.91667.' : c.err === 'minutes' ? 'Minutes must be under 60.' : 'Latitude must be 90° or less, and longitude 180° or less.');
+        msg.innerHTML = li('bad', c && c.err === 'comma' ? 'Write decimals with a point (44.5, not 44,5), and put a space after a comma between numbers.' : !c ? 'I can’t read these coordinates. Try N 45° 12.000 W 093° 55.000 or 45.2 -93.91667.' : c.err === 'minutes' ? 'Minutes must be under 60.' : 'Latitude must be 90° or less, and longitude 180° or less.');
         cin.setAttribute('aria-invalid', 'true'); c = null;
       } else {
         msg.innerHTML = li('ok', `Latitude ${Math.abs(c.lat).toFixed(4)}° ${c.lat < 0 ? 'S' : 'N'}.`);
@@ -825,7 +838,7 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
       }
     }
     const decl = num(st.decl), declBlank = String(st.decl).trim() === '';
-    const declOk = declBlank || (Number.isFinite(decl) && Math.abs(decl) <= 60), dc = declBlank ? 0 : decl;
+    const declOk = !declBad && (declBlank || (Number.isFinite(decl) && Math.abs(decl) <= 60)), dc = declBlank ? 0 : decl;
     $('#ss-decl').setAttribute('aria-invalid', String(!declOk));
     const dm = String(st.date).match(/^(\d{4})-(\d{2})-(\d{2})$/);
     const date = dm ? new Date(Date.UTC(+dm[1], +dm[2] - 1, +dm[3])) : null;
@@ -834,15 +847,18 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
     const faces = [];
     const left = [];
     st.faces.forEach((f, i) => {
-      const b = num(f.bearing), t = num(f.tilt);
+      const t = num(f.tilt), flat = t === 0 || t === 180, b = flat && String(f.bearing).trim() === '' ? 0 : num(f.bearing);
       if (bearingOk(b) && tiltOk(t)) { faces.push({ name: faceLabel(f, i), vec: faceVector(((b + dc) % 360 + 360) % 360, t) }); return; }
       const why = [];
       if (!bearingOk(b)) why.push(String(f.bearing).trim() === '' ? 'needs a bearing' : 'bearing must be from 0 to 360');
       if (!tiltOk(t)) why.push(String(f.tilt).trim() === '' ? 'needs a tilt' : 'tilt must be from 0 to 180');
-      left.push(`${faceLabel(f, i)} (${why.join(', ')})`);
+      left.push([faceLabel(f, i), `face ${i + 1}`, why.join(', ')]);
     });
-    const leftMsg = left.length ? `Not in the results: ${left.join('; ')}.` : '';
+    const leftMsg = left.length ? `Not in the results: ${left.map(([nm, , w]) => `${nm} (${w})`).join('; ')}.` : '';
     if ($('#ss-faces-msg').textContent !== leftMsg) $('#ss-faces-msg').textContent = leftMsg;
+    // Announced by number, so typing a face's name doesn't make the note speak at every letter.
+    const leftSay = left.length ? `Not in the results: ${left.map(([, no, w]) => `${no} (${w})`).join('; ')}.` : '';
+    if (leftSay !== leftKey) { leftKey = leftSay; $('#ss-faces-live').textContent = leftSay; }
     // Step 1's own list already announces coordinate problems; the status line announces the rest.
     const hold = (why, announce) => { wait(s3, why); wait(s4, why); say(announce ? why : ''); };
     if (!c) { hold(st.coord.trim() ? 'Needs coordinates that can be read, in Step 1.' : 'Needs coordinates in Step 1.', false); return; }
@@ -862,11 +878,11 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
     $('#ss-chart').innerHTML = chart(...lastChart);
     $('#ss-legend').innerHTML = names.map((nm, k) => `<li>${swatch(k)}<span>${esc(nm)}</span></li>`).join('');
     $('#ss-year').innerHTML = names.map((nm, k) => {
-      const a = yr.kwh[k]; let tot = 0, mx = 0, at = 1, zeros = 0;
-      a.forEach((v, i) => { tot += v; if (v > mx) { mx = v; at = i + 1; } if (v < 1e-9) zeros++; });
+      const a = yr.kwh[k], p = peaks(a); let tot = 0, zeros = 0;
+      a.forEach((v) => { tot += v; if (v < 1e-9) zeros++; });
       const runs = zeroRuns(a);
       const when = !zeros ? '0' : zeros === n ? `${zeros} (all year)` : runs.length <= 2 ? `${zeros}: ${runs.map(([s, e]) => s === e ? fmtDay(year, s + 1) : `${fmtDay(year, s + 1)} to ${fmtDay(year, e + 1)}`).join(', ')}` : String(zeros);
-      return `<tr><th scope="row">${swatch(k)} ${esc(nm)}</th><td>${Math.round(tot)}</td><td>${esc(when)}</td><td>${mx > 0 ? `${esc(fmtDay(year, at))} (${mx.toFixed(2)})` : 'none'}</td></tr>`;
+      return `<tr><th scope="row">${swatch(k)} ${esc(nm)}</th><td>${Math.round(tot)}</td><td>${esc(when)}</td><td>${p.mx > 0 ? `${esc(p.days.map((d) => fmtDay(year, d)).join(' and '))} (${p.mx.toFixed(2)})` : 'none'}</td></tr>`;
     }).join('');
     $('#ss-month-head').innerHTML = `<tr><th scope="col">Month</th>${names.map((nm) => `<th scope="col">${esc(nm)}</th>`).join('')}</tr>`;
     let rows = '';
@@ -879,7 +895,7 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
     s4.classList.remove('waiting');
     const day = sunDay(c.lat, doy, n, vecs);
     egg.set(day);
-    const dl = date.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
+    const dl = date.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
     $('#ss-day-sun').textContent = day.up <= 0 ? `On ${dl} the sun stays below the horizon all day.`
       : `On ${dl} the sun is up for ${day.up.toFixed(1)} hours and climbs to ${day.maxAlt.toFixed(0)}° above the horizon${day.maxAlt > 89.5 ? ', straight overhead' : `, toward the ${day.noonNorth > 0 ? 'north' : 'south'}`}.`;
     $('#ss-day').innerHTML = names.map((nm, k) => { const f = day.faces[k]; return `<tr><th scope="row">${swatch(k)} ${esc(nm)}</th><td>${f.kwh.toFixed(2)}</td><td>${f.hours.toFixed(1)}</td><td>${Math.round(f.peak * 1000)}</td></tr>`; }).join('');
@@ -909,7 +925,10 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
       requestAnimationFrame(step);
     });
     const ease = (t) => t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t);
-    const wait = (ms) => new Promise((done, fail) => { const my = gen; setTimeout(() => (my === gen ? done() : fail(CANCEL)), ms); });
+    const pending = new Set();
+    const wait = (ms) => new Promise((done, fail) => { const w = { fail, t: setTimeout(() => { pending.delete(w); done(); }, ms) }; pending.add(w); });
+    const stop = () => { gen++; pending.forEach((w) => { clearTimeout(w.t); w.fail(CANCEL); }); pending.clear(); };
+    let idling = null;  // the idle wobble or roll under way, if any
     // rolling: whole turns over a long way, a rock to and fro over a short one, so it always ends upright
     const rollTo = (nx) => {
       const x0 = x, dx = nx - x0; if (Math.abs(dx) < 1) return Promise.resolve();
@@ -951,8 +970,10 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
       await wait(900); btn.classList.remove('snore');
     }
     btn.addEventListener('click', async () => {
-      if (busy || !day) return;
-      busy = true;
+      if (!day) return;
+      if (idling) { stop(); await idling; }  // a press cuts an idle wobble or roll short
+      if (busy) return;
+      busy = true; ang = 0;
       try { if (day.up <= 0) await nap(); else await go(); } catch (e) { if (e !== CANCEL) throw e; } finally { busy = false; lift = 0; draw(); }
     });
     // now and then, while it is on screen, it wobbles or rolls about a little
@@ -961,10 +982,13 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
       idleT = setTimeout(async () => {
         if (!busy && seen && day && !document.hidden && !still()) {
           busy = true;
-          try {
-            if (day.up <= 0 || Math.random() < 0.5) await wobble();
-            else await rollTo(Math.max(110, Math.min(210, x + (Math.random() < 0.5 ? -1 : 1) * (25 + Math.random() * 45))));
-          } catch (e) { if (e !== CANCEL) throw e; } finally { busy = false; }
+          idling = (async () => {
+            try {
+              if (day.up <= 0 || Math.random() < 0.5) await wobble();
+              else await rollTo(Math.max(110, Math.min(210, x + (Math.random() < 0.5 ? -1 : 1) * (25 + Math.random() * 45))));
+            } catch (e) { if (e !== CANCEL) throw e; } finally { busy = false; ang = 0; draw(); }
+          })();
+          await idling; idling = null;
         }
         idle();
       }, 7000 + Math.random() * 7000);
@@ -976,7 +1000,7 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
         const k = `${d.up.toFixed(2)}|${d.maxAlt.toFixed(1)}|${d.noonNorth > 0}`;
         day = { up: d.up, maxAlt: d.maxAlt, noonNorth: d.noonNorth };
         if (k === key) return;
-        key = k; gen++; arc.setAttribute('d', ''); peak.textContent = '';
+        key = k; stop(); arc.setAttribute('d', ''); peak.textContent = '';
         x = CX; lift = 0; ang = 0; btn.classList.remove('is-sun', 'snore'); draw();
         btn.classList.toggle('asleep', d.up <= 0);
         const north = d.noonNorth > 0;
@@ -990,8 +1014,12 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
   /* ---------- wiring ---------- */
   function fill(){ $('#ss-coord').value = st.coord; $('#ss-decl').value = st.decl; $('#ss-date').value = st.date; renderFaces(); }
   $('#ss-coord').addEventListener('input', (e) => { st.coord = e.target.value; save(); later(); });
-  $('#ss-decl').addEventListener('input', (e) => { st.decl = e.target.value; save(); later(); });
-  $('#ss-date').addEventListener('input', (e) => { st.date = e.target.value; save(); later(); });
+  // A number box reports text it can't read (such as 5-) as empty, so that is caught here rather than taken as 0.
+  $('#ss-decl').addEventListener('input', (e) => { declBad = e.target.validity.badInput; st.decl = e.target.value; save(); later(); });
+  // While a year is still being typed it reads 0002, 0020, 0202: wait for the whole year (or for the box to be left).
+  const takeDate = (v) => { st.date = v; st.dateChosen = true; save(); later(); };
+  $('#ss-date').addEventListener('input', (e) => { if (!/^0\d{3}-/.test(e.target.value)) takeDate(e.target.value); });
+  $('#ss-date').addEventListener('change', (e) => { if (e.target.value !== st.date) takeDate(e.target.value); });
   $('#ss-faces').addEventListener('input', (e) => {
     const el = e.target.closest('[data-k]'); if (!el) return;
     const i = +el.closest('.face').dataset.i; st.faces[i][el.dataset.k] = el.value;
@@ -1001,7 +1029,7 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
   $('#ss-faces').addEventListener('click', (e) => {
     const b = e.target.closest('[data-rm]'); if (!b) return;
     const i = +b.dataset.rm; st.faces.splice(i, 1); save(); renderFaces(); compute();
-    const next = document.querySelector(`#ss-faces .face[data-i="${Math.min(i, st.faces.length - 1)}"] [data-k="name"]`);
+    const next = document.querySelector(`#ss-faces .face[data-i="${Math.min(i, st.faces.length - 1)}"] [data-rm]`);
     (next || $('#ss-add')).focus();
   });
   $('#ss-add').addEventListener('click', () => {
@@ -1013,10 +1041,10 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
     if (st.faces.length + FOUR.length > MAX_FACES) return;
     const first = st.faces.length;
     st.faces = st.faces.concat(FOUR.map(clean)); save(); renderFaces(); compute();
-    document.querySelector(`#ss-faces .face[data-i="${first}"] [data-k="name"]`).focus();
+    ($('#ss-add').disabled ? document.querySelector(`#ss-faces .face[data-i="${first}"] [data-rm]`) : $('#ss-add')).focus();
   });
   $('#btn-example').addEventListener('click', () => {
-    st = Object.assign(st, JSON.parse(JSON.stringify(EXAMPLE)), { date: todayISO() }); st.faces = st.faces.map(clean);
+    st = Object.assign(st, JSON.parse(JSON.stringify(EXAMPLE)), { date: todayISO(), dateChosen: false }); st.faces = st.faces.map(clean);
     fill(); save(); compute();
   });
   if ('ResizeObserver' in window) new ResizeObserver(() => {

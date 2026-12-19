@@ -754,7 +754,10 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
   const num = (s) => (String(s).trim() === '' ? NaN : Number(s));
   const bearingOk = (b) => Number.isFinite(b) && b >= 0 && b <= 360;
   const tiltOk = (t) => Number.isFinite(t) && t >= 0 && t <= 180;
+  // Face boxes holding text a number box can't read (such as 5-), as `index:field`; it reports them as empty.
+  const unread = new Set();
   function renderFaces(){
+    unread.clear();
     $('#ss-faces').innerHTML = st.faces.map((f, i) => `
       <fieldset class="face" data-i="${i}">
         <legend class="sr">Face ${i + 1}</legend>
@@ -772,8 +775,9 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
       const f = st.faces[+el.dataset.i];
       const b = el.querySelector('[data-k="bearing"]'), t = el.querySelector('[data-k="tilt"]');
       const bv = num(f.bearing), tv = num(f.tilt);
-      b.setAttribute('aria-invalid', String(String(f.bearing).trim() !== '' && !bearingOk(bv)));
-      t.setAttribute('aria-invalid', String(String(f.tilt).trim() !== '' && !tiltOk(tv)));
+      const i = +el.dataset.i;
+      b.setAttribute('aria-invalid', String(unread.has(`${i}:bearing`) || (String(f.bearing).trim() !== '' && !bearingOk(bv))));
+      t.setAttribute('aria-invalid', String(unread.has(`${i}:tilt`) || (String(f.tilt).trim() !== '' && !tiltOk(tv))));
     });
   }
 
@@ -858,7 +862,8 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
     const left = [], around = [];
     st.faces.forEach((f, i) => {
       // A face within 45° of flat (a top, or an underside) may go without a bearing; it is then averaged over every direction.
-      const t = num(f.tilt), b = num(f.bearing);
+      const t = num(f.tilt), b = num(f.bearing), badB = unread.has(`${i}:bearing`), badT = unread.has(`${i}:tilt`);
+      if (badB || badT) { left.push([faceLabel(f, i), `face ${i + 1}`, [badB && 'bearing can’t be read', badT && 'tilt can’t be read'].filter(Boolean).join(', ')]); return; }
       if (tiltOk(t) && (t < 45 || t > 135) && String(f.bearing).trim() === '') { faces.push({ name: faceLabel(f, i), vec: faceAround(t) }); around.push(faceLabel(f, i)); return; }
       if (bearingOk(b) && tiltOk(t)) { faces.push({ name: faceLabel(f, i), vec: faceVector(((b + dc) % 360 + 360) % 360, t) }); return; }
       const why = [];
@@ -1036,6 +1041,7 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
   $('#ss-faces').addEventListener('input', (e) => {
     const el = e.target.closest('[data-k]'); if (!el) return;
     const i = +el.closest('.face').dataset.i; st.faces[i][el.dataset.k] = el.value;
+    if (el.type === 'number') { if (el.validity.badInput) unread.add(`${i}:${el.dataset.k}`); else unread.delete(`${i}:${el.dataset.k}`); }
     if (el.dataset.k === 'name') el.closest('.face').querySelector('[data-rm]').setAttribute('aria-label', `Remove ${faceLabel(st.faces[i], i)}`);
     save(); markFaces(); later();
   });

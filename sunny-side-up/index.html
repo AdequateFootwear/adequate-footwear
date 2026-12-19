@@ -836,7 +836,7 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
     return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-labelledby="ss-ct ss-cd"><title id="ss-ct">Direct sun on each face through ${year}, clear sky</title><desc id="ss-cd">Line chart, one line per face, in kilowatt-hours per square metre per day. ${esc(desc)}. The tables below give the numbers.</desc>${g}</svg>`;
   }
 
-  let timer = 0, lastChart = null, lastW = 0;
+  let timer = 0, lastChart = null, lastW = 0, lastYr = null, lastYrKey = '';
   const later = () => { clearTimeout(timer); timer = setTimeout(compute, 120); };
   function wait(sec, msg){ sec.classList.add('waiting'); sec.querySelector('.wait').textContent = msg; }
   function say(t){ const el = $('#ss-status'); if (el.textContent !== t) el.textContent = t; }
@@ -882,7 +882,10 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
     const year = date.getUTCFullYear(), n = daysInYear(year);
     const doy = dayNo(year, date.getUTCMonth(), date.getUTCDate());
     const vecs = faces.map((f) => f.vec), names = faces.map((f) => f.name);
-    const yr = sunYear(c.lat, year, vecs);
+    // The year only changes with the latitude, the year and the faces' directions, so a new name or a date in the same year reuses it.
+    const yrKey = `${c.lat}|${year}|${vecs.map((v) => v.join(',')).join(';')}`;
+    if (yrKey !== lastYrKey) { lastYr = sunYear(c.lat, year, vecs); lastYrKey = yrKey; }
+    const yr = lastYr;
 
     s3.classList.remove('waiting'); say('');
     lastChart = [year, n, yr.kwh, names, doy];

@@ -22,7 +22,6 @@ None of these tools is needed to solve any cache. Everything required is on each
 | Where Are Ewe Going? | https://adequatefootwear.github.io/adequate-footwear/where-are-ewe-going/ | Reverse Wherigo codes: builds the three six-digit codes from your own variables, checks their two check digits and works out where they point, or turns a coordinate in any common format into its three codes. |
 | The Zeta Garden | https://adequatefootwear.github.io/adequate-footwear/zeta-garden/ | The Riemann zeta function: zeros on the critical line by number (up to 10,000,000) or by height, a plot along the line, domain-coloured pictures, and a calculator for ζ(s) and Z(t). |
 | Everything in Its Place | https://adequatefootwear.github.io/adequate-footwear/everything-in-its-place/ | For when things need to be just so. |
-| Sunny Side Up | https://adequatefootwear.github.io/adequate-footwear/sunny-side-up/ | Estimates the direct sunlight that reaches each face of a rock or other object, from its coordinates and the way each face points and leans: a chart and table for a whole year under a clear sky, and the numbers for any one date. Light from the open sky, clouds and shade are left out. |
 | Asymmetric Cryptosystems (folder) | https://adequatefootwear.github.io/adequate-footwear/asymmetric/ | Guided worksheets for public-key puzzles, one per cryptosystem. Named for the cryptosystem, not the cache, so solvers still work out which system a puzzle uses. |
 | ↳ Symmetric and Asymmetric | https://adequatefootwear.github.io/adequate-footwear/asymmetric/symmetric-and-asymmetric/ | Lesson: classical ciphers (Caesar, Vigenère, Gronsfeld), the key-sharing problem, one-way functions, encryption versus key exchange, and the solver as Eve. |
 | ↳ Modular Arithmetic Basics | https://adequatefootwear.github.io/adequate-footwear/asymmetric/modular-arithmetic/ | Interactive lesson: clock arithmetic, inverses, powers and generators, Fermat, Euler and φ, primes and factoring, square-and-multiply and extended Euclid, the CRT, square roots mod a prime, Pohlig–Hellman, and a tiny RSA exercise. |
@@ -42,6 +41,14 @@ None of these tools is needed to solve any cache. Everything required is on each
 | ↳ Polychora | https://adequatefootwear.github.io/adequate-footwear/polytopes/polychora/ | The six regular convex polychora, the ten Schläfli–Hess star polychora, the snub 24-cell and the grand antiprism: a 4D viewer (turn through the fourth dimension, highlight a cell, a cell type or a vertex), counts, cells and faces by type, vertex and edge figures, Euler characteristic, density, symmetry, dual, Petrie polygon and sizes, names and short names, a filter by facts, and the shared notepad. |
 | ↳ Polygons | https://adequatefootwear.github.io/adequate-footwear/polytopes/polygons/ | Regular polygons, star polygons {n/d} and compounds: a drawing with circles, numbered corners, diagonals by length and their crossing points; names, angles, radii, perimeters and areas at any size; diagonal counts and lengths, crossing points (Poonen–Rubinstein), regions (counted up to 120 sides), triangulations and constructibility; a reverse lookup from one known fact; and the shared notepad. |
 | ↳ Polyhedra | https://adequatefootwear.github.io/adequate-footwear/polytopes/polyhedra/ | All 75 uniform polyhedra (with Skilling’s figure), the Catalan solids, prisms and antiprisms of any size, and the two snub antiprisms: a 3D view, counts, vertex configurations, symmetry, radii, volumes and angles, names, nicknames, short names and index numbers, a filter by facts, and simple coordinate helpers. |
+
+## Lay of the Land: EarthCache tools
+
+Helpers for visiting an EarthCache: they help you understand what you see at a site, and never answer a listing's tasks.
+
+| Tool | Address | What it does |
+|---|---|---|
+| Sunny Side Up | https://adequatefootwear.github.io/adequate-footwear/sunny-side-up/ | Estimates the direct sunlight that reaches each face of a rock or other object, from its coordinates and the way each face points and leans: a chart and table for a whole year under a clear sky, and the numbers for any one date. Light from the open sky, clouds and shade are left out. |
 
 ## Specific cache files
 

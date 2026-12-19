@@ -502,6 +502,7 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
     <div class="panel-head"><span class="step">Step 2</span><h2 id="h2-s">The faces</h2></div>
     <p class="lead">One row for each face you want to compare. <b>Faces toward</b> is the compass bearing that the face looks toward. <b>Tilt</b> is how far the face leans from flat: 0° for a flat top that faces the sky, 90° for an upright side, and more than 90° for an overhang that faces partly down.</p>
     <div class="faces" id="ss-faces"></div>
+    <p class="help" id="ss-faces-msg" aria-live="polite"></p>
     <div class="conv-opts">
       <button class="btn" id="ss-add" type="button">Add a face</button>
       <button class="btn" id="ss-add-four" type="button">Add the four sides and the top</button>
@@ -766,7 +767,17 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
     const dateOk = !!date && +dm[1] >= 1900 && +dm[1] <= 2100 && date.getUTCMonth() === +dm[2] - 1 && date.getUTCDate() === +dm[3];
     $('#ss-date').setAttribute('aria-invalid', String(!dateOk));
     const faces = [];
-    st.faces.forEach((f, i) => { const b = num(f.bearing), t = num(f.tilt); if (bearingOk(b) && tiltOk(t)) faces.push({ name: faceLabel(f, i), vec: faceVector(((b + dc) % 360 + 360) % 360, t) }); });
+    const left = [];
+    st.faces.forEach((f, i) => {
+      const b = num(f.bearing), t = num(f.tilt);
+      if (bearingOk(b) && tiltOk(t)) { faces.push({ name: faceLabel(f, i), vec: faceVector(((b + dc) % 360 + 360) % 360, t) }); return; }
+      const why = [];
+      if (!bearingOk(b)) why.push(String(f.bearing).trim() === '' ? 'needs a bearing' : 'bearing must be from 0 to 360');
+      if (!tiltOk(t)) why.push(String(f.tilt).trim() === '' ? 'needs a tilt' : 'tilt must be from 0 to 180');
+      left.push(`${faceLabel(f, i)} (${why.join(', ')})`);
+    });
+    const leftMsg = left.length ? `Not in the results: ${left.join('; ')}.` : '';
+    if ($('#ss-faces-msg').textContent !== leftMsg) $('#ss-faces-msg').textContent = leftMsg;
     // Step 1's own list already announces coordinate problems; the status line announces the rest.
     const hold = (why, announce) => { wait(s3, why); wait(s4, why); say(announce ? why : ''); };
     if (!c) { hold(st.coord.trim() ? 'Needs coordinates that can be read, in Step 1.' : 'Needs coordinates in Step 1.', false); return; }

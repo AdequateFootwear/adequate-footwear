@@ -465,6 +465,40 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
 .tbl caption.cap{caption-side:top;text-align:left;color:var(--muted);font-size:14px;padding:0 0 6px}
 #ss-day-sun{margin:4px 0 0;color:var(--ink-2)}
 @media (max-width:560px){.tbl th,.tbl td{padding:5px 4px}.tbl .sw{width:20px}.tbl th[scope=row]{min-width:5.5em}}
+
+/* Sunny, the egg: press it and it follows the sun's path for the date */
+:root{--egg:#FFF6E6;--egg-line:#8A6A3C;--egg-face:#4E3A22;--egg-cheek:#F08D6A;--egg-sun:#F6BC3E;--egg-sun-line:#7E4E06}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--egg:#EFE6D2;--egg-line:#C9B48A;--egg-face:#3A2C18;--egg-cheek:#D97A5A;--egg-sun:#F0C252;--egg-sun-line:#F0C252}}
+:root[data-theme="dark"]{--egg:#EFE6D2;--egg-line:#C9B48A;--egg-face:#3A2C18;--egg-cheek:#D97A5A;--egg-sun:#F0C252;--egg-sun-line:#F0C252}
+.ss-egg{display:block;width:100%;max-width:460px;margin:2px 0 0;padding:0;border:1px solid transparent;border-radius:10px;background:transparent;cursor:pointer;color:inherit}
+.ss-egg:hover{background:var(--surface-2)}
+.ss-egg:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ss-egg svg{display:block;width:100%;height:auto;overflow:visible}
+.egg-shell{fill:var(--egg);stroke:var(--egg-line);stroke-width:1.3;transition:opacity .3s}
+.egg-eye{fill:var(--egg-face)}
+.egg-mouth,.egg-shut{fill:none;stroke:var(--egg-face);stroke-width:1.3;stroke-linecap:round}
+.egg-cheek{fill:var(--egg-cheek);opacity:.55}
+.egg-disc{fill:var(--egg-sun);stroke:var(--egg-sun-line);stroke-width:1.2}
+.egg-rays{fill:var(--egg-sun);stroke:var(--egg-sun-line);stroke-width:1;stroke-linejoin:round;transform-box:fill-box;transform-origin:center}
+.egg-sun{opacity:0;transition:opacity .3s}
+.ss-egg.is-sun .egg-sun{opacity:1}
+.ss-egg.is-sun .egg-shell{opacity:0}
+.egg-shut,.egg-z{display:none}
+.ss-egg.asleep .egg-shut{display:inline}
+.ss-egg.asleep .egg-eye{display:none}
+.egg-ground{stroke:var(--line-strong);stroke-width:1.2}
+.egg-arc{fill:none;stroke:var(--brass);stroke-width:1.2;stroke-dasharray:2 4}
+.egg-lbl{fill:var(--muted);font:11px "IBM Plex Mono",monospace}
+.egg-peak{fill:var(--ink-2);font:600 12px "IBM Plex Mono",monospace}
+.egg-z{fill:var(--muted);font:italic 600 13px "IBM Plex Mono",monospace;transform-box:fill-box}
+.ss-egg.snore .egg-z{display:inline}
+@media (prefers-reduced-motion:no-preference){
+  .ss-egg.snore .egg-z{animation:egg-z 1.4s ease-out forwards}
+  .ss-egg.is-sun .egg-rays{animation:egg-spin 8s linear infinite}
+}
+@keyframes egg-z{from{opacity:1;transform:translate(0,0)}to{opacity:0;transform:translate(10px,-16px)}}
+@keyframes egg-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.egg-sun,.egg-shell{transition:none}}
 </style>
 </head>
 <body>
@@ -563,6 +597,31 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
     </div>
     <p class="wait"></p>
     <div class="body">
+      <button class="ss-egg" id="ss-egg" type="button" aria-describedby="ss-egg-help"><span class="sr">Egg</span>
+        <svg viewBox="0 0 320 140" aria-hidden="true" focusable="false">
+          <defs><clipPath id="ss-egg-sky"><rect x="0" y="-40" width="320" height="158"/></clipPath></defs>
+          <path class="egg-arc" id="ss-egg-arc" d=""/>
+          <line class="egg-ground" x1="6" y1="118" x2="314" y2="118"/>
+          <g clip-path="url(#ss-egg-sky)">
+            <g id="ss-egg-pos" transform="translate(160 118)">
+              <g id="ss-egg-rot">
+                <g class="egg-sun"><path class="egg-rays" id="ss-egg-rays" d=""/><circle class="egg-disc" cx="0" cy="-14" r="11.5"/></g>
+                <path class="egg-shell" d="M0 -30C8.5 -30 13 -16 12.5 -9.5C12 -3.5 7 0 0 0C-7 0 -12 -3.5 -12.5 -9.5C-13 -16 -8.5 -30 0 -30Z"/>
+                <ellipse class="egg-cheek" cx="-6.8" cy="-11" rx="2" ry="1.2"/><ellipse class="egg-cheek" cx="6.8" cy="-11" rx="2" ry="1.2"/>
+                <circle class="egg-eye" cx="-4" cy="-14.5" r="1.4"/><circle class="egg-eye" cx="4" cy="-14.5" r="1.4"/>
+                <path class="egg-shut" d="M-5.5 -14.5Q-4 -13.2 -2.5 -14.5M2.5 -14.5Q4 -13.2 5.5 -14.5"/>
+                <path class="egg-mouth" d="M-3.2 -10Q0 -7.6 3.2 -10"/>
+              </g>
+              <text class="egg-z" x="9" y="-30">z</text>
+            </g>
+          </g>
+          <text class="egg-peak" id="ss-egg-peak"></text>
+          <text class="egg-lbl" id="ss-egg-l" x="8" y="134">east</text>
+          <text class="egg-lbl" id="ss-egg-c" x="160" y="134" text-anchor="middle">facing south</text>
+          <text class="egg-lbl" id="ss-egg-r" x="312" y="134" text-anchor="end">west</text>
+        </svg>
+      </button>
+      <p class="help" id="ss-egg-help">Press the egg. It follows the sun’s path for this date: as wide as the hours of sun, and as high as the sun climbs.</p>
       <p id="ss-day-sun"></p>
       <div class="tbl" role="region" tabindex="0" aria-labelledby="ss-day-cap">
         <table>
@@ -811,11 +870,112 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
 
     s4.classList.remove('waiting');
     const day = sunDay(c.lat, doy, n, vecs);
+    egg.set(day);
     const dl = date.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
     $('#ss-day-sun').textContent = day.up <= 0 ? `On ${dl} the sun stays below the horizon all day.`
       : `On ${dl} the sun is up for ${day.up.toFixed(1)} hours and climbs to ${day.maxAlt.toFixed(0)}° above the horizon${day.maxAlt > 89.5 ? ', straight overhead' : `, toward the ${day.noonNorth > 0 ? 'north' : 'south'}`}.`;
     $('#ss-day').innerHTML = names.map((nm, k) => { const f = day.faces[k]; return `<tr><th scope="row">${swatch(k)} ${esc(nm)}</th><td>${f.kwh.toFixed(2)}</td><td>${f.hours.toFixed(1)}</td><td>${Math.round(f.peak * 1000)}</td></tr>`; }).join('');
   }
+
+  /* ---------- Sunny, the egg: press it and it follows the sun's path for the date ---------- */
+  const egg = (() => {
+    const btn = $('#ss-egg'), pos = $('#ss-egg-pos'), rot = $('#ss-egg-rot'), arc = $('#ss-egg-arc'), peak = $('#ss-egg-peak');
+    const GY = 118, CX = 160, CY = -14, R = 12, MAXH = 82, SPAN = 300;
+    let x = CX, lift = 0, ang = 0, busy = false, day = null, key = '', seen = false, idleT = 0;
+    // twelve rays round the sun's centre
+    let rays = '';
+    for (let k = 0; k < 12; k++) {
+      const t = k * Math.PI / 6, p = (r, a) => `${(r * Math.sin(a)).toFixed(2)} ${(CY - r * Math.cos(a)).toFixed(2)}`;
+      rays += `M${p(12.5, t - 0.2)}L${p(19, t)}L${p(12.5, t + 0.2)}Z`;
+    }
+    $('#ss-egg-rays').setAttribute('d', rays);
+    const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const draw = () => {
+      pos.setAttribute('transform', `translate(${x.toFixed(1)} ${(GY - lift).toFixed(1)})`);
+      rot.setAttribute('transform', `rotate(${ang.toFixed(1)} 0 ${CY})`);
+    };
+    const tween = (ms, f) => new Promise((done) => {
+      const t0 = performance.now();
+      const step = (now) => { const t = Math.min(1, (now - t0) / ms); f(t); draw(); if (t < 1) requestAnimationFrame(step); else done(); };
+      requestAnimationFrame(step);
+    });
+    const ease = (t) => t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t);
+    const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+    // rolling: whole turns over a long way, a rock to and fro over a short one, so it always ends upright
+    const rollTo = (nx) => {
+      const x0 = x, dx = nx - x0; if (Math.abs(dx) < 1) return Promise.resolve();
+      const turns = Math.round(Math.abs(dx) / (2 * Math.PI * R));
+      return tween(Math.max(350, Math.abs(dx) * 6), (t) => {
+        const e = ease(t); x = x0 + dx * e;
+        ang = turns ? Math.sign(dx) * 360 * turns * e : Math.sign(dx) * 14 * Math.sin(2 * Math.PI * t);
+      }).then(() => { ang = 0; draw(); });
+    };
+    const wobble = () => tween(900, (t) => { ang = 11 * Math.sin(4 * Math.PI * t) * (1 - t); });
+    // the path: as wide as the hours of sun, as high as the sun climbs, rising in the east
+    const path = () => {
+      const w = Math.max(24, SPAN * Math.min(1, day.up / 24)), dir = day.noonNorth > 0 ? -1 : 1;
+      return { xs: CX - dir * w / 2, dx: dir * w, h: MAXH * Math.max(0, Math.min(90, day.maxAlt)) / 90 };
+    };
+    const showArc = (g) => {
+      arc.setAttribute('d', `M${g.xs.toFixed(1)} ${GY}Q${CX} ${(GY - 2 * g.h).toFixed(1)} ${(g.xs + g.dx).toFixed(1)} ${GY}`);
+      peak.textContent = `${Math.round(day.maxAlt)}°`;
+      peak.setAttribute('x', String(CX + 24)); peak.setAttribute('y', (GY - g.h - 10).toFixed(1));
+    };
+    const become = (sun) => { btn.classList.toggle('is-sun', sun); return tween(300, (t) => { lift = sun ? -14 * t : -14 * (1 - t); }); };
+    async function go(){
+      const g = path();
+      if (still()) {
+        showArc(g); btn.classList.add('is-sun'); x = CX; lift = g.h + CY; draw();
+        await wait(1800);
+        btn.classList.remove('is-sun'); lift = 0; draw(); return;
+      }
+      await rollTo(g.xs);
+      await become(true);                                  // sinks to the horizon as the sun
+      showArc(g);
+      await tween(2600, (t) => { x = g.xs + g.dx * t; lift = 4 * g.h * t * (1 - t) - 14; });
+      await become(false);                                 // and comes back up as an egg
+      await rollTo(CX);
+    }
+    async function nap(){
+      btn.classList.remove('snore'); void btn.offsetWidth; btn.classList.add('snore');
+      if (!still()) await tween(500, (t) => { lift = 6 * Math.sin(Math.PI * t); });
+      await wait(900); btn.classList.remove('snore');
+    }
+    btn.addEventListener('click', async () => {
+      if (busy || !day) return;
+      busy = true;
+      try { if (day.up <= 0) await nap(); else await go(); } finally { busy = false; lift = 0; draw(); }
+    });
+    // now and then, while it is on screen, it wobbles or rolls about a little
+    function idle(){
+      clearTimeout(idleT);
+      idleT = setTimeout(async () => {
+        if (!busy && seen && day && !document.hidden && !still()) {
+          busy = true;
+          try {
+            if (day.up <= 0 || Math.random() < 0.5) await wobble();
+            else await rollTo(Math.max(110, Math.min(210, x + (Math.random() < 0.5 ? -1 : 1) * (25 + Math.random() * 45))));
+          } finally { busy = false; }
+        }
+        idle();
+      }, 7000 + Math.random() * 7000);
+    }
+    if ('IntersectionObserver' in window) new IntersectionObserver((es) => { seen = es[0].isIntersecting; }).observe(btn);
+    idle(); draw();
+    return {
+      set(d){
+        const k = `${d.up.toFixed(2)}|${d.maxAlt.toFixed(1)}|${d.noonNorth > 0}`;
+        day = { up: d.up, maxAlt: d.maxAlt, noonNorth: d.noonNorth };
+        if (k === key) return;
+        key = k; arc.setAttribute('d', ''); peak.textContent = '';
+        btn.classList.toggle('asleep', d.up <= 0);
+        const north = d.noonNorth > 0;
+        $('#ss-egg-l').textContent = north ? 'west' : 'east';
+        $('#ss-egg-r').textContent = north ? 'east' : 'west';
+        $('#ss-egg-c').textContent = d.maxAlt > 89.5 ? 'sun overhead at noon' : north ? 'facing north' : 'facing south';
+      }
+    };
+  })();
 
   /* ---------- wiring ---------- */
   function fill(){ $('#ss-coord').value = st.coord; $('#ss-decl').value = st.decl; $('#ss-date').value = st.date; renderFaces(); }

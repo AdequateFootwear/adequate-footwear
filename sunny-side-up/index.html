@@ -1045,7 +1045,7 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
   });
   $('#btn-example').addEventListener('click', () => {
     st = Object.assign(st, JSON.parse(JSON.stringify(EXAMPLE)), { date: todayISO(), dateChosen: false }); st.faces = st.faces.map(clean);
-    fill(); save(); compute();
+    declBad = false; fill(); save(); compute();
   });
   if ('ResizeObserver' in window) new ResizeObserver(() => {
     const w = $('#ss-chart').clientWidth;

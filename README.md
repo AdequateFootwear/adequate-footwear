@@ -42,6 +42,14 @@ None of these tools is needed to solve any cache. Everything required is on each
 | ↳ Polygons | https://adequatefootwear.github.io/adequate-footwear/polytopes/polygons/ | Regular polygons, star polygons {n/d} and compounds: a drawing with circles, numbered corners, diagonals by length and their crossing points; names, angles, radii, perimeters and areas at any size; diagonal counts and lengths, crossing points (Poonen–Rubinstein), regions (counted up to 120 sides), triangulations and constructibility; a reverse lookup from one known fact; and the shared notepad. |
 | ↳ Polyhedra | https://adequatefootwear.github.io/adequate-footwear/polytopes/polyhedra/ | All 75 uniform polyhedra (with Skilling’s figure), the Catalan solids, prisms and antiprisms of any size, and the two snub antiprisms: a 3D view, counts, vertex configurations, symmetry, radii, volumes and angles, names, nicknames, short names and index numbers, a filter by facts, and simple coordinate helpers. |
 
+## Field Kit: EarthCache tools
+
+Helpers for visiting an EarthCache: they help you understand what you see at a site, and never answer a listing's tasks.
+
+| Tool | Address | What it does |
+|---|---|---|
+| Sunny Side Up | https://adequatefootwear.github.io/adequate-footwear/sunny-side-up/ | Estimates the direct sunlight that reaches each face of a rock or other object, from its coordinates and the way each face points and leans: a chart and table for a whole year under a clear sky, and the numbers for any one date. Light from the open sky, clouds and shade are left out. Press the egg to see the sun’s path for the date. |
+
 ## Specific cache files
 
 Copies of files that a particular cache page already links, kept apart from the general tools above.

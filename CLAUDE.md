@@ -90,6 +90,20 @@ Make puzzles *slightly* more accessible: take the tedium out, never hand solvers
 - **Never rename or move a published tool's folder.** Cache pages link to these addresses, and
   GitHub doesn't redirect Pages URLs.
 
+## Field Kit: EarthCache tools
+Some tools help with EarthCaches rather than puzzles. Their charter is the EarthCache
+counterpart of the one above: help visitors understand what they see at a site, never do the
+seeing for them. They are built like every other tool and follow all five rules, and like the
+tools they never mention a specific cache.
+- A tool never answers a listing's logging tasks, and never takes the place of observing at the
+  site. It explains, estimates or measures in general; the visitor's own observations answer
+  the tasks.
+- List them only under "Field Kit: EarthCache tools" in `index.html` and `README.md`,
+  between the tools and Specific cache files.
+- Today that is **Sunny Side Up** (`sunny-side-up/`): clear-sky direct sunlight on each face of a
+  rock or other object, from its coordinates and the way each face points and leans. Its egg
+  stays uncracked: pressed, it rises as the sun along that date's path and comes back down an egg.
+
 ## Specific cache files
 Everything above governs **the tools**: general helpers that never mention a specific cache, a
 puzzle or its answers. The **Specific cache files** section is different and runs under its own
@@ -134,6 +148,19 @@ cryptosystem: TOOL NAME = "Asymmetric Cryptosystems worksheets", TOOL = `asymmet
 
 Reviewer note when submitting: "The linked TOOL NAME page is an optional, generic helper I host
 on GitHub Pages. It contains no solution information and isn't needed to solve."
+
+For a Field Kit tool on an EarthCache page, nothing is solved, so the wording says log:
+
+```html
+<p><strong>Optional helper:</strong> <a href="https://adequatefootwear.github.io/adequate-footwear/TOOL/">TOOL NAME</a>: SHORT DESCRIPTION. You don't need it; everything required to log this EarthCache is on this page and at the site.</p>
+```
+
+```
+Optional helper: TOOL NAME, https://adequatefootwear.github.io/adequate-footwear/TOOL/ (not needed to log; everything required is on this page and at the site).
+```
+
+Reviewer note: "The linked TOOL NAME page is an optional, generic helper I host on GitHub Pages.
+It contains no answers to this EarthCache's tasks and isn't needed to log it."
 
 For a page in Specific cache files, use this reviewer note instead (here for .bison Files): "The
 linked .bison Files page is an optional, view-only second copy of the files this cache page

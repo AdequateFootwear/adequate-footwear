@@ -502,6 +502,7 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
 @media (prefers-reduced-motion:reduce){.egg-sun,.egg-shell{transition:none}}
 #ss-faces-msg{overflow-wrap:anywhere}
 .rock-face{fill:var(--egg-rock)}
+.rock-front{filter:brightness(.88)}
 .rock-lit{fill:var(--egg-sun);opacity:0}
 .rock-edge{fill:none;stroke:var(--egg-line);stroke-width:1.2;stroke-linejoin:round}
 .rock-shadow{fill:var(--ink);opacity:.2}
@@ -623,10 +624,11 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
             </g>
           </g>
           <g class="rock">
-            <path class="rock-face" d="M130 118L142 94L160 106L160 118Z"/><path class="rock-lit" id="ss-rock-l" d="M130 118L142 94L160 106L160 118Z"/>
-            <path class="rock-face" d="M142 94L178 91L160 106Z"/><path class="rock-lit" id="ss-rock-t" d="M142 94L178 91L160 106Z"/>
-            <path class="rock-face" d="M178 91L192 118L160 118L160 106Z"/><path class="rock-lit" id="ss-rock-r" d="M178 91L192 118L160 118L160 106Z"/>
-            <path class="rock-edge" d="M130 118L142 94L178 91L192 118M142 94L160 106L178 91M160 106L160 118"/>
+            <path class="rock-face" d="M128 118L142 93L147 101L140 118Z"/><path class="rock-lit" id="ss-rock-l" d="M128 118L142 93L147 101L140 118Z"/>
+            <path class="rock-face" d="M142 93L178 91L175 100L147 101Z"/><path class="rock-lit" id="ss-rock-t" d="M142 93L178 91L175 100L147 101Z"/>
+            <path class="rock-face" d="M180 118L175 100L178 91L193 118Z"/><path class="rock-lit" id="ss-rock-r" d="M180 118L175 100L178 91L193 118Z"/>
+            <path class="rock-face rock-front" d="M140 118L147 101L175 100L180 118Z"/><path class="rock-lit" id="ss-rock-f" d="M140 118L147 101L175 100L180 118Z"/>
+            <path class="rock-edge" d="M128 118L142 93L178 91L193 118M142 93L147 101L140 118M147 101L175 100M178 91L175 100L180 118"/>
           </g>
           <text class="egg-peak" id="ss-egg-peak"></text>
           <text class="egg-lbl" id="ss-egg-l" x="8" y="134">east</text>
@@ -634,7 +636,7 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
           <text class="egg-lbl" id="ss-egg-r" x="312" y="134" text-anchor="end">west</text>
         </svg>
       </button>
-      <p class="help" id="ss-egg-help">Press the egg. It rises as the sun along this date’s path, as wide as the hours of sun and as high as the sun climbs, and lights each side of the rock as the sun reaches it.</p>
+      <p class="help" id="ss-egg-help">Press the egg. It rises as the sun along this date’s path, as wide as the hours of sun and as high as the sun climbs, and lights each side of the rock as the sun reaches it, including the side that faces you, away from the noon sun.</p>
       <p id="ss-day-sun"></p>
       <div class="tbl" role="region" tabindex="0" aria-labelledby="ss-day-cap">
         <table>
@@ -979,16 +981,17 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
       peak.setAttribute('x', String(CX + 24)); peak.setAttribute('y', (GY - g.h - 10).toFixed(1));
     };
     // The rock: three sides that light up as the real sun reaches them, and a shadow along the ground.
-    const lit = ['#ss-rock-l', '#ss-rock-t', '#ss-rock-r'].map((q) => $(q)), shade = $('#ss-rock-shadow'), RH = 27;
+    const lit = ['#ss-rock-l', '#ss-rock-t', '#ss-rock-r', '#ss-rock-f'].map((q) => $(q)), shade = $('#ss-rock-shadow'), RH = 27;
     let sky = null;  // latitude, declination and the sunrise hour angle for the date
-    const sideTilt = 63 * RAD;
+    const sideTilt = 63 * RAD, frontTilt = 90 * RAD;  // the front is lit as an upright wall, like the page's own North side
     function light(t){
       if (!sky) return;
       const hr = -sky.h0 + 2 * sky.h0 * t, cd = Math.cos(sky.dec), sd = Math.sin(sky.dec), cp = Math.cos(sky.phi), sp = Math.sin(sky.phi);
-      const E = -cd * Math.sin(hr), U = sd * sp + cd * cp * Math.cos(hr);
-      const south = !(day.noonNorth > 0), left = south ? 1 : -1;  // the left side looks east when facing south
-      const sides = [[left * Math.sin(sideTilt), Math.cos(sideTilt)], [0, 1], [-left * Math.sin(sideTilt), Math.cos(sideTilt)]];
-      sides.forEach(([e, u], k) => { const c = U > 0 ? e * E + u * U : 0; lit[k].style.opacity = c > 0 ? (0.2 + 0.7 * c).toFixed(2) : '0'; });
+      const E = -cd * Math.sin(hr), N = sd * cp - cd * sp * Math.cos(hr), U = sd * sp + cd * cp * Math.cos(hr);
+      const south = !(day.noonNorth > 0), left = south ? 1 : -1;  // facing south, the left side looks east and the front looks north
+      // east or west, north or south, and up parts of each side's normal: left, top, right, and the front, which faces you
+      const sides = [[left * Math.sin(sideTilt), 0, Math.cos(sideTilt)], [0, 0, 1], [-left * Math.sin(sideTilt), 0, Math.cos(sideTilt)], [0, left * Math.sin(frontTilt), Math.cos(frontTilt)]];
+      sides.forEach(([e, n, u], k) => { const c = U > 0 ? e * E + n * N + u * U : 0; lit[k].style.opacity = c > 0 ? (0.2 + 0.7 * c).toFixed(2) : '0'; });
       if (U > 0.01) { const dx = Math.max(-130, Math.min(130, (south ? E : -E) / U * RH)); shade.setAttribute('cx', (CX + dx / 2).toFixed(1)); shade.setAttribute('rx', (31 + Math.abs(dx) / 2).toFixed(1)); }
       else shade.setAttribute('rx', '0');
     }

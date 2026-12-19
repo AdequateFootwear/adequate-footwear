@@ -732,7 +732,7 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
       g += `<path d="${d}" fill="none" style="stroke:${s.color}" stroke-width="2.2" stroke-linejoin="round"${s.dash ? ` stroke-dasharray="${s.dash}"` : ''}/>`;
     });
     g += `<text class="ytitle" transform="translate(12 ${(mt + (H - mb)) / 2}) rotate(-90)" text-anchor="middle">kWh/m² per day</text>`;
-    const desc = names.map((nm, k) => { let mx = 0, at = 0; kwh[k].forEach((v, i) => { if (v > mx) { mx = v; at = i + 1; } }); return `${nm}: most on ${fmtDay(year, at)}, ${mx.toFixed(2)}`; }).join('; ');
+    const desc = names.map((nm, k) => { let mx = 0, at = 0; kwh[k].forEach((v, i) => { if (v > mx) { mx = v; at = i + 1; } }); return mx > 0 ? `${nm}: most on ${fmtDay(year, at)}, ${mx.toFixed(2)}` : `${nm}: no direct sun all year`; }).join('; ');
     return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-labelledby="ss-ct ss-cd"><title id="ss-ct">Direct sun on each face through ${year}, clear sky</title><desc id="ss-cd">Line chart, one line per face, in kilowatt-hours per square metre per day. ${esc(desc)}. The tables below give the numbers.</desc>${g}</svg>`;
   }
 
@@ -802,7 +802,7 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
   function fill(){ $('#ss-coord').value = st.coord; $('#ss-decl').value = st.decl; $('#ss-date').value = st.date; renderFaces(); }
   $('#ss-coord').addEventListener('input', (e) => { st.coord = e.target.value; save(); later(); });
   $('#ss-decl').addEventListener('input', (e) => { st.decl = e.target.value; save(); later(); });
-  $('#ss-date').addEventListener('input', (e) => { if (e.target.value) { st.date = e.target.value; save(); later(); } });
+  $('#ss-date').addEventListener('input', (e) => { st.date = e.target.value; save(); later(); });
   $('#ss-faces').addEventListener('input', (e) => {
     const el = e.target.closest('[data-k]'); if (!el) return;
     const i = +el.closest('.face').dataset.i; st.faces[i][el.dataset.k] = el.value;

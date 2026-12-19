@@ -453,6 +453,7 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
 .chart{display:block;width:100%;height:auto}
 .chart .grid{stroke:var(--line);stroke-width:1}
 .chart .axis{stroke:var(--line-strong);stroke-width:1}
+.chart .dot{stroke:var(--surface);stroke-width:1}
 .chart .date{stroke:var(--ink-2);stroke-width:1.5;stroke-dasharray:2 3}
 .chart text{fill:var(--muted);font:12px "IBM Plex Mono",monospace}
 .legend{list-style:none;display:flex;flex-wrap:wrap;gap:6px 18px;padding:0;margin:8px 0 0}
@@ -764,8 +765,9 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
 
   /* ---------- results ---------- */
   const COLORS = 6, DASH = ['', '8 4', '2 3', '10 3 2 3', '5 2 1 2', '1 3'];
-  const look = (k) => ({ color: `var(--s${(k % COLORS) + 1})`, dash: DASH[(k + Math.floor(k / COLORS)) % DASH.length] });
-  const swatch = (k) => { const s = look(k); return `<svg class="sw" viewBox="0 0 34 10" aria-hidden="true" focusable="false"><line x1="1" y1="5" x2="33" y2="5" style="stroke:${s.color}" stroke-width="3" stroke-linecap="round"${s.dash ? ` stroke-dasharray="${s.dash}"` : ''}/></svg>`; };
+  // Faces 7 to 12 reuse the colours and the dashes in new pairs, and carry dots too, so no two faces differ by colour alone.
+  const look = (k) => ({ color: `var(--s${(k % COLORS) + 1})`, dash: DASH[(k + Math.floor(k / COLORS)) % DASH.length], dot: k >= COLORS });
+  const swatch = (k) => { const s = look(k); return `<svg class="sw" viewBox="0 0 34 10" aria-hidden="true" focusable="false"><line x1="1" y1="5" x2="33" y2="5" style="stroke:${s.color}" stroke-width="3" stroke-linecap="round"${s.dash ? ` stroke-dasharray="${s.dash}"` : ''}/>${s.dot ? `<circle cx="17" cy="5" r="3.4" style="fill:${s.color}"/>` : ''}</svg>`; };
   // Calendar days are counted in UTC, so the local time zone (and its clock changes) can't shift a date.
   const dayNo = (y, m, d) => Math.round((Date.UTC(y, m, d) - Date.UTC(y, 0, 1)) / 864e5) + 1;
   const fmtDay = (year, doy) => new Date(Date.UTC(year, 0, doy)).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
@@ -795,6 +797,7 @@ input[type=date]{border:1px solid var(--line-strong);border-radius:6px;backgroun
       const s = look(k); let d = '';
       for (let i = 0; i < n; i++) d += `${i ? 'L' : 'M'}${x(i + 1).toFixed(1)} ${y(a[i]).toFixed(1)}`;
       g += `<path d="${d}" fill="none" style="stroke:${s.color}" stroke-width="2.2" stroke-linejoin="round"${s.dash ? ` stroke-dasharray="${s.dash}"` : ''}/>`;
+      if (s.dot) for (let m = 0; m < 12; m++) { const i = dayNo(year, m, 15) - 1; g += `<circle class="dot" cx="${x(i + 1).toFixed(1)}" cy="${y(a[i]).toFixed(1)}" r="3.2" style="fill:${s.color}"/>`; }
     });
     g += `<text class="ytitle" transform="translate(12 ${(mt + (H - mb)) / 2}) rotate(-90)" text-anchor="middle">kWh/m² per day</text>`;
     const desc = names.map((nm, k) => { let mx = 0, at = 0; kwh[k].forEach((v, i) => { if (v > mx) { mx = v; at = i + 1; } }); return mx > 0 ? `${nm}: most on ${fmtDay(year, at)}, ${mx.toFixed(2)}` : `${nm}: no direct sun all year`; }).join('; ');

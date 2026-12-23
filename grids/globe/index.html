@@ -499,7 +499,7 @@ ol.gg-work .math{margin:6px 0 0}
 /* the ball */
 .gg-switch{margin-top:0}
 .gg-fig{margin:14px 0 0}
-.gg-globe{display:block;width:100%;max-width:440px;margin:0 auto;border-radius:12px;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none}
+.gg-globe{display:block;width:100%;max-width:440px;margin:0 auto;border-radius:12px;cursor:grab;touch-action:pan-y;-webkit-user-select:none;user-select:none}
 .gg-globe.gg-dragging{cursor:grabbing}
 .gg-globe:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 #gg-svg{display:block;width:100%;height:auto;overflow:visible}
@@ -689,7 +689,7 @@ ol.gg-work .math{margin:6px 0 0}
     <p class="lead">Type a position the way grid A writes it. The page reads it with the settings in Step 1, writes the same position with the settings in Step 2, and shows each step it took.</p>
     <div class="field">
       <label for="gg-pos" class="lbl">A position in grid A</label>
-      <input type="text" class="coordin" id="gg-pos" maxlength="120" spellcheck="false" autocomplete="off" autocapitalize="none" autocorrect="off" enterkeyhint="done" aria-describedby="gg-pos-help">
+      <input type="text" class="coordin" id="gg-pos" spellcheck="false" autocomplete="off" autocapitalize="none" autocorrect="off" enterkeyhint="done" aria-describedby="gg-pos-help">
       <p class="help" id="gg-pos-help"></p>
       <ul class="checks" id="gg-pos-msg" aria-live="polite"></ul>
     </div>
@@ -728,7 +728,7 @@ ol.gg-work .math{margin:6px 0 0}
       <ul class="gg-legend" id="gg-legend"></ul>
       <figcaption>
         <p class="gg-desc" id="gg-desc" aria-live="polite"></p>
-        <p class="help" id="gg-keys">Drag the ball to turn it, or select it and use the arrow keys (hold Shift for small steps). It is a plain ball: there are no coastlines and no map on it, only the grid.</p>
+        <p class="help" id="gg-keys">Drag the ball to turn it, or select it and use the arrow keys (hold Shift for small steps). On a touch screen, a swipe up or down the ball scrolls the page. To tilt the ball with a finger, start the drag sideways, or use the buttons under it. It is a plain ball: there are no coastlines and no map on it, only the grid.</p>
       </figcaption>
     </figure>
   </section>
@@ -953,7 +953,8 @@ const GGLOBE = (() => {
     const c = clean(conv), st = STYLES[c.style];
     const raw = String(text == null ? '' : text);
     if (!raw.trim()) return fail('empty', '');
-    if (raw.length > TEXT_MAX) return fail('long', 'This is too long to be a position. A position is two numbers.');
+    const long = raw.trim().length;   // spaces at the ends aside
+    if (long > TEXT_MAX) return fail('long', `That is ${long} characters, and this box takes ${TEXT_MAX} at most. A position is two numbers.`);
     if (/\d,\d/.test(raw)) return fail('comma', 'A comma between two digits can be read two ways. Write decimals with a point (12.5, not 12,5), and put a space after a comma that separates the two numbers.');
     const tk = tokens(raw);
     if (tk.points) return fail('points', `“${tk.points}” has more than one decimal point. A number takes one at most. Put a space between numbers that are separate.`);
@@ -1276,11 +1277,15 @@ const GGLOBE = (() => {
   /* ---------- what is kept ---------- */
   const st = { a: G.clean(null), b: G.clean(null), pos: '', labels: 'a' };
   const zbad = { a: '', b: '' };   // what is wrong with a grid's zero-line box, if anything
-  const ZERO_LEN = 24;             // the most characters the zero-line box takes
+  const ZERO_LEN = 24;             // the most characters the zero-line box reads
+  // The zero-line boxes and the position box have no maxlength, which would cut a paste in silence and leave the page
+  // working from what was left. Text over a box's limit is kept whole and refused with its count. KEPT_MAX is the most
+  // of it that is saved: far over either limit, so what comes back on the next visit is still refused, never read.
+  const KEPT_MAX = 20000;
   // A zero-line box that can't be read keeps its own text, through a swap and between visits, so a number the reader
   // erased is not put back for them. zkept is that text for each grid as it was saved, or null.
   const zkept = { a: null, b: null };
-  const zeroText = (k) => (zbad[k] ? $(`#gg-${k}-aZero`).value.slice(0, ZERO_LEN) : null);
+  const zeroText = (k) => (zbad[k] ? $(`#gg-${k}-aZero`).value : null);
   // A grid on another line whose box can't be read has no zero line yet. Nothing may show one for it: the number still
   // in its settings is only what the box last held that could be read, not a number the reader has given.
   const zeroUnset = (k) => st[k].aZeroAt === 'offset' && !!zbad[k];
@@ -1288,16 +1293,16 @@ const GGLOBE = (() => {
     const s = JSON.parse(localStorage.getItem(LS) || 'null');
     if (s && typeof s === 'object') {   // each part is checked on its own; anything unreadable falls back to ordinary latitude and longitude
       st.a = G.clean(s.a); st.b = G.clean(s.b);
-      if (typeof s.pos === 'string') st.pos = s.pos.slice(0, G.TEXT_MAX);
+      if (typeof s.pos === 'string') st.pos = s.pos.slice(0, KEPT_MAX);
       if (s.labels === 'b') st.labels = 'b';
-      if (s.zero && typeof s.zero === 'object') for (const k of KEYS) if (typeof s.zero[k] === 'string') zkept[k] = s.zero[k].slice(0, ZERO_LEN);
+      if (s.zero && typeof s.zero === 'object') for (const k of KEYS) if (typeof s.zero[k] === 'string') zkept[k] = s.zero[k].slice(0, KEPT_MAX);
     }
   } catch (e) {}
   let saveT = 0;
   const saveNow = () => {
     clearTimeout(saveT);
-    const zero = {}; for (const k of KEYS) { const t = zeroText(k); if (t !== null) zero[k] = t; }
-    try { localStorage.setItem(LS, JSON.stringify({ v: 1, a: st.a, b: st.b, pos: st.pos, labels: st.labels, zero })); } catch (e) {}
+    const zero = {}; for (const k of KEYS) { const t = zeroText(k); if (t !== null) zero[k] = t.slice(0, KEPT_MAX); }
+    try { localStorage.setItem(LS, JSON.stringify({ v: 1, a: st.a, b: st.b, pos: st.pos.slice(0, KEPT_MAX), labels: st.labels, zero })); } catch (e) {}
   };
   const save = () => { clearTimeout(saveT); saveT = setTimeout(saveNow, 300); };
   window.addEventListener('pagehide', saveNow);
@@ -1330,7 +1335,7 @@ const GGLOBE = (() => {
       h += `<fieldset class="gg-choice" data-choice="${ch.key}" aria-describedby="${id(ch.key + '-help')}"><legend>${ch.legend}</legend><div class="gg-opts">`;
       for (const [v, t] of ch.opts) h += `<label class="gg-opt"><input type="radio" name="${id(ch.key)}" value="${v}"><span>${t}</span></label>`;
       h += '</div>';
-      if (ch.zero) h += `<div class="gg-zero" id="${id('zero')}"><label for="${id('aZero')}">Degrees east of the prime meridian</label><input type="text" id="${id('aZero')}" maxlength="${ZERO_LEN}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-describedby="${id('aZeroAt-help')} ${id('aZero-err')}"></div><p class="gg-err" id="${id('aZero-err')}" aria-live="polite"></p>`;
+      if (ch.zero) h += `<div class="gg-zero" id="${id('zero')}"><label for="${id('aZero')}">Degrees east of the prime meridian</label><input type="text" id="${id('aZero')}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-describedby="${id('aZeroAt-help')} ${id('aZero-err')}"></div><p class="gg-err" id="${id('aZero-err')}" aria-live="polite"></p>`;
       h += `<p class="help" id="${id(ch.key + '-help')}"></p></fieldset>`;
     }
     h += `<div class="gg-sum"><span class="step">Grid ${LETTER[k]} as set</span><p id="${id('sum')}"></p><p class="gg-sample" id="${id('sample-p')}">Sample: the point 30.5 degrees north of the equator and 50.25 degrees east of the prime meridian is written <b id="${id('sample')}"></b> in this grid.</p></div>`;
@@ -1400,7 +1405,8 @@ const GGLOBE = (() => {
     }
   }
   function readZero(k) {
-    const r = G.readZero($(`#gg-${k}-aZero`).value);
+    const t = $(`#gg-${k}-aZero`).value.trim();   // over ZERO_LEN characters (spaces at the ends aside) it is not read at all
+    const r = t.length > ZERO_LEN ? { ok: false, error: `That is ${t.length} characters, and this box takes ${ZERO_LEN} at most. Shorten it to one number, such as 40 or -112.5.` } : G.readZero(t);
     zbad[k] = r.ok ? '' : r.error;
     if (r.ok) st[k].aZero = r.value;
   }
@@ -1645,7 +1651,13 @@ const GGLOBE = (() => {
     vw.lon = G.wrap180(drag.lon - (e.clientX - drag.x) * drag.k); vw.lat = clampLat(drag.lat + (e.clientY - drag.y) * drag.k);
     drawSoon(); describeSoon();
   });
-  const drop = (e) => { if (drag && e.pointerId === drag.id) { drag = null; globe.classList.remove('gg-dragging'); } };
+  // A finger that swipes up or down the ball scrolls the page (touch-action: pan-y). The browser says so with
+  // pointercancel, and the ball goes back to where the touch found it, so scrolling never leaves it turned.
+  const drop = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (e.type === 'pointercancel') { vw.lat = drag.lat; vw.lon = drag.lon; drawSoon(); describeSoon(); }
+    drag = null; globe.classList.remove('gg-dragging');
+  };
   globe.addEventListener('pointerup', drop); globe.addEventListener('pointercancel', drop);
   globe.addEventListener('keydown', (e) => {
     const d = { ArrowLeft: [0, 10], ArrowRight: [0, -10], ArrowUp: [-10, 0], ArrowDown: [10, 0] }[e.key];
@@ -1680,7 +1692,7 @@ const GGLOBE = (() => {
       'In a huddle we shuffle round the middle. A distance from the centre and an angle: that is a polar grid, with a warm penguin at the pole.',
       'At the centre of a polar grid the distance is 0 and the angle can be anything.',
       'Add a full turn to a polar angle and you are at the same point. One place, many names.',
-      'The line x = 1 is r = 1 / cos θ on a polar grid. Same line, longer name.',
+      'On a polar grid with 0 pointing right, the line x = 1 is r = 1 / cos θ. Same line, longer name.',
       'Some grids count their angle counter-clockwise from the right, some clockwise from the top. Check before you trust a number.'
     ],
     space: [
@@ -1694,7 +1706,7 @@ const GGLOBE = (() => {
       'I am not upside down. You are.',
       'Roll a sheet of paper into a tube and no distance on it changes. Try that with a ball and the paper creases.',
       'On a sphere, the ring 60° up is half as long as the middle ring.',
-      'Every flat map of a sphere stretches something. The mapmaker only chooses what.',
+      'Every flat map of a sphere gives something up. The mapmaker only chooses what.',
       'A torus has a grid with no awkward points at all. I would have nowhere to live.'
     ],
     globe: [

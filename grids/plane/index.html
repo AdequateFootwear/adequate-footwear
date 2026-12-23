@@ -828,7 +828,7 @@ y = r sin θ
 
 r = √(x² + y²)
 θ = atan2(y, x)</div>
-        <p>Those are for 0 pointing right and angles growing counter-clockwise. With 0 pointing up, or angles growing clockwise, the same θ is first turned into the usual angle from the x axis:</p>
+        <p>Those are for 0 pointing right and angles growing counter-clockwise. With 0 pointing up, or angles growing clockwise, the same θ is first turned into the angle counted counter-clockwise from the x axis:</p>
         <div class="gp-tbl" role="region" tabindex="0" aria-labelledby="gp-polar-cap">
           <table>
             <caption id="gp-polar-cap" class="sr">The polar formulas for each setting</caption>
@@ -1219,7 +1219,7 @@ function gridsCore() {
       coords: [
         { symbol: 'r', name: 'r', aliases: [], about: 'the distance from the centre', angle: false, min: 0, max: Infinity, axes: [] },
         { symbol: 'θ', name: 'theta', aliases: ['θ', 'ϑ'], about: 'the angle around the centre, counted from the zero direction', angle: true, min: 0, max: 360, axes: [0, 90, 180, 270] }],
-      // the usual angle from the x axis is the zero direction plus or minus θ
+      // the angle counted counter-clockwise from the x axis is the zero direction plus or minus θ
       toXY(r, th, o) { o = options(o); const ph = (o.zero === 'north' ? 90 : 0) + (o.turn === 'cw' ? -1 : 1) * inDeg(th, o); return [r * cosd(ph), r * sind(ph)]; },
       fromXY(x, y, o) {
         o = options(o);
@@ -1564,7 +1564,8 @@ function gridsCore() {
      neighbours whenever the piece between them is long or bent, halving up to 14 times. A piece is drawn only once it is
      short (24 px) and two test points inside it sit where a straight piece would put them: one test point alone can
      be fooled by a jump with a point exactly on it. A gap that will not close however closely it is looked at is a jump
-     or an asymptote, and the line breaks there. Where f has no value the line stops at the edge of where it has one.
+     or an asymptote, and the line breaks there. Where f has no value the line stops at the edge of where it has one
+     (edge, below).
      Two of the first samples that land on the same spot get one look between them, so a curve that comes round to the
      same place at every sample (a circle gone round a whole number of times per step) is not taken for a dot.
      A piece with both ends off the same side of the view is not drawn, and is left unlooked-at only once it is short
@@ -1587,10 +1588,49 @@ function gridsCore() {
       return Math.abs(mx * uy - my * ux) <= 0.3 && Math.abs(mx * ux + my * uy - t * d) <= 0.3 + 0.15 * d;
     };
     const away = (P) => Math.hypot(Math.max(R.x0 - P[0], 0, P[0] - R.x1) * R.sx, Math.max(R.y0 - P[1], 0, P[1] - R.y1) * R.sy); // pixels from the view
+    const past = (P) => (P[0] < view.xmin ? 1 : P[0] > view.xmax ? 2 : 0) | (P[1] < view.ymin ? 4 : P[1] > view.ymax ? 8 : 0); // which sides of the view itself, without its margin, P is beyond
+    /* edge: the piece from pa to pb has a value at one end only (F, at pf), so the curve stops somewhere in between.
+       First that place is closed in on by halving, keeping E, the last point found to have a value: 14 halvings
+       always, then more for as long as each one that finds a value still moves E (a hundredth of a pixel or more)
+       and E has not left the view and gone on away from it. ln x near 0 goes down for ever, by the same small amount
+       at every halving, and this follows it to the edge of the view. Twenty halvings in a row that find no value
+       mean E is the end. Then the stretch from F to E is drawn in pieces that halve towards E, each looked at like
+       any other piece, so a curve that dives at its end is looked at as closely there as it needs. If the numbers
+       themselves run out (no number is left between two neighbours) while E is still moving inside the view, the
+       curve stops short there and .cut says so. */
+    function edge(pa, A, pb, B, depth) {
+      const back = fin(B), pf = back ? pb : pa, F = back ? B : A; // back: the end with a value is pb, so the edge lies towards pa
+      let pn = back ? pa : pb, pe = pf, E = F, miss = 0, thin = false;
+      for (let k = 0; ; k++) {
+        const pm = (pn + pe) / 2;
+        if (pm === pn || pm === pe) { thin = k >= 14; break; }
+        if (k >= 14) { if (budget <= 0) { cut = true; break; } budget--; }
+        const M = f(pm);
+        if (!fin(M)) { pn = pm; if (++miss >= 20 && k >= 13) break; continue; }
+        const moved = Math.hypot((M[0] - E[0]) * R.sx, (M[1] - E[1]) * R.sy), gone = away(M) > 0 && away(M) >= away(E);
+        pe = pm; E = M; miss = 0;
+        if (k >= 13 && (gone || moved < 0.01)) break;
+      }
+      if (pe === pf) return;
+      const way = [[pf, F]];
+      for (let w = 0.5; ; w /= 2) {
+        const q = pe + (pf - pe) * w;
+        if (q === pe || q === way[way.length - 1][0]) break;
+        if (budget <= 0) { cut = true; break; }
+        const Q = f(q);
+        budget--;
+        way.push([q, Q]);
+        if (fin(Q) && Math.hypot((Q[0] - E[0]) * R.sx, (Q[1] - E[1]) * R.sy) <= 1) break;
+      }
+      way.push([pe, E]);
+      if (thin && !past(E)) cut = true;
+      if (back) way.reverse();
+      for (let i = 1; i < way.length; i++) piece(way[i - 1][0], way[i - 1][1], way[i][0], way[i][1], depth, NaN);
+    }
     function piece(pa, A, pb, B, depth, up) { // up: the length in pixels of the piece this one is half of (none for the first pieces)
       const fa = fin(A), fb = fin(B);
       if (!fa || !fb) { // no value at one end: close in on the edge of where the curve exists
-        if (fa !== fb && depth > 0) { const pm = (pa + pb) / 2, M = f(pm); piece(pa, A, pm, M, depth - 1, NaN); piece(pm, M, pb, B, depth - 1, NaN); }
+        if (fa !== fb && depth > 0) edge(pa, A, pb, B, depth - 1);
         return;
       }
       const d = Math.hypot((B[0] - A[0]) * R.sx, (B[1] - A[1]) * R.sy), off = side(A) & side(B);
@@ -1611,7 +1651,12 @@ function gridsCore() {
         if (!off && d <= (depth > 0 || closing ? MAXLEN : JUMP)) put(A, B);
         return;
       }
-      const pm = (pa + pb) / 2, M = f(pm);
+      const pm = (pa + pb) / 2;
+      if (pm === pa || pm === pb) { // no number lies between the two ends: they are neighbours, and that is all of the curve there is to know here
+        if (!off && d <= MAXLEN) put(A, B); else if (!(past(A) & past(B))) cut = true;
+        return;
+      }
+      const M = f(pm);
       if (off) { budget--; piece(pa, A, pm, M, depth - 1, d); piece(pm, M, pb, B, depth - 1, d); return; }
       const Q = f(pa + (pb - pa) * 0.29);
       budget -= 2;
@@ -2443,7 +2488,10 @@ function load() {
    wider and wider views until one holds all of it. One that never ends (a straight line, say) reaches the edge of
    every view: it can't be fitted, so it counts as the middle of the first view that had any of it. One that shows
    up only in the widest view is big, not passing near the middle (a circle some 400 across the radius, say, shows
-   there as four arcs in the corners): it counts as that view and half as much again, which holds all such a view can find. */
+   there as four arcs in the corners): it counts as that view and half as much again, which holds all such a view can find.
+   The views look at the curve in squares, and a closed curve smaller than a square can lie between their corners:
+   one that none of them has any of is looked for twice more with finer squares, and if that finds none either it
+   counts as what the picture shows of it now, if it shows any. */
 function boxOfAll() {
   const xs = [], ys = [], s = sysNow();
   const add = (P) => { if (Number.isFinite(P[0]) && Number.isFinite(P[1])) { xs.push(P[0]); ys.push(P[1]); } };
@@ -2459,9 +2507,10 @@ function boxOfAll() {
     else {
       const base = homeView().span;
       let first = null, whole = false;
-      for (const k of [1.2, 4, 16, 64]) {
+      for (const [k, cells] of [[1.2, 100], [4, 60], [16, 60], [64, 60], [16, 240], [64, 240]]) { // the wider tries only ask whether it ends
+        if (cells > 100 && first) break; // the last two, with finer squares, are only for a curve the others found none of
         const h = base * k / 2, V = { xmin: -h, xmax: h, ymin: -h, ymax: h, widthPx: 400, heightPx: 400 };
-        const lines = G.implicit(s, c.F, V, Object.assign({}, O, { cells: k > 2 ? 60 : 100 })); // the wider tries only ask whether it ends
+        const lines = G.implicit(s, c.F, V, Object.assign({}, O, { cells }));
         if (!lines.length) continue;
         xs.length = ys.length = 0;
         let far = 0;
@@ -2472,6 +2521,17 @@ function boxOfAll() {
       if (!whole && first) {
         xs.length = ys.length = 0;
         add([-first, -first]); add([first, first]);
+      }
+      if (!xs.length) { // none of those views had any of it (a small closed curve away from the middle slips through them): go by what the picture shows of it now
+        const D = drawn.find((d) => d.it === it && d.lines && d.lines.length), V = frameOf();
+        if (D) {
+          for (const L of D.lines) for (const P of L) add(P);
+          if (!xs.every((x, i) => x >= V.xmin && x <= V.xmax && ys[i] >= V.ymin && ys[i] <= V.ymax)) { // it runs on past the picture: it counts as the picture, so that it stays in view
+            const cx = (V.xmin + V.xmax) / 2, cy = (V.ymin + V.ymax) / 2, hw = (V.xmax - V.xmin) * 0.42, hh = (V.ymax - V.ymin) * 0.42;
+            xs.length = ys.length = 0;
+            add([cx - hw, cy - hh]); add([cx + hw, cy + hh]);
+          }
+        }
       }
     }
     if (!xs.length) continue;
@@ -2485,7 +2545,7 @@ function boxOfAll() {
 function fitView() {
   if (!measure()) return;
   const b = boxOfAll();
-  if (!b) { st.view = null; return; }
+  if (!b) return; // nothing was found to fit: the view stays where the reader put it
   const home = homeView().span, bw = Math.max(b[1] - b[0], home * 1e-3), bh = Math.max(b[3] - b[2], home * 1e-3);
   const lone = b[1] - b[0] === 0 && b[3] - b[2] === 0; // a single point: show it in a view of the usual size
   const ppu = lone ? Math.min(W, H) / home : Math.min(W * 0.84 / bw, H * 0.84 / bh);
@@ -2718,7 +2778,7 @@ paint(false);
       'In a huddle we shuffle round the middle. A distance from the centre and an angle: that is a polar grid, with a warm penguin at the pole.',
       'At the centre of a polar grid the distance is 0 and the angle can be anything.',
       'Add a full turn to a polar angle and you are at the same point. One place, many names.',
-      'The line x = 1 is r = 1 / cos θ on a polar grid. Same line, longer name.',
+      'On a polar grid with 0 pointing right, the line x = 1 is r = 1 / cos θ. Same line, longer name.',
       'Some grids count their angle counter-clockwise from the right, some clockwise from the top. Check before you trust a number.'
     ],
     space: [
@@ -2732,7 +2792,7 @@ paint(false);
       'I am not upside down. You are.',
       'Roll a sheet of paper into a tube and no distance on it changes. Try that with a ball and the paper creases.',
       'On a sphere, the ring 60° up is half as long as the middle ring.',
-      'Every flat map of a sphere stretches something. The mapmaker only chooses what.',
+      'Every flat map of a sphere gives something up. The mapmaker only chooses what.',
       'A torus has a grid with no awkward points at all. I would have nowhere to live.'
     ],
     globe: [

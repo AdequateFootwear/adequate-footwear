@@ -862,7 +862,7 @@ r = √(x² + y² + z²)
       <ul class="facts">
         <li>It draws wire meshes that you can see through. It doesn’t shade surfaces or hide the lines behind them.</li>
         <li>It follows each curve and surface at a fixed number of steps, so a very sharp wiggle can be missed, and a curve is cut where it has no value or jumps.</li>
-        <li>It doesn’t solve equations. In Step 3 one coordinate is always given by a formula in the others.</li>
+        <li>It doesn’t solve equations. In Step 3 a curve gives each coordinate as a formula in <var>t</var>, and a surface gives one coordinate as a formula in the other two.</li>
         <li>Its ball is an abstract one. It doesn’t take positions on the Earth, and it doesn’t convert them.</li>
       </ul>
       <p>Nothing you enter leaves this device. Your grid, point and items are kept only in this browser.</p>
@@ -888,6 +888,7 @@ const reduced = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motio
 const LS = 'aft.grids.space';
 const MAX_ITEMS = 6, BOXES = [1, 2, 5, 10, 20, 50, 100];
 const MAX_TEXT = 200, MAX_KEPT = 20000;   // a Step 3 field reads at most MAX_TEXT characters; a longer one is kept whole (up to MAX_KEPT when saved) and refused, never cut to fit
+const PT_MAX = 40;                         // a Step 2 box reads at most PT_MAX characters, and is held to it the same way
 
 /* ---------- Grids: the pure parts of Grids on a Plane, shared with Grids in Space (no page access), tested on their own by gridstest.js ---------- */
 /* Four jobs, all on the flat plane and all in plain numbers:
@@ -1187,7 +1188,7 @@ function gridsCore() {
       coords: [
         { symbol: 'r', name: 'r', aliases: [], about: 'the distance from the centre', angle: false, min: 0, max: Infinity, axes: [] },
         { symbol: 'θ', name: 'theta', aliases: ['θ', 'ϑ'], about: 'the angle around the centre, counted from the zero direction', angle: true, min: 0, max: 360, axes: [0, 90, 180, 270] }],
-      // the usual angle from the x axis is the zero direction plus or minus θ
+      // the angle counted counter-clockwise from the x axis is the zero direction plus or minus θ
       toXY(r, th, o) { o = options(o); const ph = (o.zero === 'north' ? 90 : 0) + (o.turn === 'cw' ? -1 : 1) * inDeg(th, o); return [r * cosd(ph), r * sind(ph)]; },
       fromXY(x, y, o) {
         o = options(o);
@@ -1532,7 +1533,8 @@ function gridsCore() {
      neighbours whenever the piece between them is long or bent, halving up to 14 times. A piece is drawn only once it is
      short (24 px) and two test points inside it sit where a straight piece would put them: one test point alone can
      be fooled by a jump with a point exactly on it. A gap that will not close however closely it is looked at is a jump
-     or an asymptote, and the line breaks there. Where f has no value the line stops at the edge of where it has one.
+     or an asymptote, and the line breaks there. Where f has no value the line stops at the edge of where it has one
+     (edge, below).
      Two of the first samples that land on the same spot get one look between them, so a curve that comes round to the
      same place at every sample (a circle gone round a whole number of times per step) is not taken for a dot.
      A piece with both ends off the same side of the view is not drawn, and is left unlooked-at only once it is short
@@ -1555,10 +1557,49 @@ function gridsCore() {
       return Math.abs(mx * uy - my * ux) <= 0.3 && Math.abs(mx * ux + my * uy - t * d) <= 0.3 + 0.15 * d;
     };
     const away = (P) => Math.hypot(Math.max(R.x0 - P[0], 0, P[0] - R.x1) * R.sx, Math.max(R.y0 - P[1], 0, P[1] - R.y1) * R.sy); // pixels from the view
+    const past = (P) => (P[0] < view.xmin ? 1 : P[0] > view.xmax ? 2 : 0) | (P[1] < view.ymin ? 4 : P[1] > view.ymax ? 8 : 0); // which sides of the view itself, without its margin, P is beyond
+    /* edge: the piece from pa to pb has a value at one end only (F, at pf), so the curve stops somewhere in between.
+       First that place is closed in on by halving, keeping E, the last point found to have a value: 14 halvings
+       always, then more for as long as each one that finds a value still moves E (a hundredth of a pixel or more)
+       and E has not left the view and gone on away from it. ln x near 0 goes down for ever, by the same small amount
+       at every halving, and this follows it to the edge of the view. Twenty halvings in a row that find no value
+       mean E is the end. Then the stretch from F to E is drawn in pieces that halve towards E, each looked at like
+       any other piece, so a curve that dives at its end is looked at as closely there as it needs. If the numbers
+       themselves run out (no number is left between two neighbours) while E is still moving inside the view, the
+       curve stops short there and .cut says so. */
+    function edge(pa, A, pb, B, depth) {
+      const back = fin(B), pf = back ? pb : pa, F = back ? B : A; // back: the end with a value is pb, so the edge lies towards pa
+      let pn = back ? pa : pb, pe = pf, E = F, miss = 0, thin = false;
+      for (let k = 0; ; k++) {
+        const pm = (pn + pe) / 2;
+        if (pm === pn || pm === pe) { thin = k >= 14; break; }
+        if (k >= 14) { if (budget <= 0) { cut = true; break; } budget--; }
+        const M = f(pm);
+        if (!fin(M)) { pn = pm; if (++miss >= 20 && k >= 13) break; continue; }
+        const moved = Math.hypot((M[0] - E[0]) * R.sx, (M[1] - E[1]) * R.sy), gone = away(M) > 0 && away(M) >= away(E);
+        pe = pm; E = M; miss = 0;
+        if (k >= 13 && (gone || moved < 0.01)) break;
+      }
+      if (pe === pf) return;
+      const way = [[pf, F]];
+      for (let w = 0.5; ; w /= 2) {
+        const q = pe + (pf - pe) * w;
+        if (q === pe || q === way[way.length - 1][0]) break;
+        if (budget <= 0) { cut = true; break; }
+        const Q = f(q);
+        budget--;
+        way.push([q, Q]);
+        if (fin(Q) && Math.hypot((Q[0] - E[0]) * R.sx, (Q[1] - E[1]) * R.sy) <= 1) break;
+      }
+      way.push([pe, E]);
+      if (thin && !past(E)) cut = true;
+      if (back) way.reverse();
+      for (let i = 1; i < way.length; i++) piece(way[i - 1][0], way[i - 1][1], way[i][0], way[i][1], depth, NaN);
+    }
     function piece(pa, A, pb, B, depth, up) { // up: the length in pixels of the piece this one is half of (none for the first pieces)
       const fa = fin(A), fb = fin(B);
       if (!fa || !fb) { // no value at one end: close in on the edge of where the curve exists
-        if (fa !== fb && depth > 0) { const pm = (pa + pb) / 2, M = f(pm); piece(pa, A, pm, M, depth - 1, NaN); piece(pm, M, pb, B, depth - 1, NaN); }
+        if (fa !== fb && depth > 0) edge(pa, A, pb, B, depth - 1);
         return;
       }
       const d = Math.hypot((B[0] - A[0]) * R.sx, (B[1] - A[1]) * R.sy), off = side(A) & side(B);
@@ -1579,7 +1620,12 @@ function gridsCore() {
         if (!off && d <= (depth > 0 || closing ? MAXLEN : JUMP)) put(A, B);
         return;
       }
-      const pm = (pa + pb) / 2, M = f(pm);
+      const pm = (pa + pb) / 2;
+      if (pm === pa || pm === pb) { // no number lies between the two ends: they are neighbours, and that is all of the curve there is to know here
+        if (!off && d <= MAXLEN) put(A, B); else if (!(past(A) & past(B))) cut = true;
+        return;
+      }
+      const M = f(pm);
       if (off) { budget--; piece(pa, A, pm, M, depth - 1, d); piece(pm, M, pb, B, depth - 1, d); return; }
       const Q = f(pa + (pb - pa) * 0.29);
       budget -= 2;
@@ -2171,7 +2217,7 @@ function load() {
   if (raw.updown === 'plane' || raw.updown === 'axis') d.updown = fr.updown;
   if (typeof raw.deg === 'boolean') d.deg = raw.deg;
   if (BOXES.includes(raw.box)) d.box = raw.box;
-  if (Array.isArray(raw.pt) && raw.pt.length === 3 && raw.pt.every((v) => typeof v === 'string' && v.length <= 40) && sphKnown(raw)) d.pt = raw.pt.slice();
+  if (Array.isArray(raw.pt) && raw.pt.length === 3 && raw.pt.every((v) => typeof v === 'string' && v.length <= MAX_KEPT) && sphKnown(raw)) d.pt = raw.pt.slice();
   else if (d.sys !== 'cart') d.pt = G3.fromXYZ(d.sys, d, [2, 3, 2]).map((v) => plain(v));   // no saved point, or one that can't be read as it was written: the usual one, named in the saved grid
   if (Array.isArray(raw.on) && raw.on.length === 3) d.on = raw.on.map((v) => v !== false);
   if (typeof raw.cross === 'boolean') d.cross = raw.cross;
@@ -2257,13 +2303,15 @@ function sliderSpec(fr, s, i, v) {
   return { min, max, step, val, unit };
 }
 // The Step 2 boxes are plain text boxes read by G3.readNum, so no browser shows or reads them in its own language's way.
+// A box that holds more than PT_MAX characters is never cut short, and never read: a cut could drop a comma unseen.
+const readBox = (t) => (t.length > PT_MAX ? { ok: false, empty: false, long: true, error: `That is ${t.length} characters, and this box takes ${PT_MAX} at most. Shorten it.` } : G3.readNum(t));
 function renderPoint() {
   const fr = frame(), S = G3.slots(fr.sys, fr);
   $('g3-pt').innerHTML = S.map((s, i) => `
     <div class="g3-row">
       <label for="g3-p${i}"><span class="g3-sym">${s.sym}</span>${esc(measures(fr, s))}${s.angle ? (fr.deg ? ' (°)' : ' (radians)') : ''}</label>
       <div class="g3-pair">
-        <input type="text" id="g3-p${i}" data-i="${i}" value="${esc(st.pt[i])}" maxlength="40" spellcheck="false" autocomplete="off" autocapitalize="none" autocorrect="off" aria-describedby="g3-p${i}-err">
+        <input type="text" id="g3-p${i}" data-i="${i}" value="${esc(st.pt[i])}" spellcheck="false" autocomplete="off" autocapitalize="none" autocorrect="off" aria-describedby="g3-p${i}-err">
         <input type="range" id="g3-s${i}" data-i="${i}" aria-label="${s.sym}, slider">
       </div>
       <p class="g3-err" id="g3-p${i}-err"></p>
@@ -2273,7 +2321,7 @@ function renderPoint() {
 function syncSliders() {
   const fr = frame(), S = G3.slots(fr.sys, fr);
   S.forEach((s, i) => {
-    const el = $('g3-s' + i), got = G3.readNum(st.pt[i]), v = got.ok ? got.value : NaN, sp = sliderSpec(fr, s, i, v);
+    const el = $('g3-s' + i), got = readBox(st.pt[i]), v = got.ok ? got.value : NaN, sp = sliderSpec(fr, s, i, v);
     el.min = String(sp.min); el.max = String(sp.max); el.step = String(sp.step);
     if (Number.isFinite(sp.val)) el.value = String(sp.val);
     el.setAttribute('aria-valuetext', Number.isFinite(v) ? `${s.sym} = ${showC(fr, s, v)}` : `${s.sym} is not set`);
@@ -2293,10 +2341,10 @@ function readPoint() {
   const limit = 4 * st.box;
   let unread = false;
   S.forEach((s, i) => {
-    const got = G3.readNum(st.pt[i]);
+    const got = readBox(st.pt[i]);
     let v = got.ok ? got.value : NaN;
     if (s.role === 'updown') v = G3.snapQuarter(v, fr, st.pt[i]);
-    if (!got.ok) { errs[i] = got.error; whys.push(got.empty ? `${s.sym} was missing` : `${s.sym} could not be read as a number`); unread = true; }
+    if (!got.ok) { errs[i] = got.error; whys.push(got.empty ? `${s.sym} was missing` : got.long ? `${s.sym} was too long to read` : `${s.sym} could not be read as a number`); unread = true; }
     else if ((s.role === 'axisdist' || s.role === 'dist') && v < 0) { errs[i] = `A distance can’t be less than 0 here.`; whys.push(`${s.sym} was less than 0`); }
     else if (s.role === 'updown' && (v < R[i].min - 1e-9 || v > R[i].max + 1e-9)) { errs[i] = `This angle runs from ${fr.updown === 'plane' ? turnWord(fr, -1) : turnWord(fr, 0)} to ${fr.updown === 'plane' ? turnWord(fr, 1) : turnWord(fr, 2)}${fr.deg ? '' : ` (${show(R[i].min)} to ${show(R[i].max)})`}.`; whys.push(`${s.sym} was outside its range`); }
     else if (s.role === 'around' && Math.abs(v) > 1e6) { errs[i] = 'That is too many turns. Use a smaller angle.'; whys.push(`${s.sym} was too many turns`); }
@@ -2378,7 +2426,7 @@ $('g3-pt').addEventListener('input', (e) => {
     el.setAttribute('aria-valuetext', `${s.sym} = ${showC(fr, s, +st.pt[i])}`);
     save(); refresh();                                   // a slider is followed at once
   } else {
-    st.pt[i] = el.value.slice(0, 40);
+    st.pt[i] = el.value.slice(0, MAX_KEPT);   // kept whole: a box over its limit is refused where it is read, never cut to fit
     syncSliders(); save(); later();
   }
 });
@@ -2515,6 +2563,8 @@ function readTriple(text, fr) {
     if ((ch === ',' || ch === ';') && depth === 0) { parts.push(cur); cur = ''; } else cur += ch;
   }
   parts.push(cur);
+  // an opening bracket that is never closed keeps the commas after it from counting, so say that, not how many numbers there seem to be
+  if (depth > 0 && parts.length !== 3) return { err: `This bracket is never closed. A point looks like ${fr.sys === 'cart' ? '(2, 3, 1)' : '(2, 45, 1)'}.` };
   let ps = parts.map((p) => p.trim());
   if (ps.length === 1 && /\s/.test(ps[0])) ps = ps[0].split(/\s+/);
   if (ps.length !== 3 || ps.some((p) => p === '')) {
@@ -2977,7 +3027,7 @@ readColours(); setPin(st.pin); fillStep1(); renderPoint(); renderItems(); refres
       'In a huddle we shuffle round the middle. A distance from the centre and an angle: that is a polar grid, with a warm penguin at the pole.',
       'At the centre of a polar grid the distance is 0 and the angle can be anything.',
       'Add a full turn to a polar angle and you are at the same point. One place, many names.',
-      'The line x = 1 is r = 1 / cos θ on a polar grid. Same line, longer name.',
+      'On a polar grid with 0 pointing right, the line x = 1 is r = 1 / cos θ. Same line, longer name.',
       'Some grids count their angle counter-clockwise from the right, some clockwise from the top. Check before you trust a number.'
     ],
     space: [
@@ -2991,7 +3041,7 @@ readColours(); setPin(st.pin); fillStep1(); renderPoint(); renderItems(); refres
       'I am not upside down. You are.',
       'Roll a sheet of paper into a tube and no distance on it changes. Try that with a ball and the paper creases.',
       'On a sphere, the ring 60° up is half as long as the middle ring.',
-      'Every flat map of a sphere stretches something. The mapmaker only chooses what.',
+      'Every flat map of a sphere gives something up. The mapmaker only chooses what.',
       'A torus has a grid with no awkward points at all. I would have nowhere to live.'
     ],
     globe: [

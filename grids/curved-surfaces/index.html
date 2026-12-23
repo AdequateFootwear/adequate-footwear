@@ -831,7 +831,7 @@ span.gs-sw.gs-k-in{border-top-color:var(--gs-hi2)}
     <div class="gs-play">
       <figure class="gs-fig">
         <canvas class="gs-cv" id="gs-tor-cv" tabindex="0" role="img" aria-label="3D picture of a sheet of squared grid, 24 squares across and 12 tall, that the Glue slider rolls into a tube and then bends into a torus. Two lines along the sheet are marked: one becomes the outside of the ring and one the inside. Drag, or use the arrow keys, to turn it." aria-describedby="gs-tor-say">A sheet of grid rolling into a tube and bending into a torus.</canvas>
-        <figcaption class="gs-cap">The first half of the slider rolls the tube. The second half bends it into a ring. The darker lines are the edges being glued. The view moves closer as it goes.</figcaption>
+        <figcaption class="gs-cap">The first half of the slider rolls the tube. The second half bends it into a ring. The sheet's four edges are drawn a little stronger than the grid. They are the edges being glued. The view moves closer as it goes.</figcaption>
       </figure>
       <div class="gs-ctl">
         <div class="gs-row"><label for="gs-tor-t">Glue</label><input type="range" id="gs-tor-t" min="0" max="100" step="1" value="80"><span class="gs-val" id="gs-tor-t-o" aria-hidden="true"></span></div>
@@ -1046,6 +1046,12 @@ function say(id, html) {
   clearTimeout(liveTimer);
   liveTimer = setTimeout(() => { const t = el.textContent.replace(/\s+/g, ' ').trim(); if (t !== liveText) { liveText = t; $('gs-live').textContent = t; } }, 400);
 }
+/* After Back, or in a tab it loads again, the browser can put the sliders and choices back as the reader left them. It
+   does that once this script has run, and sends no event. So each section hands its update to again(), which runs it now
+   and once more when the page is shown: the readouts, words and pictures then follow the controls as they are. */
+const sections = [];
+function again(fn) { sections.push(fn); fn(); }
+window.addEventListener('pageshow', () => { started = false; sections.forEach((fn) => fn()); started = true; });
 function setVal(id, text) { const el = $(id), o = $(id + '-o'); if (o.textContent !== text) o.textContent = text; if (el.getAttribute('aria-valuetext') !== text) el.setAttribute('aria-valuetext', text); }
 
 /* ---------- pictures are drawn only while they are on screen ---------- */
@@ -1311,7 +1317,7 @@ function nearFirst(s, list) {
   });
   for (const id of ['gs-pt-x', 'gs-pt-y']) $(id).addEventListener('input', update);
   for (const id of ['gs-pt-sq', 'gs-pt-po']) $(id).addEventListener('change', update);
-  update();
+  again(update);
 })();
 
 /* A 3D picture with its Reset view button */
@@ -1353,7 +1359,7 @@ function Stage(id, yaw, pitch, draw) {
         : '<p>Rolled up. The 12 squares now go once round, so one square is 30° of turn, and line 12 has landed on line 0.</p><p>Every square is still 1 by 1.</p>');
     touch(s.fig);
   }
-  it.addEventListener('input', update); update();
+  it.addEventListener('input', update); again(update);
 })();
 
 /* ---------- 3. the cone ---------- */
@@ -1382,7 +1388,7 @@ function Stage(id, yaw, pitch, draw) {
       + `<p>One full turn round the closed cone is ${left}° on the flat sheet.</p>`);
     touch(s.fig);
   }
-  it.addEventListener('input', update); ig.addEventListener('input', update); update();
+  it.addEventListener('input', update); ig.addEventListener('input', update); again(update);
 })();
 
 /* ---------- 4. the sphere ---------- */
@@ -1411,12 +1417,13 @@ function Stage(id, yaw, pitch, draw) {
   }
   it.addEventListener('input', update); ir.addEventListener('input', update);
   $('gs-sph-top').addEventListener('click', () => glide(s, s.yaw, PI / 2));
-  update();
+  again(update);
 })();
 
 /* ---------- 5. counting the angles ---------- */
 (function () {
   const sph = (u, v) => G.sphere(u, v, 1), U0 = PI; // the zero line is the one that starts in front
+  const SPAN = 3; // in steps of 30°: the arrow ends 60° from the zero line, and a label needs room beyond it
   const s = Stage('gs-ang', 0.55, 0.38, (sc) => {
     const ud = radio('gs-ang-ud'), ar = radio('gs-ang-ar'), dir = radio('gs-ang-dir'), L = Build();
     const sf = surface(L, sph, [-PI, PI, 36], [-PI / 2, PI / 2, 18], { uLine: (i) => (i % 3 ? 0 : i === 0 || i === 36 ? 3 : 1), vLine: (j) => (j % 3 ? 0 : j === 9 ? 5 : 1), wrapU: true });
@@ -1431,9 +1438,13 @@ function Stage(id, yaw, pitch, draw) {
        nearer of any two */
     L.T.push(around[0], ...nearFirst(sc, around.slice(1)));
     L.T.push({ p: [0, 1, 0], n: [0, 1, 0], text: ud === 'mid' ? '90°' : '0°', box: 1, dy: -13 }, { p: [0, -1, 0], n: [0, -1, 0], text: ud === 'mid' ? '−90°' : '180°', box: 1, dy: 13 });
-    /* the up-and-down labels sit in a column on the half-way line nearest the viewer; one that would cover an around label
-       or the label of an end point is left out */
-    const uf = U0 + (Math.round(mod(sc.yaw + PI - U0, TAU) / (30 * D) - 0.5) + 0.5) * 30 * D;
+    /* the up-and-down labels sit in a column on the half-way line nearest the viewer, passing over the half-way lines
+       that run under the arrow (those within SPAN of the zero line, the way the count runs); one that would cover an
+       around label or the label of an end point is left out */
+    const face = mod(sc.yaw + PI - U0, TAU) / (30 * D); // where the viewer is, in steps of 30° from the zero line
+    let col = 0.5, best = 99;
+    for (let k = 0; k < 12; k++) { const c = k + 0.5, d = Math.abs(mod(c - face + 6, 12) - 6); if (d <= best && mod(sign * c, 12) > SPAN) { best = d; col = c; } }
+    const uf = U0 + col * 30 * D;
     for (let lat = -60; lat <= 60; lat += 30) { const p = sph(uf, (lat + (lat === 0 ? 9 : 0)) * D); L.T.push({ p, n: p, text: fx(ud === 'mid' ? lat : 90 - lat, 0) + '°', box: 1, yield: 1 }); }
     /* an arrow round the top, from the zero line, in the direction the count runs */
     const va = 66 * D, arc = []; for (let k = 0; k <= 16; k++) arc.push([U0 + sign * (4 + k * 3.5) * D, va]);
@@ -1449,7 +1460,7 @@ function Stage(id, yaw, pitch, draw) {
   }
   ['gs-ang-ud', 'gs-ang-ar', 'gs-ang-dir'].forEach((n) => onRadio(n, update));
   $('gs-ang-top').addEventListener('click', () => glide(s, s.yaw, PI / 2));
-  update();
+  again(update);
 })();
 
 /* ---------- 6. laying it flat again ---------- */
@@ -1530,7 +1541,9 @@ function Stage(id, yaw, pitch, draw) {
     say('gs-map-say', h);
     touch(s.fig); touch(mapFig);
   }
-  ih.addEventListener('input', update); onRadio('gs-map-kind', update); update();
+  ih.addEventListener('input', update); onRadio('gs-map-kind', update);
+  /* a ring height the browser put back on the other half: the sphere starts tipped that way, with no glide */
+  again(() => { const now = +ih.value < 0 ? -1 : 1; if (now !== side) { side = now; stop(s); s.home[1] = s.pitch = TILT * side; } update(); });
 })();
 
 /* ---------- 7. the torus ---------- */
@@ -1551,7 +1564,7 @@ function Stage(id, yaw, pitch, draw) {
         + (p === 100 ? '<p>So the way round the outside is three times as long as the way round the inside, though both were drawn the same length.</p>' : ''));
     touch(s.fig);
   }
-  it.addEventListener('input', update); update();
+  it.addEventListener('input', update); again(update);
 })();
 
 /* ---------- 8. a straight line on the sheet ---------- */
@@ -1561,7 +1574,7 @@ function Stage(id, yaw, pitch, draw) {
     cyl: { U: [-PI, PI, 48], V: [-PI / 2, PI / 2, 6], fn: (u, v) => G.cylinder(u, v, 1), o: { uLine: (i) => (i % 4 ? 0 : 1), vLine: (j) => (j === 0 || j === 6 ? 2 : 1), wrapU: true }, view: [-0.5, 0.3],
       nrm: (u) => [Math.sin(u), 0, -Math.cos(u)], cap: 'The chart: once round the tube across, height up the side.', rows: 6 },
     cone: { U: [-A / 2, A / 2, 36], V: [0, 5, 5], fn: (th, rho) => G.cone(rho, th, 1, GAP), o: { uLine: (i) => (i % 3 ? 0 : 1), vLine: (j) => (j === 0 ? 0 : j === 5 ? 2 : 1), wrapU: true }, view: [-0.5, 0.5],
-      nrm: (th) => { const a = TAU / A * th; return [Math.sin(a), 0.6, -Math.cos(a)]; }, cap: 'The chart: once round the cone across, distance from the tip up.', rows: 5 },
+      nrm: (th) => { const a = TAU / A * th, c = Math.sqrt(1 - (A / TAU) ** 2); return [c * Math.sin(a), A / TAU, -c * Math.cos(a)]; }, cap: 'The chart: once round the cone across, distance from the tip up.', rows: 5 },
     sph: { U: [-PI, PI, 48], V: [-PI / 2, PI / 2, 24], fn: (u, v) => G.sphere(u, v, 1), o: { uLine: (i) => (i % 2 ? 0 : 1), vLine: (j) => (j % 2 ? 0 : j === 12 ? 5 : 1), wrapU: true }, view: [-0.5, 0.3],
       nrm: (u, v) => G.sphere(u, v, 1), cap: 'The chart: once round across, and from the bottom point up to the top point.', rows: 12 },
     tor: { U: [-PI, PI, 48], V: [-PI, PI, 24], fn: (u, v) => G.torus(u, v, 1, 2, 1), o: { uLine: (i) => (i % 2 ? 0 : 1), vLine: (j) => (j % 2 ? 0 : 1), wrapU: true, wrapV: true }, view: [-0.35, 0.3],
@@ -1607,8 +1620,10 @@ function Stage(id, yaw, pitch, draw) {
     touch(s.fig); touch(chartFig);
   }
   iv.addEventListener('input', update); ik.addEventListener('input', update);
-  onRadio('gs-try-kind', () => { const K = KINDS[radio('gs-try-kind')]; stop(s); s.home = K.view.slice(); s.yaw = K.view[0]; s.pitch = K.view[1]; update(); });
-  update();
+  let viewOf = 'cyl'; // the surface the 3D picture's view was last set for
+  const setKind = () => { viewOf = radio('gs-try-kind'); const K = KINDS[viewOf]; stop(s); s.home = K.view.slice(); s.yaw = K.view[0]; s.pitch = K.view[1]; update(); };
+  onRadio('gs-try-kind', setKind);
+  again(() => { if (radio('gs-try-kind') !== viewOf) setKind(); else update(); });
 })();
 
 started = true;
@@ -1628,7 +1643,7 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => figs
       'In a huddle we shuffle round the middle. A distance from the centre and an angle: that is a polar grid, with a warm penguin at the pole.',
       'At the centre of a polar grid the distance is 0 and the angle can be anything.',
       'Add a full turn to a polar angle and you are at the same point. One place, many names.',
-      'The line x = 1 is r = 1 / cos θ on a polar grid. Same line, longer name.',
+      'On a polar grid with 0 pointing right, the line x = 1 is r = 1 / cos θ. Same line, longer name.',
       'Some grids count their angle counter-clockwise from the right, some clockwise from the top. Check before you trust a number.'
     ],
     space: [
@@ -1642,7 +1657,7 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => figs
       'I am not upside down. You are.',
       'Roll a sheet of paper into a tube and no distance on it changes. Try that with a ball and the paper creases.',
       'On a sphere, the ring 60° up is half as long as the middle ring.',
-      'Every flat map of a sphere stretches something. The mapmaker only chooses what.',
+      'Every flat map of a sphere gives something up. The mapmaker only chooses what.',
       'A torus has a grid with no awkward points at all. I would have nowhere to live.'
     ],
     globe: [

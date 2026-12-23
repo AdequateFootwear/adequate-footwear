@@ -1,0 +1,1597 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Grids on a Line · Tools of the Trade</title>
+<meta name="description" content="A short interactive lesson on the ways to mark numbers along a line: even steps, logarithmic steps, other scales, a line that wraps around, and how the choice of zero, direction and unit changes the number a point gets.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231D4D30'/%3E%3Cpath d='M16 4l4.5 12L16 28l-4.5-12z' fill='%23F4F2E8'/%3E%3Cpath d='M16 4l4.5 12h-9z' fill='%23E8BE66'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+/* ---------- tokens (Tools of the Trade house palette: forest green + brass) ---------- */
+:root{
+  color-scheme:light dark;
+  --page:880px;
+  --ground:#F2F3EC; --surface:#FFFFFF; --surface-2:#EAEDE3; --surface-3:#DFE3D6;
+  --ink:#172019; --ink-2:#434C41; --muted:#646C60;
+  --line:#D0D6C8; --line-strong:#848E7D;
+  --accent:#1D6A3D; --accent-ink:#FFFFFF; --accent-soft:#E2F0E6;
+  --brass:#86590A;
+  --error:#B42318; --error-soft:#FCE9E7;
+  --warn:#8A5F0C; --warn-soft:#FBF0D3;
+  --good:#1D6A3D; --good-soft:#E2F0E6;
+  --focus:#1F5FBF;
+  --band:#1D4D30; --band-ink:#F4F2E8; --band-ink-2:#C9D8CA; --band-hl:#E8BE66; --band-line:rgba(232,190,102,.36);
+  --shadow:0 1px 2px rgba(23,32,25,.06), 0 6px 18px -8px rgba(23,32,25,.2);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --ground:#111613; --surface:#192019; --surface-2:#212922; --surface-3:#2A332B;
+    --ink:#E7ECE3; --ink-2:#C0C8BB; --muted:#929C8C;
+    --line:#2C362E; --line-strong:#667361;
+    --accent:#6FC78E; --accent-ink:#0E1A12; --accent-soft:#1C3324;
+    --brass:#DDB05A;
+    --error:#FF8C82; --error-soft:#3D201D;
+    --warn:#E3B04B; --warn-soft:#3A3016;
+    --good:#6FC78E; --good-soft:#1C3324;
+    --focus:#7FB0FF;
+    --band:#16281D; --band-line:rgba(232,190,102,.26);
+    --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 24px -10px rgba(0,0,0,.6);
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --ground:#111613; --surface:#192019; --surface-2:#212922; --surface-3:#2A332B;
+  --ink:#E7ECE3; --ink-2:#C0C8BB; --muted:#929C8C;
+  --line:#2C362E; --line-strong:#667361;
+  --accent:#6FC78E; --accent-ink:#0E1A12; --accent-soft:#1C3324;
+  --brass:#DDB05A;
+  --error:#FF8C82; --error-soft:#3D201D;
+  --warn:#E3B04B; --warn-soft:#3A3016;
+  --good:#6FC78E; --good-soft:#1C3324;
+  --focus:#7FB0FF;
+  --band:#16281D; --band-line:rgba(232,190,102,.26);
+  --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 24px -10px rgba(0,0,0,.6);
+}
+:root[data-theme="light"]{color-scheme:light}
+
+/* ---------- base ---------- */
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;padding:0}
+html{accent-color:var(--accent)}
+body{
+  background:var(--ground); color:var(--ink);
+  font-family:"Barlow",system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;
+  font-size:16px; line-height:1.5; -webkit-font-smoothing:antialiased;
+}
+button,input,textarea,select{font:inherit;color:inherit}
+::placeholder{color:var(--muted);opacity:1} /* browsers default to a pale grey that fails 4.5:1 */
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+::selection{background:var(--accent-soft);color:var(--ink)}
+.mono,.num{font-family:"IBM Plex Mono","SFMono-Regular",Menlo,Consolas,monospace}
+.wrap{max-width:var(--page);margin:0 auto;padding:24px 16px 64px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+a{color:var(--accent)}
+
+/* ---------- masthead (shared by every tool) ---------- */
+.band{position:relative;overflow:hidden;isolation:isolate;background:var(--band);color:var(--band-ink);--focus:var(--band-hl)}
+.band .topo{position:absolute;inset:0;width:100%;height:100%;z-index:-1;fill:none;stroke:var(--band-line);stroke-width:1}
+.band .topo .ix{stroke-width:2}
+.band-in{max-width:var(--page);margin:0 auto;padding:14px 16px 30px}
+.suite{
+  display:flex;align-items:center;justify-content:space-between;gap:6px 14px;flex-wrap:wrap;margin-bottom:26px;
+  font-family:"Barlow Condensed","Barlow",sans-serif;font-weight:600;font-size:14px;letter-spacing:.12em;text-transform:uppercase;
+}
+.suite .crumbs{display:inline-flex;align-items:center;gap:9px;flex-wrap:wrap}
+.suite a{color:inherit;text-decoration:none;display:inline-flex;align-items:center;gap:9px}
+.suite a:hover span{text-decoration:underline;text-underline-offset:3px}
+.suite .sep{color:var(--band-hl)}
+.suite .by{color:var(--band-ink-2)}
+.mark{width:22px;height:22px;flex:none}
+.top{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.brand h1{
+  font-family:"Barlow Condensed","Barlow",sans-serif;font-weight:700;font-size:48px;line-height:.95;
+  letter-spacing:.01em;text-transform:uppercase;margin:0;text-wrap:balance;
+}
+.brand h1 .hl{color:var(--band-hl)}
+.brand p{margin:10px 0 0;color:var(--band-ink-2);max-width:60ch}
+.top-actions{display:flex;gap:8px;flex-wrap:wrap}
+.band .btn.quiet{color:var(--band-ink);border-color:rgba(244,242,232,.35)}
+.band .btn.quiet:hover{background:rgba(244,242,232,.12);color:var(--band-ink)}
+
+/* ---------- buttons ---------- */
+.btn{
+  display:inline-flex;align-items:center;gap:6px;
+  border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);
+  border-radius:6px;padding:7px 12px;cursor:pointer;line-height:1.1;
+  font-family:"Barlow Condensed","Barlow",sans-serif;font-weight:600;font-size:15px;letter-spacing:.04em;text-transform:uppercase;
+}
+.btn:hover{background:var(--surface-2)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.primary:hover{filter:brightness(1.06)}
+.btn.quiet{border-color:transparent;background:transparent;color:var(--ink-2)}
+.btn.quiet:hover{background:var(--surface-2);color:var(--ink)}
+.btn.small{padding:4px 8px;font-size:13px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+
+/* ---------- panels & steps ---------- */
+.panel{
+  background:var(--surface);border:1px solid var(--line);border-radius:10px;
+  box-shadow:var(--shadow);padding:18px 18px 20px;margin-top:18px;
+}
+.panel h2 var{font-family:"IBM Plex Mono",monospace;font-style:normal;text-transform:none;font-size:.82em;font-weight:600;letter-spacing:0}
+.panel-head{display:flex;align-items:baseline;gap:12px;margin-bottom:6px;flex-wrap:wrap}
+.step{
+  font-family:"Barlow Condensed","Barlow",sans-serif;font-weight:700;font-size:13px;letter-spacing:.12em;
+  color:var(--brass);text-transform:uppercase;
+}
+.panel h2{
+  font-family:"Barlow Condensed","Barlow",sans-serif;font-weight:600;font-size:26px;line-height:1.05;margin:0;
+  text-transform:uppercase;letter-spacing:.02em;
+}
+.lead{color:var(--ink-2);margin:0 0 14px;max-width:68ch}
+.lead var,.explain var,.math var{font-family:"IBM Plex Mono",monospace;font-style:normal;font-weight:600;color:var(--ink)}
+.panel.waiting .wait{display:block}
+.wait{display:none;color:var(--muted);font-size:15px;border:1px dashed var(--line-strong);border-radius:8px;padding:10px 12px;margin:4px 0 0}
+.panel.waiting .body{display:none}
+
+/* ---------- input fields ---------- */
+.field{border-top:1px solid var(--line);padding:14px 0 4px}
+.field:first-of-type{border-top:0;padding-top:4px}
+.field-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.sym{font-family:"IBM Plex Mono",monospace;font-weight:600;font-size:20px;color:var(--accent);min-width:1.4em}
+.field-head label,.field-head .name{font-weight:600}
+.tag{
+  font-family:"Barlow Condensed","Barlow",sans-serif;font-weight:600;font-size:12px;letter-spacing:.1em;text-transform:uppercase;
+  border:1px solid var(--line-strong);border-radius:999px;padding:1px 8px;color:var(--ink-2)
+}
+.tag.private{border-color:var(--brass);color:var(--brass)}
+.digits{margin-left:auto;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+textarea.numin{
+  width:100%;border:1px solid var(--line-strong);border-radius:6px;background:var(--surface);padding:9px 11px;
+  font-family:"IBM Plex Mono",monospace;font-size:15px;line-height:1.45;resize:vertical;min-height:44px;
+  word-break:break-all;
+}
+textarea.numin:hover{border-color:var(--accent)}
+.help{color:var(--muted);font-size:14px;margin:6px 0 0;max-width:72ch}
+ul.checks{list-style:none;margin:8px 0 6px;padding:0;display:flex;flex-direction:column;gap:6px}
+ul.checks:empty{display:none}
+ul.checks li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;align-items:start;font-size:15px;padding:7px 10px;border-radius:7px;background:var(--surface-2)}
+ul.checks li .ic{
+  width:20px;height:20px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;
+  font-size:12px;font-weight:700;line-height:1;margin-top:1px;font-family:"Barlow",sans-serif;
+}
+ul.checks li.ok .ic{background:var(--good);color:var(--accent-ink)}
+ul.checks li.info .ic{background:var(--surface-3);color:var(--ink-2)}
+ul.checks li.warn{background:var(--warn-soft)}
+ul.checks li.warn .ic{background:var(--warn);color:var(--surface)}
+ul.checks li.bad{background:var(--error-soft)}
+ul.checks li.bad .ic{background:var(--error);color:var(--surface)}
+ul.checks li b{font-weight:600}
+details.more{margin-top:10px}
+details.more > summary{cursor:pointer;color:var(--accent);font-weight:500;font-size:15px}
+details.more[open] > summary{margin-bottom:8px}
+
+/* ---------- computed values ---------- */
+.val{border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:8px;background:var(--surface-2);padding:10px 12px;margin:10px 0}
+.val .vh{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:4px}
+.val .vh .formula{color:var(--ink-2);font-size:15px}
+.val .vh .digits{margin-left:auto}
+.val output{display:block;font-family:"IBM Plex Mono",monospace;font-size:16px;word-break:break-all;line-height:1.45}
+.val .vfoot{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px}
+.val.big output{font-size:20px}
+.math{font-family:"IBM Plex Mono",monospace;font-size:14px;background:var(--surface-2);border-radius:6px;padding:8px 10px;overflow-x:auto;white-space:pre;margin:8px 0}
+.explain{color:var(--ink-2);font-size:15px;max-width:70ch}
+.explain p{margin:8px 0}
+.prog[hidden]{display:none}
+.prog{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0}
+.prog progress{flex:1;min-width:160px;height:10px}
+.prog .status{font-size:14px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+
+/* ---------- tables ---------- */
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{text-align:left;font-family:"Barlow Condensed",sans-serif;font-weight:600;letter-spacing:.08em;text-transform:uppercase;font-size:13px;color:var(--muted);padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:top;font-variant-numeric:tabular-nums}
+td.num{font-family:"IBM Plex Mono",monospace;font-size:13px;word-break:break-all}
+tr:last-child td{border-bottom:0}
+
+/* ---------- message reader ---------- */
+.conv-opts{display:flex;gap:10px 16px;flex-wrap:wrap;align-items:end;margin:6px 0 10px}
+.conv-opts label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);min-width:0;max-width:100%} /* lets a long select shrink to the card */
+.conv-opts label.inline{flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:15px}
+.conv-opts select{border:1px solid var(--line-strong);border-radius:6px;background:var(--surface);padding:6px 8px;font-size:15px;color:var(--ink);max-width:100%}
+.conv-opts input[type=checkbox]{width:17px;height:17px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{display:inline-flex;flex-direction:column;align-items:center;border:1px solid var(--line);border-radius:6px;overflow:hidden;min-width:38px;background:var(--surface)}
+.chip .d{font-family:"IBM Plex Mono",monospace;font-size:12.5px;color:var(--muted);padding:2px 6px;background:var(--surface-2);width:100%;text-align:center}
+.chip .t{font-family:"IBM Plex Mono",monospace;font-size:17px;font-weight:600;padding:2px 6px}
+.chip.odd{border-style:dashed}
+.chip.odd .t{color:var(--muted)}
+.chip.pad .d{color:var(--brass)}
+.reading{font-family:"IBM Plex Mono",monospace;font-size:22px;letter-spacing:.04em;word-break:break-all;border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:8px;background:var(--surface-2);padding:12px 14px}
+
+/* ---------- explainer ---------- */
+details.howto{background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);margin-top:18px}
+details.howto > summary{
+  cursor:pointer;list-style:none;padding:14px 18px;display:flex;align-items:center;gap:10px;
+  font-family:"Barlow Condensed","Barlow",sans-serif;font-weight:600;font-size:20px;letter-spacing:.04em;text-transform:uppercase;
+}
+details.howto > summary::-webkit-details-marker{display:none}
+details.howto > summary::before{content:"";border:6px solid transparent;border-left:8px solid var(--accent);transition:transform .15s}
+details.howto[open] > summary::before{transform:rotate(90deg) translateX(3px)}
+details.howto > summary .meta{margin-left:auto;font-family:"Barlow",sans-serif;font-weight:400;font-size:14px;color:var(--muted);text-transform:none;letter-spacing:0}
+.howto-body{padding:0 18px 18px;color:var(--ink-2)}
+.howto-body ol{padding-left:22px;margin:8px 0}
+.howto-body li{margin:6px 0}
+.howto-body h3{font-family:"Barlow Condensed",sans-serif;font-weight:600;font-size:18px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink);margin:18px 0 6px}
+@media (prefers-reduced-motion:reduce){details.howto > summary::before{transition:none}}
+
+footer{margin-top:28px;color:var(--muted);font-size:13px;display:flex;gap:14px;flex-wrap:wrap;justify-content:space-between}
+footer a{color:inherit}
+.toast{
+  position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);opacity:0;
+  background:var(--ink);color:var(--ground);padding:8px 14px;border-radius:6px;font-size:14px;pointer-events:none;
+  transition:opacity .15s,transform .15s;
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+@media (max-width:520px){ .brand h1{font-size:42px} .panel{padding:16px 14px 18px} }
+
+/* ---------- modular arithmetic primer ---------- */
+.toc ol{margin:6px 0 0;padding-left:22px;columns:2;column-gap:28px}
+.toc li{margin:3px 0;break-inside:avoid}
+@media (max-width:560px){.toc ol{columns:1}}
+.panel h3{font-family:"Barlow Condensed",sans-serif;font-weight:600;font-size:19px;letter-spacing:.06em;text-transform:uppercase;margin:18px 0 6px}
+.explain ul.facts{padding-left:20px;margin:8px 0}
+.explain ul.facts li{margin:5px 0}
+.play{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:18px;align-items:center;margin-top:10px}
+@media (max-width:620px){.play{grid-template-columns:minmax(0,1fr)}}
+.clock-wrap{max-width:260px;margin:0 auto;width:100%}
+#clock-svg{width:100%;height:auto;display:block}
+#clock-svg .face{fill:var(--surface-2);stroke:var(--line-strong);stroke-width:1.5}
+#clock-svg .tick{stroke:var(--line-strong);stroke-width:2}
+#clock-svg .lbl{font:600 13px "IBM Plex Mono",monospace;fill:var(--ink-2)}
+#clock-svg .lbl.sm{font-size:11px}
+#clock-svg .lbl.on{fill:var(--accent);font-size:15px}
+#clock-svg .lbl.sm.on{font-size:12.5px}
+#clock-svg .hand{stroke:var(--accent);stroke-width:4;stroke-linecap:round}
+#clock-svg .hand.from{stroke:var(--line-strong);stroke-width:2;stroke-dasharray:3 3}
+#clock-svg .hub{fill:var(--accent)}
+#clock-svg .arc{fill:none;stroke:var(--brass);stroke-width:3;stroke-linecap:round;opacity:.85}
+.play-controls{display:flex;flex-direction:column;gap:10px}
+.play-controls label,.calc label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--muted)}
+.calc{display:flex;gap:10px 16px;flex-wrap:wrap;align-items:flex-end;margin:12px 0 6px}
+.calc label{flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:15px}
+.calc label{max-width:100%;min-width:0}.calc select{min-width:0;max-width:100%} /* lets a long select shrink to the card on a narrow phone */
+.calc var,.play var{font-family:"IBM Plex Mono",monospace;font-style:normal;font-weight:600}
+input[type=number],input[type=text],select{border:1px solid var(--line-strong);border-radius:6px;background:var(--surface);padding:7px 9px;font-size:15px;color:var(--ink);max-width:100%}
+input[type=text]{font-family:"IBM Plex Mono",monospace;min-width:0;width:12em}
+input[type=number]{width:6.5em;font-family:"IBM Plex Mono",monospace}
+.play-controls input{width:7em}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.say{color:var(--ink-2);margin:4px 0 0}
+.say var,.out var{font-family:"IBM Plex Mono",monospace;font-style:normal;font-weight:600}
+.out{color:var(--ink-2)}
+.out p{margin:8px 0}
+.out p,.out var{overflow-wrap:anywhere} /* long numbers wrap instead of widening the page */
+.out .num,.say .num{font-family:"IBM Plex Mono",monospace;word-break:break-all}
+.out .big,.q .big{font-family:"Barlow Condensed",sans-serif;font-size:26px;color:var(--ink)}
+.one-chip{display:inline-block;background:var(--accent);color:var(--accent-ink);border-radius:4px;padding:0 6px;font-family:"IBM Plex Mono",monospace;font-weight:600}
+table.tt{width:auto;border-collapse:collapse;font-family:"IBM Plex Mono",monospace;font-size:13px;margin:8px 0}
+table.tt th,table.tt td{text-align:center;padding:4px 7px;border:1px solid var(--line);min-width:28px}
+table.tt th{background:var(--surface-2);color:var(--ink-2);font-family:"IBM Plex Mono",monospace;letter-spacing:0;text-transform:none;font-size:13px}
+table.tt td.one{background:var(--accent);color:var(--accent-ink);font-weight:600}
+table.tt tr.noinv td,table.tt tr.noinv th{opacity:.45}
+.chip.one{border-color:var(--accent)}
+.chip.one .t{color:var(--accent)}
+table.tk{width:auto;border-collapse:collapse;font-family:"IBM Plex Mono",monospace;font-size:12.5px;margin:8px 0}
+table.tk th{text-align:right;padding:3px 8px;font-size:12px;letter-spacing:.06em;white-space:nowrap}
+table.tk td{text-align:center;padding:3px 5px;border:1px solid var(--line);min-width:26px;color:var(--muted)}
+table.tk td.m{color:var(--ink);font-weight:600;background:var(--surface-2)}
+table.tk td.hit{background:var(--accent);color:var(--accent-ink);font-weight:600}
+.dd-dates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}
+@media (max-width:560px){.dd-dates{grid-template-columns:minmax(0,1fr)}}
+.dd-dates div{border:1px solid var(--line);border-left:4px solid var(--brass);border-radius:8px;padding:8px 12px;background:var(--surface-2);display:flex;flex-direction:column;gap:2px}
+.dd-dates b{font-family:"IBM Plex Mono",monospace;color:var(--ink)}
+.dd-dates span{font-size:14px;color:var(--ink-2)}
+ol.ddsteps{padding-left:22px;color:var(--ink-2)}
+ol.ddsteps li{margin:6px 0}
+.math{white-space:pre-wrap;word-break:normal;overflow-wrap:anywhere}
+.panel h3 .t-a,.panel h3 .t-y,.panel h3 .t-d{text-transform:none;letter-spacing:0;font-family:"IBM Plex Mono",monospace;font-size:.9em}
+.practice{border:1px solid var(--line);border-radius:10px;padding:14px;background:var(--surface-2)}
+.practice .q{margin-bottom:10px}
+.dows{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-bottom:10px}
+@media (max-width:420px){.dows{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.dows .btn{justify-content:center;padding:9px 4px}
+.dows .btn.right{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);opacity:1}
+.dows .btn.wrong{background:var(--error-soft);border-color:var(--error);color:var(--error);opacity:1}
+.pr-say{min-height:1.5em;color:var(--ink-2);margin-bottom:8px}
+.streak{margin-left:auto;color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums}
+/* doomsday formulas: one colour per term, defined for both themes */
+:root{--t-month:#7B3F8C}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--t-month:#D9A7E8}}
+:root[data-theme="dark"]{--t-month:#D9A7E8}
+.t-a{color:var(--brass);font-weight:600}
+.t-y{color:var(--accent);font-weight:600}
+.t-d{color:var(--t-month);font-weight:600}
+var.t-a,var.t-y,var.t-d{font-family:"IBM Plex Mono",monospace;font-style:normal}
+.fbox{border:1px solid var(--line);border-left:4px solid var(--brass);border-radius:10px;background:var(--surface-2);padding:12px 14px;margin:12px 0 4px}
+.fline{font-family:"IBM Plex Mono",monospace;font-size:19px;line-height:1.5;color:var(--ink);margin:6px 0 8px;overflow-wrap:anywhere}
+.fline.small{font-size:15px;margin:0 0 6px}
+.legend{list-style:none;margin:0 0 6px;padding:0;display:flex;flex-direction:column;gap:4px;font-size:15px;color:var(--ink-2)}
+.legend .t-a,.legend .t-y,.legend .t-d{font-family:"IBM Plex Mono",monospace;margin-right:6px}
+table.ftab{width:auto;border-collapse:collapse;font-size:14px;margin:8px 0}
+table.ftab th,table.ftab td{border:1px solid var(--line);padding:5px 9px;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
+table.ftab th{background:var(--surface-2);font-family:"Barlow Condensed",sans-serif;letter-spacing:.06em;text-transform:none;font-size:14px;color:var(--ink-2)}
+table.ftab td:last-child{text-align:left}
+.ystrip{display:flex;align-items:center;gap:4px;margin:10px 0;width:max-content}
+.yc{display:flex;flex-direction:column;align-items:center;border:1px solid var(--line);border-radius:6px;padding:4px 7px;background:var(--surface);font-size:13px;color:var(--ink-2);min-width:46px}
+.yc b{font-family:"IBM Plex Mono",monospace;font-size:12.5px;color:var(--ink)}
+.yc.lp{border-color:var(--brass)}
+.yj{display:flex;flex-direction:column;align-items:center;font-family:"IBM Plex Mono",monospace;font-size:12px;color:var(--accent);font-weight:600}
+.yj.two{color:var(--brass)}
+.yj small{font-family:"Barlow",sans-serif;font-weight:400;font-size:10.5px}
+.chain{display:flex;flex-wrap:wrap;align-items:center;gap:6px 4px;margin:10px 0}
+.chain .dt{font-family:"IBM Plex Mono",monospace;font-weight:600;color:var(--t-month);border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:3px 7px}
+.chain .gap{font-size:11.5px;line-height:1.15;color:var(--muted);text-align:center;padding:0 2px}
+.chain .gap::after{content:"→";display:block;color:var(--line-strong);font-size:14px}
+.dd-work{display:grid;grid-template-columns:minmax(0,230px) minmax(0,1fr);gap:16px;align-items:start;margin-top:6px}
+@media (max-width:620px){.dd-work{grid-template-columns:minmax(0,1fr)}}
+.wheel-wrap{max-width:230px;width:100%;margin:0 auto}
+#dd-wheel{width:100%;height:auto;display:block}
+#dd-wheel .face{fill:var(--surface-2);stroke:var(--line-strong);stroke-width:1.5}
+#dd-wheel .dw{fill:var(--surface);stroke:var(--line-strong);stroke-width:1.5}
+#dd-wheel .dw.anc{stroke:var(--brass);stroke-width:3}
+#dd-wheel .dw.dd{stroke:var(--accent);stroke-width:3}
+#dd-wheel .dw.ans{fill:var(--accent);stroke:var(--accent)}
+#dd-wheel .wl{font:600 11px "IBM Plex Mono",monospace;fill:var(--ink-2)}
+#dd-wheel .wl.on{fill:var(--accent-ink)}
+#dd-wheel path.a1{fill:none;stroke:var(--brass);stroke-width:3;stroke-linecap:round}
+#dd-wheel path.a2{fill:none;stroke:var(--accent);stroke-width:3;stroke-linecap:round}
+#dd-wheel text.al{font:700 12px "IBM Plex Mono",monospace}
+#dd-wheel text.al.a1{fill:var(--brass)}
+#dd-wheel text.al.a2{fill:var(--accent)}
+#dd-wheel .wc{font:600 16px "Barlow Condensed",sans-serif;fill:var(--ink)}
+#dd-wheel .wc2{font:600 13px "IBM Plex Mono",monospace;fill:var(--muted)}
+.dd-right{min-width:0}
+.try{border:1px dashed var(--line-strong);border-radius:10px;padding:10px 14px;margin:14px 0 2px;background:var(--surface)}
+.try ol{margin:6px 0 0;padding-left:22px;display:flex;flex-direction:column;gap:8px}
+.try li{color:var(--ink-2)}
+.try li > span{display:block}
+.try details{margin-top:3px}
+.try summary{cursor:pointer;color:var(--accent);font-size:14px;font-weight:500}
+.try details p{margin:4px 0 0;color:var(--ink)}
+.try var,.explain var{font-family:"IBM Plex Mono",monospace;font-style:normal;font-weight:600}
+table tr.hit td{background:var(--accent-soft);font-weight:600}
+table.ftab tr.none td{color:var(--muted)}
+#iv-table,#fp-table{font-size:13.5px}
+
+.defbox{border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:10px;background:var(--surface-2);padding:6px 12px 4px;margin:8px 0}
+.defs{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 18px;align-items:baseline;padding:8px 0}
+.defs .dl{font-family:"IBM Plex Mono",monospace;font-size:15px;color:var(--ink);overflow-wrap:anywhere}
+.defs .dl .ind{display:inline-block;width:3.6em;text-align:right;padding-right:.5em;color:var(--accent);font-weight:600}
+.defs .dn{font-size:14px;color:var(--muted)}
+@media (max-width:620px){.defs{grid-template-columns:minmax(0,1fr);gap:0}.defs .dn{margin:0 0 8px 3.6em}.defs .dl .ind{width:auto;padding-right:.4em}}
+.defbox .math{background:transparent;padding:6px 0;margin:4px 0}
+.leapbox{border:1px solid var(--line);border-left:4px solid var(--t-month);border-radius:10px;background:var(--surface-2);padding:12px 14px;margin:14px 0}
+.leapbox p{margin:8px 0}
+.leapbox table.ftab th[scope=row]{text-align:left;white-space:nowrap}
+.leapbox table.ftab td{text-align:left}
+
+@media (prefers-reduced-motion:no-preference){#clock-svg .hand{transition:none}}
+
+/* ---------- tools: Coordinate Formulas, Eldritch Index ---------- */
+textarea.txt{font-family:"Barlow",system-ui,sans-serif;font-size:15.5px;word-break:normal}
+label.inline{display:inline-flex;align-items:center;gap:8px;font-size:15px;color:var(--ink);margin-top:8px}
+label.inline.small{font-size:14px;color:var(--ink-2)}
+label.inline input[type=checkbox]{width:17px;height:17px}
+.lbl{font-weight:600;display:block;margin-bottom:6px}
+input.coordin{width:100%;max-width:26em;border:1px solid var(--line-strong);border-radius:6px;background:var(--surface);padding:8px 10px;font-family:"IBM Plex Mono",monospace;font-size:15px;color:var(--ink)}
+input.coordin.short{width:10em}
+ol.readas{margin:6px 0 0;padding-left:24px;font-family:"IBM Plex Mono",monospace;font-size:14px;color:var(--ink)}
+ol.readas li{margin:3px 0}
+ol.readas li.bad{color:var(--error)}
+.why{font-family:"Barlow",sans-serif;font-size:13px;color:var(--error)}
+.nm{display:inline-block;background:var(--accent-soft);color:var(--ink);border-radius:5px;padding:0 5px;font-family:"Barlow",sans-serif;font-weight:600}
+.vars{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.var{display:flex;flex-direction:column;gap:5px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--surface-2)}
+.var input{border:1px solid var(--line-strong);border-radius:6px;background:var(--surface);padding:7px 9px;font-family:"IBM Plex Mono",monospace;font-size:15px;color:var(--ink);width:100%}
+.fxrows{display:flex;flex-direction:column;gap:8px;margin:6px 0 12px}
+.fxrow{display:grid;grid-template-columns:2em minmax(0,1fr) auto auto;gap:6px 12px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--surface)}
+.fxrow .ln{color:var(--muted);font-variant-numeric:tabular-nums}
+.fxrow .fx{font-family:"IBM Plex Mono",monospace;font-size:14px;overflow-wrap:anywhere;line-height:1.7}
+.fxrow .res{font-family:"IBM Plex Mono",monospace;font-size:15px;white-space:nowrap}
+.fxrow select{border:1px solid var(--line-strong);border-radius:6px;background:var(--surface);padding:4px 6px;font-size:14px;color:var(--ink);max-width:100%}
+@media (max-width:620px){.fxrow{grid-template-columns:2em minmax(0,1fr)}.fxrow .res,.fxrow .slot{grid-column:2}}
+.muted{color:var(--muted);font-size:13px}
+.reading.coord span{white-space:nowrap}
+.ftab select{border:1px solid var(--line-strong);border-radius:6px;background:var(--surface);padding:4px 6px;font-size:14px;color:var(--ink)}
+.omen{max-width:var(--page);margin:0 0 4px;padding:10px 14px;border-left:3px solid var(--brass);font-style:italic;color:var(--ink-2);font-size:15px}
+.sanity{margin-left:auto;font-family:"IBM Plex Mono",monospace;font-size:12.5px;color:var(--brass);border:1px solid var(--brass);border-radius:999px;padding:1px 9px}
+.page{border-top:1px solid var(--line);padding:12px 0 4px}
+.page:first-child{border-top:0;padding-top:4px}
+.page .pname{flex:1;min-width:8em;border:1px solid var(--line-strong);border-radius:6px;background:var(--surface);padding:5px 8px;font-size:15px;color:var(--ink);font-family:"Barlow",system-ui,sans-serif}
+.nw{font-size:12.5px;color:var(--muted)}
+.pgsmall{font-size:12.5px;color:var(--muted)}
+table.nums{table-layout:fixed}
+table.nums th:first-child,table.nums td:first-child{width:6.5em}
+.page textarea{margin-top:6px}
+.stir{border:1px solid var(--line);border-left:4px solid var(--line-strong);border-radius:8px;padding:10px 12px;margin:10px 0;background:var(--surface)}
+.stir.s2{border-left-color:var(--brass)}
+.stir.s3{border-left-color:var(--brass);background:var(--surface-2);box-shadow:0 0 0 1px var(--brass) inset}
+.stir p{margin:6px 0 0;color:var(--ink);line-height:1.55;overflow-wrap:anywhere}
+.stir-head{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline;font-size:13.5px}
+.stir-head .pg{font-weight:600;color:var(--ink)}
+.stir-head .verdict{font-style:italic;color:var(--brass)}
+.stir-head .found{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.tchip{font-size:12px;border:1px solid var(--line-strong);border-radius:999px;padding:0 7px;color:var(--ink-2)}
+mark.hit{background:var(--accent-soft);color:var(--ink);border-radius:3px;padding:0 2px;font-weight:600}
+mark.glimmer{box-shadow:0 0 0 1px var(--brass),0 0 10px var(--brass);animation:glimmer 2.4s ease-in-out infinite}
+@keyframes glimmer{50%{box-shadow:0 0 0 1px var(--brass),0 0 2px var(--brass)}}
+@media (prefers-reduced-motion:reduce){mark.glimmer{animation:none}}
+mark.num{background:transparent;color:var(--ink);border-bottom:2px solid var(--brass);font-weight:600}
+mark.num.w{border-bottom-style:dashed}
+.wait-msg{color:var(--muted);font-style:italic}
+table.nums td{vertical-align:top}
+table.nums td:last-child{overflow-wrap:anywhere;white-space:normal}
+
+/* ---------- Grids on a Line ---------- */
+/* Figures are SVGs drawn at the width of their box, one unit to a pixel, so their labels stay 12px on a phone. */
+.gl-fig{margin:12px 0 4px;max-width:720px}
+.gl-fig svg{display:block;width:100%;touch-action:pan-y;-webkit-user-select:none;user-select:none}
+.gl-fig text{font:500 12px "IBM Plex Mono","SFMono-Regular",Menlo,Consolas,monospace;fill:var(--ink-2)}
+.gl-fig .gl-title{font:700 13px "Barlow Condensed","Barlow",sans-serif;letter-spacing:.12em;text-transform:uppercase;fill:var(--brass)}
+.gl-fig .gl-sub{font:400 13px "Barlow",system-ui,sans-serif;letter-spacing:0;text-transform:none;fill:var(--muted)}
+.gl-fig .gl-val{font-weight:600;fill:var(--ink)}
+.gl-fig .gl-big{font:600 34px "Barlow Condensed","Barlow",sans-serif;fill:var(--ink)}
+.gl-axis{stroke:var(--ink-2);stroke-width:1.5}
+.gl-arrow{fill:var(--ink-2)}
+.gl-tick{stroke:var(--ink-2);stroke-width:1.25}
+.gl-tick.gl-minor{stroke:var(--muted);stroke-width:1}
+.gl-track{fill:transparent;cursor:pointer}
+.gl-ring-track{fill:none;stroke:transparent;stroke-width:44}
+/* only the parts made for it take a press: marks and labels let it through to the line under them */
+.gl-fig svg *{pointer-events:none}
+.gl-fig .gl-track,.gl-fig .gl-h-hit,.gl-fig .gl-slide{pointer-events:all}
+.gl-fig .gl-ring-track{pointer-events:stroke}
+/* a marker: a wide unseen circle to catch a finger, a ring that shows only with keyboard focus, and the dot */
+.gl-h{cursor:grab;outline:none}
+.gl-h-hit{fill:transparent}
+.gl-h-ring{fill:none;stroke:transparent;stroke-width:2.5}
+.gl-h:focus-visible .gl-h-ring{stroke:var(--focus)}
+.gl-h-dot{fill:var(--accent);stroke:var(--surface);stroke-width:2}
+.gl-hair,.gl-guide{stroke:var(--accent);stroke-width:1.5;fill:none}
+.gl-guide{stroke-dasharray:3 3}
+/* the slide rule */
+.gl-body{fill:var(--surface-2);stroke:var(--line-strong)}
+.gl-slide{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5}
+.gl-bar-a{stroke:var(--brass);stroke-width:4}
+.gl-bar-b{stroke:var(--accent);stroke-width:4;stroke-dasharray:7 3}
+.gl-bar-t{stroke:var(--ink-2);stroke-width:1.25;fill:none}
+.gl-legend{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:3px;font-size:14px;color:var(--ink-2)}
+.gl-legend li{display:flex;align-items:center;gap:8px}
+.gl-sw{flex:none}
+/* the circle */
+.gl-face{fill:var(--surface-2);stroke:var(--ink-2);stroke-width:1.5}
+.gl-hand{stroke:var(--accent);stroke-width:3;stroke-linecap:round}
+.gl-round{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:8px 24px;align-items:center;margin-top:8px}
+@media (max-width:620px){.gl-round{grid-template-columns:minmax(0,1fr)}}
+.gl-fig-round{max-width:260px;width:100%;margin:0 auto}
+/* The circle's marker is dragged in every direction. The page's script keeps the page still under a finger that holds it: touch-action
+   is no help here, because browsers apply it to a whole SVG and not to a part of one, and the rest of the figure has to let the page scroll. */
+.gl-round-side{min-width:0}
+/* the two rulers */
+.gl-fixed{stroke:var(--ink);stroke-width:3;stroke-linecap:round}
+.gl-pt{fill:var(--surface);stroke:var(--ink);stroke-width:1.5}
+.gl-cap{font-family:"Barlow Condensed","Barlow",sans-serif;font-weight:700;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--brass);margin:14px 0 0}
+.gl-cap + .gl-fig{margin-top:2px}
+.gl-fig + .gl-cap{margin-top:0}
+.gl-rset{display:flex;flex-direction:column;gap:10px;margin:12px 0 0}
+.gl-rfield{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.gl-rfield label{font-size:15px;color:var(--ink)}
+.gl-rfield input{width:10em}
+.gl-rfield input[aria-invalid="true"]{border-color:var(--error);box-shadow:0 0 0 1px var(--error)}
+.gl-check{display:inline-flex;align-items:center;gap:8px;font-size:15px;color:var(--ink);min-height:32px;align-self:flex-start}
+.gl-check input{width:17px;height:17px;margin:0}
+.gl-err{color:var(--error);font-size:14px;margin:6px 0 0;max-width:70ch}
+.gl-jl{font-size:14px;color:var(--ink-2)}
+.gl-rule{border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:8px;background:var(--surface-2);padding:8px 12px;margin:10px 0 0;color:var(--ink-2);font-size:15px;max-width:70ch}
+.gl-rule p{margin:4px 0}
+.gl-rule .gl-rule-main{font-family:"IBM Plex Mono",monospace;font-size:18px;font-weight:600;color:var(--ink);overflow-wrap:anywhere}
+.gl-rule var{font-family:"IBM Plex Mono",monospace;font-style:normal;font-weight:600;color:var(--ink)}
+/* choices and buttons */
+.gl-choice{border:0;margin:12px 0 0;padding:0;min-width:0;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.gl-choice legend{float:left;width:100%;padding:0;margin:0 0 2px;font-size:15px;color:var(--ink)}
+.gl-choice label{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:4px 12px 4px 9px;border:1px solid var(--line-strong);border-radius:6px;background:var(--surface);font-size:15px;color:var(--ink);cursor:pointer}
+.gl-choice input{width:17px;height:17px;margin:0}
+.gl-btns{margin:10px 0 0}
+.gl-btns .btn.small{padding:8px 11px;font-size:14px}
+
+/* ---------- the Grids penguin: the same drawing, script and CSS in every Grids page ---------- */
+:root{--pen-body:#1F2C33;--pen-edge:#1F2C33;--pen-belly:#FFFFFF;--pen-belly-edge:#848E7D;--pen-beak:#C4631A;--pen-foot:#E08A6A;--pen-foot-edge:#8F4A30;--pen-ball:#E9EEE4}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--pen-body:#2B3A42;--pen-edge:#A9BBC2;--pen-belly:#EEF2F3;--pen-belly-edge:#EEF2F3;--pen-beak:#F0A04B;--pen-foot:#F0A58A;--pen-foot-edge:#F0A58A;--pen-ball:#222B24}}
+:root[data-theme="dark"]{--pen-body:#2B3A42;--pen-edge:#A9BBC2;--pen-belly:#EEF2F3;--pen-belly-edge:#EEF2F3;--pen-beak:#F0A04B;--pen-foot:#F0A58A;--pen-foot-edge:#F0A58A;--pen-ball:#222B24}
+.pen-wrap{display:grid;grid-template-columns:minmax(0,104px) minmax(0,1fr);gap:14px;align-items:center;margin:14px 0 4px}
+.pen-btn{appearance:none;border:1px solid transparent;background:transparent;padding:4px;border-radius:12px;cursor:pointer;width:104px;max-width:100%;display:block;-webkit-tap-highlight-color:transparent;line-height:0}
+.pen-btn:hover{background:var(--surface-2)}
+.pen-btn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.pen-btn svg{width:100%;height:auto;display:block;overflow:hidden}
+.pen-talk{display:grid;align-items:center;min-width:0}
+.pen-says{grid-area:1/1;min-width:0;font-size:16px;line-height:1.45;color:var(--ink);font-style:italic;margin:0;overflow-wrap:anywhere}
+.pen-room{visibility:hidden}
+.pen-prop{display:none}
+.pen-wrap[data-pen="line"] .pen-p-line,.pen-wrap[data-pen="plane"] .pen-p-plane,.pen-wrap[data-pen="space"] .pen-p-space,
+.pen-wrap[data-pen="surface"] .pen-p-ball,.pen-wrap[data-pen="globe"] .pen-p-ball,.pen-wrap[data-pen="globe"] .pen-p-sign{display:inline}
+.pen-wrap[data-pen="surface"] .pen-btn svg{transform:rotate(180deg)}
+.pen-ln{fill:none;stroke:var(--line-strong);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.pen-thin{stroke-width:1}
+.pen-tx{font:italic 500 11px "Barlow",sans-serif;fill:var(--brass);text-anchor:middle}
+.pen-n{font:600 10px "Barlow",sans-serif;fill:var(--ink)}
+.pen-ball{fill:var(--pen-ball);stroke:var(--line-strong);stroke-width:1.5}
+.pen-board{fill:var(--surface);stroke:var(--line-strong);stroke-width:1.2;stroke-linejoin:round}
+.pen-body{fill:var(--pen-body);stroke:var(--pen-edge);stroke-width:1.2;stroke-linejoin:round}
+.pen-belly{fill:var(--pen-belly);stroke:var(--pen-belly-edge);stroke-width:.8}
+.pen-ring{fill:var(--pen-belly)}
+.pen-eye{fill:#10181C}
+.pen-beak{fill:var(--pen-beak);stroke:var(--pen-foot-edge);stroke-width:.8;stroke-linejoin:round}
+.pen-foot{fill:var(--pen-foot);stroke:var(--pen-foot-edge);stroke-width:1}
+.pen-flip,.pen-bird{transform-box:fill-box}
+.pen-flip-l{transform-origin:100% 0}
+.pen-flip-r{transform-origin:0 0}
+.pen-bird{transform-origin:50% 100%}
+@media (prefers-reduced-motion:no-preference){
+  .pen-btn.pen-go .pen-flip-l{animation:pen-flap-l .7s ease-in-out}
+  .pen-btn.pen-go .pen-flip-r{animation:pen-flap-r .7s ease-in-out}
+  .pen-btn.pen-go .pen-bird{animation:pen-hop .7s ease-in-out}
+}
+@keyframes pen-flap-l{25%,75%{transform:rotate(38deg)}50%{transform:rotate(8deg)}}
+@keyframes pen-flap-r{25%,75%{transform:rotate(-38deg)}50%{transform:rotate(-8deg)}}
+@keyframes pen-hop{30%{transform:translateY(-5px)}60%{transform:translateY(0) scaleY(.97)}}
+.pen-course{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 8px;margin:2px 0 0;font-size:14px}
+.pen-course a{display:inline-flex;align-items:baseline;gap:6px;padding:5px 10px;border:1px solid var(--line-strong);border-radius:999px;color:var(--ink-2);text-decoration:none;background:var(--surface)}
+.pen-course a b{font-family:"IBM Plex Mono",monospace;font-weight:500;font-size:12px;color:var(--brass)}
+.pen-course a:hover{border-color:var(--accent);color:var(--ink)}
+.pen-course a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.pen-course a[aria-current="page"]{border-color:var(--accent);background:var(--accent-soft);color:var(--ink);font-weight:600}
+@media (max-width:360px){.pen-wrap{grid-template-columns:minmax(0,84px) minmax(0,1fr);gap:10px}.pen-btn{width:84px}.pen-says{font-size:15px}}
+</style>
+</head>
+<body>
+<header class="band">
+  <svg class="topo" viewBox="0 0 1200 260" preserveAspectRatio="xMaxYMid slice" aria-hidden="true" focusable="false"><path d="M970 60C971 63 970 67 968 69C966 72 962 74 959 76C956 78 953 79 950 81C947 82 944 84 941 85C937 86 934 86 930 86C926 86 923 85 920 83C917 82 914 81 911 80C908 78 905 77 903 75C901 73 899 70 898 68C897 65 897 63 897 60C896 57 895 55 895 52C895 49 895 45 897 42C899 39 902 37 906 35C909 34 915 34 919 34C923 35 927 36 930 36C933 37 936 38 939 39C942 39 945 40 948 42C951 43 953 45 955 46C958 48 961 50 964 52C966 54 969 57 970 60ZM1011 60C1012 66 1010 73 1007 78C1003 84 995 88 989 92C983 96 977 98 970 101C964 104 958 108 952 109C945 111 937 112 930 112C923 111 916 109 910 106C903 104 897 102 892 99C886 96 880 93 876 89C871 85 868 80 866 75C864 71 864 65 863 60C862 55 860 49 860 43C860 37 860 30 863 24C867 19 874 13 882 11C889 8 900 9 908 9C916 9 923 12 930 13C937 14 943 15 949 17C955 19 960 21 966 24C971 26 975 29 981 33C986 36 993 39 998 44C1003 48 1009 54 1011 60ZM1052 60C1054 69 1052 80 1046 88C1040 96 1028 102 1019 108C1010 113 1000 117 990 122C981 126 972 131 962 134C952 136 940 137 930 137C920 136 909 132 900 129C890 126 881 123 873 118C864 114 854 110 848 104C841 98 836 91 833 83C830 76 830 68 829 60C828 52 825 44 825 35C825 26 824 14 830 6C835 -2 847 -10 858 -14C869 -17 885 -17 897 -16C909 -15 920 -12 930 -10C940 -8 949 -7 958 -4C967 -1 975 2 983 6C991 10 998 14 1006 19C1014 24 1024 29 1032 35C1040 42 1050 51 1052 60ZM1094 60C1097 72 1093 87 1086 97C1078 108 1061 116 1049 124C1036 131 1023 136 1011 142C998 148 986 155 973 158C959 161 944 162 930 161C916 160 903 155 890 151C877 147 865 143 854 138C842 133 828 127 819 120C810 112 804 101 800 91C796 81 797 71 795 60C793 49 789 38 789 26C790 14 789 -1 796 -12C804 -23 819 -33 834 -38C849 -43 870 -41 886 -41C902 -40 916 -36 930 -33C944 -31 956 -29 967 -25C979 -22 990 -17 1000 -12C1011 -6 1019 -1 1030 6C1041 12 1056 18 1066 27C1077 36 1091 48 1094 60ZM1181 60C1186 78 1178 101 1166 117C1154 133 1128 145 1108 156C1089 167 1070 175 1051 183C1032 191 1014 201 994 205C974 209 950 210 930 208C910 206 891 199 872 193C852 188 834 184 815 177C797 170 775 162 761 151C747 139 738 123 733 108C727 92 728 76 726 60C723 44 717 27 717 9C718 -9 717 -33 728 -49C740 -64 764 -79 787 -86C810 -93 841 -90 865 -89C889 -88 910 -82 930 -79C950 -75 969 -73 986 -68C1003 -62 1019 -54 1034 -46C1050 -39 1063 -30 1080 -20C1097 -11 1120 -3 1137 10C1154 24 1176 42 1181 60ZM1225 60C1231 81 1221 108 1207 127C1192 145 1161 159 1138 172C1115 185 1093 194 1071 203C1048 213 1027 224 1004 229C981 233 954 233 930 231C906 228 885 220 863 214C840 208 818 204 796 197C774 189 747 180 731 167C715 154 705 134 698 116C691 98 694 79 691 60C688 41 680 21 681 0C682 -21 681 -49 694 -67C708 -85 737 -102 764 -109C790 -117 827 -114 854 -112C882 -111 907 -106 930 -102C953 -98 975 -95 995 -89C1016 -83 1033 -73 1051 -64C1069 -54 1084 -45 1104 -34C1124 -23 1152 -14 1173 2C1193 17 1219 39 1225 60ZM1270 60C1277 84 1265 115 1248 137C1231 158 1194 174 1168 188C1142 203 1116 213 1090 224C1065 234 1041 247 1014 252C987 256 957 255 930 252C903 250 879 240 854 234C828 228 802 225 776 217C751 208 719 199 701 183C682 168 670 145 663 124C655 104 659 82 656 60C652 38 643 15 644 -9C645 -33 644 -64 661 -85C677 -106 710 -124 741 -133C772 -141 813 -137 844 -135C876 -134 903 -128 930 -124C957 -120 982 -117 1005 -110C1028 -103 1047 -91 1068 -81C1089 -70 1105 -59 1128 -47C1152 -35 1185 -25 1209 -7C1233 11 1264 36 1270 60ZM1316 60C1323 87 1309 122 1289 146C1269 170 1227 188 1198 204C1168 220 1139 232 1110 244C1081 255 1054 269 1024 274C994 279 960 277 930 274C900 270 874 260 845 254C816 247 786 246 757 237C727 228 691 218 669 200C648 183 635 156 627 133C619 109 623 85 620 60C616 35 606 9 607 -18C608 -45 608 -80 627 -103C645 -126 684 -146 719 -155C754 -164 799 -159 835 -158C870 -156 900 -151 930 -147C960 -142 988 -139 1014 -131C1040 -123 1062 -110 1085 -98C1108 -86 1126 -74 1153 -60C1180 -46 1219 -36 1246 -16C1273 4 1309 33 1316 60ZM1410 60C1418 93 1397 137 1372 166C1346 196 1294 216 1257 236C1220 255 1185 270 1150 284C1114 298 1080 313 1043 318C1007 323 966 318 930 314C894 309 864 298 828 292C793 286 754 287 716 278C679 268 632 256 605 235C578 214 564 180 554 150C545 121 551 91 547 60C543 29 530 -3 532 -36C534 -69 536 -112 560 -139C584 -167 633 -189 676 -199C719 -209 773 -202 816 -201C858 -200 894 -196 930 -191C966 -187 1001 -184 1033 -174C1064 -164 1090 -146 1118 -131C1146 -117 1168 -103 1202 -87C1236 -70 1288 -59 1322 -34C1357 -10 1401 27 1410 60ZM290 330C290 333 289 336 287 339C285 341 281 344 278 345C275 347 272 348 269 349C266 350 263 351 260 352C256 352 253 352 250 352C247 352 244 352 240 352C237 352 232 353 228 352C224 351 219 350 216 348C213 346 212 342 211 339C211 336 213 333 214 330C215 327 216 325 218 322C219 320 221 317 223 315C225 314 228 312 231 311C234 309 237 308 240 307C243 306 246 305 250 305C254 304 258 304 261 305C265 305 268 307 271 309C273 311 275 313 278 315C280 317 283 319 285 322C287 324 290 327 290 330ZM330 330C331 336 328 343 324 348C320 353 312 357 306 360C300 364 294 366 288 368C281 370 275 372 269 373C263 374 256 374 250 374C244 375 238 375 230 375C223 375 214 376 206 375C198 373 188 371 182 367C176 362 173 355 172 349C171 343 175 336 177 330C180 324 183 319 186 315C189 310 192 305 196 301C201 297 207 294 212 291C218 289 224 287 230 285C237 283 243 281 250 279C257 278 265 278 272 279C279 280 286 284 292 288C297 291 301 296 306 300C310 304 316 308 320 313C324 318 329 324 330 330ZM370 330C371 339 366 349 360 357C354 364 343 370 334 375C325 380 315 384 306 387C297 391 288 394 279 395C269 397 260 396 250 396C240 397 232 397 221 397C210 397 196 399 184 397C172 395 156 392 147 385C139 379 134 367 133 358C132 349 138 339 141 330C145 321 149 314 154 307C159 300 163 293 170 287C177 281 186 277 194 273C202 269 211 266 221 263C230 260 239 256 250 254C261 252 273 251 284 253C294 255 304 261 313 266C321 271 327 278 334 285C341 291 350 297 356 305C362 312 369 321 370 330ZM410 330C411 342 404 355 396 365C388 375 372 383 361 390C349 396 337 402 325 406C313 411 301 415 288 417C276 419 263 418 250 418C237 419 226 419 211 419C196 419 178 423 162 420C145 418 124 413 112 404C101 395 95 380 94 368C92 355 100 341 105 330C110 319 116 309 122 299C129 290 135 280 144 273C153 266 165 260 176 255C188 250 199 246 211 242C224 237 236 231 250 228C264 226 282 223 296 226C310 229 323 237 334 244C345 251 353 261 362 270C372 278 384 286 391 296C399 306 409 318 410 330ZM489 330C489 347 478 367 465 382C452 396 430 407 413 418C396 428 380 437 362 444C344 451 326 458 307 461C289 464 269 462 250 462C231 463 214 463 191 464C169 465 141 471 116 467C90 464 58 456 41 443C24 429 16 405 14 387C13 368 25 347 33 330C40 313 49 298 59 284C69 270 79 256 93 246C107 235 126 228 142 220C159 213 175 207 193 200C211 193 229 181 250 176C271 171 298 167 320 171C341 175 362 188 378 199C395 210 406 225 420 238C434 252 452 263 464 279C475 294 489 313 489 330Z"/><path class="ix" d="M1137 60C1141 75 1136 94 1126 107C1116 120 1094 131 1078 140C1063 149 1046 156 1031 163C1015 170 1000 178 983 182C967 185 947 186 930 185C913 183 897 177 881 172C865 168 850 164 835 157C819 151 802 145 791 135C779 125 772 112 767 99C762 87 763 74 761 60C758 46 753 33 754 18C754 2 753 -17 762 -30C772 -44 791 -56 810 -62C829 -68 855 -66 875 -65C895 -64 913 -59 930 -56C947 -53 962 -51 977 -47C991 -42 1004 -36 1017 -29C1031 -23 1041 -15 1055 -7C1069 1 1088 8 1101 19C1115 30 1133 45 1137 60ZM1363 60C1370 90 1353 130 1330 156C1308 183 1261 202 1227 220C1194 238 1162 251 1130 264C1098 277 1067 291 1034 296C1000 301 963 298 930 294C897 290 869 279 837 273C804 267 770 266 737 257C704 248 662 237 637 217C613 198 600 168 591 142C582 115 587 88 584 60C580 32 568 3 569 -27C571 -57 572 -96 593 -121C614 -146 659 -168 697 -177C736 -187 786 -181 825 -180C864 -178 897 -173 930 -169C963 -164 995 -162 1023 -153C1052 -143 1076 -128 1101 -115C1127 -101 1147 -88 1178 -73C1208 -58 1253 -47 1284 -25C1315 -3 1355 30 1363 60ZM450 330C450 344 441 361 431 374C420 386 402 395 387 404C372 412 358 419 343 425C328 431 313 436 298 439C282 441 266 440 250 440C234 441 220 441 201 441C183 442 159 446 139 443C118 440 91 434 77 423C63 412 55 393 54 377C53 362 63 344 69 330C75 316 82 303 90 292C99 280 107 268 118 259C130 250 145 244 159 237C173 231 187 227 202 221C217 215 232 206 250 202C268 199 290 196 308 199C325 202 342 213 356 222C370 231 379 243 391 254C403 265 418 275 427 287C437 300 449 316 450 330Z"/></svg>
+  <div class="band-in">
+    <nav class="suite" aria-label="Tools of the Trade">
+      <span class="crumbs">
+        <a href="../../"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><circle cx="16" cy="16" r="14.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M16 4.5l4.2 11.5L16 27.5 11.8 16z" fill="currentColor" opacity=".55"/><path d="M16 4.5l4.2 11.5h-8.4z" fill="var(--band-hl)"/></svg><span>Tools of the Trade</span></a>
+        <span class="sep" aria-hidden="true">/</span>
+        <a href="../"><span>Grids</span></a>
+      </span>
+      <span class="by">AdequateFootwear</span>
+    </nav>
+    <div class="top">
+      <div class="brand">
+        <h1>Grids on a <span class="hl">Line</span></h1>
+        <p>Before a grid there is a line with marks on it. See what changes when the marks are spaced evenly, by ratio, or wrapped into a circle, and how the choice of zero, direction and unit gives the same point a different number.</p>
+      </div>
+      <div class="top-actions"><a class="btn quiet" href="../plane/">Next: grids on a plane</a></div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="pen-wrap" data-pen="line">
+  <button type="button" class="pen-btn" id="pen-btn" aria-describedby="pen-says">
+    <svg viewBox="0 0 140 150" role="img" aria-labelledby="pen-t">
+      <title id="pen-t">A small penguin. Press it and it says something about grids.</title>
+      <g class="pen-props" aria-hidden="true">
+        <g class="pen-prop pen-p-line">
+          <path class="pen-ln" d="M4 134H136"/>
+          <path class="pen-ln" d="M14 129v10M28 131v6M42 131v6M56 131v6M70 129v10M84 131v6M98 131v6M112 131v6M126 129v10"/>
+        </g>
+        <g class="pen-prop pen-p-plane">
+          <ellipse class="pen-ln" cx="70" cy="133" rx="22" ry="4.5"/>
+          <ellipse class="pen-ln" cx="70" cy="133" rx="44" ry="9"/>
+          <ellipse class="pen-ln" cx="70" cy="133" rx="65" ry="13.5"/>
+          <path class="pen-ln pen-thin" d="M5 133H135M13.7 126.3L126.3 139.7M13.7 139.7L126.3 126.3M37.5 121.3L102.5 144.7M37.5 144.7L102.5 121.3M70 119.5V146.5"/>
+        </g>
+        <g class="pen-prop pen-p-space">
+          <path class="pen-ln" d="M70 133V5M70 133L134 146M70 133L6 146"/>
+          <path class="pen-ln" d="M66 11L70 4L74 11M126.5 141L134 146L125.5 148M13.5 141L6 146L14.5 148"/>
+          <text class="pen-tx" x="79" y="12">z</text><text class="pen-tx" x="124" y="136">y</text><text class="pen-tx" x="10" y="136">x</text>
+        </g>
+        <g class="pen-prop pen-p-ball">
+          <circle class="pen-ball" cx="70" cy="232" r="102"/>
+          <ellipse class="pen-ln pen-thin" cx="70" cy="137" rx="37" ry="4"/>
+          <path class="pen-ln pen-thin" d="M70 130V150M70 130Q50 135 28 150M70 130Q90 135 112 150"/>
+        </g>
+        <g class="pen-prop pen-p-sign">
+          <path class="pen-ln" d="M125 142V84"/>
+          <path class="pen-board" d="M115 86h14l6 6.5l-6 6.5h-14z"/>
+          <path class="pen-board" d="M136 103h-14l-6 6.5l6 6.5h14z"/>
+          <text class="pen-tx pen-n" x="123.5" y="96">N</text><text class="pen-tx pen-n" x="127.5" y="113">N</text>
+        </g>
+      </g>
+      <g class="pen-bird" aria-hidden="true">
+        <ellipse class="pen-foot" cx="59" cy="131" rx="10" ry="4"/>
+        <ellipse class="pen-foot" cx="81" cy="131" rx="10" ry="4"/>
+        <path class="pen-body pen-flip pen-flip-l" d="M44 66C31 76 26 92 29 108C37 100 43 90 47 78Z"/>
+        <path class="pen-body pen-flip pen-flip-r" d="M96 66C109 76 114 92 111 108C103 100 97 90 93 78Z"/>
+        <path class="pen-body" d="M70 16C86 16 94 28 94 42C94 50 92 55 98 66C104 80 104 98 100 110C96 124 84 130 70 130C56 130 44 124 40 110C36 98 36 80 42 66C48 55 46 50 46 42C46 28 54 16 70 16Z"/>
+        <path class="pen-belly" d="M70 58C82 58 92 70 94 88C96 106 88 125 70 125C52 125 44 106 46 88C48 70 58 58 70 58Z"/>
+        <circle class="pen-ring" cx="60.5" cy="38" r="5.6"/><circle class="pen-ring" cx="79.5" cy="38" r="5.6"/>
+        <circle class="pen-eye" cx="61.2" cy="38.4" r="2.7"/><circle class="pen-eye" cx="78.8" cy="38.4" r="2.7"/>
+        <path class="pen-beak" d="M63.5 45.5Q70 42 76.5 45.5Q70 55 63.5 45.5Z"/>
+      </g>
+    </svg>
+  </button>
+  <div class="pen-talk"><p class="pen-says" id="pen-says"></p></div>
+  <nav class="pen-course" aria-label="The Grids pages, in order">
+    <a href="../line/" data-pg="line"><b>1</b> Line</a>
+    <a href="../plane/" data-pg="plane"><b>2</b> Plane</a>
+    <a href="../space/" data-pg="space"><b>3</b> Space</a>
+    <a href="../curved-surfaces/" data-pg="surface"><b>4</b> Curved surfaces</a>
+    <a href="../globe/" data-pg="globe"><b>5</b> Globe</a>
+  </nav>
+</div>
+
+  <nav class="toc panel" aria-label="On this page">
+    <span class="step">On this page</span>
+    <ol>
+      <li><a href="#gl-s1">A line with marks</a></li>
+      <li><a href="#gl-s2">Steps by ratio: the logarithmic line</a></li>
+      <li><a href="#gl-s3">Why that is useful: the slide rule</a></li>
+      <li><a href="#gl-s4">Other spacings</a></li>
+      <li><a href="#gl-s5">A line that closes on itself</a></li>
+      <li><a href="#gl-s6">Zero, direction and unit</a></li>
+      <li><a href="#gl-s7">From one line to two</a></li>
+    </ol>
+    <p class="help">This is the first page of a short course on grids. After it come <a href="../plane/">Grids on a Plane</a>, <a href="../space/">Grids in Space</a>, <a href="../curved-surfaces/">Grids on Curved Surfaces</a> and <a href="../globe/">Grids on a Globe</a>.</p>
+    <p class="help">In every figure you can drag a marker. In all but the slide rule you can also tap the line, and the marker goes there. With a keyboard, move to a marker with Tab, then use the arrow keys. Page Up and Page Down take bigger steps.</p>
+  </nav>
+
+  <!-- 1 -->
+  <section class="panel" id="gl-s1" aria-labelledby="gl-h1">
+    <div class="panel-head"><span class="step">1</span><h2 id="gl-h1">A line with marks</h2></div>
+    <div class="explain">
+      <p>Draw a line and put marks on it. Now every number has a place on the line, and every place has a number. The rule that connects the two is called a <b>scale</b>: it turns a number into a place.</p>
+      <p>The simplest rule is the ordinary number line. Equal steps in the number are equal distances on the line, so from 2 to 3 is as far as from 7 to 8. A ruler works this way, and so does a thermometer.</p>
+    </div>
+    <div class="gl-fig" id="gl-f1"></div>
+    <p class="say" id="gl-say1"></p>
+  </section>
+
+  <!-- 2 -->
+  <section class="panel" id="gl-s2" aria-labelledby="gl-h2">
+    <div class="panel-head"><span class="step">2</span><h2 id="gl-h2">Steps by ratio: the logarithmic line</h2></div>
+    <div class="explain">
+      <p>On a <b>logarithmic</b> line the rule is different: equal distances mean equal <b>ratios</b>. Each step to the right multiplies the number, by 10 or by 2, instead of adding to it. So 1, 10, 100 and 1,000 are evenly spaced, and so are 1, 2, 4 and 8.</p>
+      <p>This line has no zero and no negative side. Each step to the left divides: 1, then 0.1, then 0.01, closer and closer to zero without ever reaching it. The <b>logarithm</b> of a number is its count of steps from 1. In steps of ×10, the logarithm of 1,000 is 3.</p>
+      <p>A logarithmic line suits values that run from tiny to huge. On an even line the small ones pile up at one end; here each gets its own room. Sound levels in decibels and earthquake sizes are measured this way. So is musical pitch, where each octave doubles the frequency.</p>
+      <p>Both lines below show the same number. Drag either marker.</p>
+    </div>
+    <fieldset class="gl-choice">
+      <legend>Each step on the logarithmic line multiplies by</legend>
+      <label><input type="radio" name="gl-base" id="gl-base-10" value="10" checked> 10</label>
+      <label><input type="radio" name="gl-base" id="gl-base-2" value="2"> 2</label>
+    </fieldset>
+    <div class="gl-fig" id="gl-f2"></div>
+    <p class="say" id="gl-say2"></p>
+  </section>
+
+  <!-- 3 -->
+  <section class="panel" id="gl-s3" aria-labelledby="gl-h3">
+    <div class="panel-head"><span class="step">3</span><h2 id="gl-h3">Why that is useful: the slide rule</h2></div>
+    <div class="explain">
+      <p>On a logarithmic line, moving a set distance to the right always multiplies by the same amount. The distance from 1 to 3 multiplies by 3 wherever you start it: start it at 2 and it ends at 6. <b>Adding lengths multiplies numbers.</b></p>
+      <p>A <b>slide rule</b> does exactly that with two logarithmic lines, one sliding along the other. Before pocket calculators, this is how engineers multiplied.</p>
+      <p>Drag the slide until its 1 sits over the first number on the fixed line. Then move the hairline to the second number on the slide. The answer is under the hairline on the fixed line.</p>
+    </div>
+    <div class="gl-fig" id="gl-f3"></div>
+    <p class="say" id="gl-say3"></p>
+    <ul class="gl-legend" id="gl-leg3"></ul>
+  </section>
+
+  <!-- 4 -->
+  <section class="panel" id="gl-s4" aria-labelledby="gl-h4">
+    <div class="panel-head"><span class="step">4</span><h2 id="gl-h4">Other spacings</h2></div>
+    <div class="explain">
+      <p>Even and logarithmic are the two you will meet most, but any rule that keeps the numbers in order will do. Here are two more.</p>
+      <p>A <b>square-root</b> line places each number by its square root. It opens up the small values and squeezes the large ones, more gently than a logarithmic line does, and it still has a place for zero.</p>
+      <p>A <b>reciprocal</b> line places each number by 1 divided by it. The marks crowd together as the numbers grow, so quickly that the whole way out to infinity fits on a line of ordinary length. The distance ring on a camera lens is marked roughly this way.</p>
+      <p>Below, one number is shown on all four lines. Drag any marker and see where the same number lands on the others.</p>
+    </div>
+    <div class="gl-fig" id="gl-f4"></div>
+    <p class="say" id="gl-say4"></p>
+  </section>
+
+  <!-- 5 -->
+  <section class="panel" id="gl-s5" aria-labelledby="gl-h5">
+    <div class="panel-head"><span class="step">5</span><h2 id="gl-h5">A line that closes on itself</h2></div>
+    <div class="explain">
+      <p>Bend a line into a circle and join its ends. Now the numbers come round again. A clock does this with 12 hours, and a compass does it with 360 degrees.</p>
+      <p>After a full turn you are back where you started, so many numbers name one place. On a clock, 3 hours, 15 hours and 27 hours all point the same way. On a compass, so do 90° and 450°. To find the place, take away full turns until what is left fits on the circle.</p>
+      <p>Drag the marker round and round, or use the buttons. The count keeps going. The place wraps.</p>
+    </div>
+    <div class="gl-round">
+      <div class="gl-fig gl-fig-round" id="gl-f5"></div>
+      <div class="gl-round-side">
+        <fieldset class="gl-choice">
+          <legend>One full turn is</legend>
+          <label><input type="radio" name="gl-turn" id="gl-turn-12" value="12" checked> 12 hours</label>
+          <label><input type="radio" name="gl-turn" id="gl-turn-360" value="360"> 360 degrees</label>
+        </fieldset>
+        <div class="btnrow gl-btns">
+          <button class="btn small" type="button" id="gl-c-down">−1</button>
+          <button class="btn small" type="button" id="gl-c-up">+1</button>
+          <button class="btn small" type="button" id="gl-c-turn">+ one full turn</button>
+          <button class="btn small" type="button" id="gl-c-zero">Back to 0</button>
+        </div>
+        <p class="say" id="gl-say5"></p>
+        <p class="sr" id="gl-live5" aria-live="polite"></p>
+      </div>
+    </div>
+    <p class="help">Arithmetic that wraps like this is called modular arithmetic. The <a href="../../asymmetric/modular-arithmetic/">Modular Arithmetic Basics</a> lesson takes it further.</p>
+  </section>
+
+  <!-- 6 -->
+  <section class="panel" id="gl-s6" aria-labelledby="gl-h6">
+    <div class="panel-head"><span class="step">6</span><h2 id="gl-h6">Zero, direction and unit</h2></div>
+    <div class="explain">
+      <p>A point on a line is only a place. The number it gets depends on three choices: where zero is, which way the numbers grow, and how long one unit is. Change any of them and the same point gets a different number. <b>The point does not move. Only its number changes.</b></p>
+      <p>Changing from one such ruler to another always has the same shape: <b>multiply, then add</b>.</p>
+      <div class="math">new = a × old + b</div>
+      <p>The number <var>a</var> takes care of the unit and the direction: it is how many new units fit in one old unit, and it is negative when the two rulers count opposite ways. The number <var>b</var> takes care of the zero: it is what the new ruler reads where the old one reads 0.</p>
+      <p>Temperature is the everyday case. Celsius, Fahrenheit and kelvin are three rulers along one line from cold to hot, and the same warmth gets a different number on each.</p>
+      <p>Below, ruler A stays as it is. Set up ruler B, then drag the point and read it on both. When you change ruler B, watch the point: it stays where it is.</p>
+    </div>
+    <div class="gl-rset">
+      <div class="gl-rfield">
+        <label for="gl-r-zero">Ruler B’s zero sits where ruler A reads</label>
+        <input type="text" id="gl-r-zero" value="2" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="gl-r-msg">
+      </div>
+      <div class="gl-rfield">
+        <label for="gl-r-unit">One unit of ruler B is this many units of ruler A</label>
+        <input type="text" id="gl-r-unit" value="0.5" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="gl-r-msg">
+      </div>
+      <label class="gl-check"><input type="checkbox" id="gl-r-flip"> Ruler B counts the other way</label>
+    </div>
+    <p class="gl-err" id="gl-r-msg" aria-live="polite"></p>
+    <div class="btnrow gl-btns" role="group" aria-label="Ready-made rulers">
+      <button class="btn small" type="button" id="gl-r-cf">Celsius and Fahrenheit</button>
+      <button class="btn small" type="button" id="gl-r-ck">Celsius and kelvin</button>
+      <button class="btn small" type="button" id="gl-r-plain">Plain rulers</button>
+    </div>
+    <p class="gl-cap" id="gl-cap-a"></p>
+    <div class="gl-fig" id="gl-f6"></div>
+    <p class="gl-cap" id="gl-cap-b"></p>
+    <div class="btnrow gl-btns" id="gl-r-jumps" role="group" aria-label="Move the point to"></div>
+    <p class="say" id="gl-say6"></p>
+    <div class="gl-rule" id="gl-rule" aria-live="polite"></div>
+    <p class="help">Keep this one in mind. It comes back on the last page of the course, <a href="../globe/">Grids on a Globe</a>. There, two ways of writing a position can differ in where zero is and which way the numbers grow. One of the two numbers also goes round a circle, as in section 5, where many numbers name one place. Which of them to write is a choice too.</p>
+  </section>
+
+  <!-- 7 -->
+  <section class="panel" id="gl-s7" aria-labelledby="gl-h7">
+    <div class="panel-head"><span class="step">7</span><h2 id="gl-h7">From one line to two</h2></div>
+    <div class="explain">
+      <p>Put two number lines at right angles and every point on a flat sheet gets two numbers, one from each line. That is a <b>grid</b>.</p>
+      <p>Two even lines give ordinary graph paper. Make one or both of them logarithmic and you have log paper. Make one of them a circle and you get something new: a grid of rings and spokes.</p>
+    </div>
+  </section>
+
+  <section class="panel" id="gl-s8" aria-labelledby="gl-h8">
+    <div class="panel-head"><h2 id="gl-h8">What to take from this</h2></div>
+    <div class="explain">
+      <ul class="facts">
+        <li>A scale is a rule that turns a number into a place on a line. Even steps add. Logarithmic steps multiply.</li>
+        <li>A line can close into a circle, and then many numbers name the same place.</li>
+        <li>A point is a place, not a number. Its number depends on the zero, the direction and the unit.</li>
+        <li>Changing between two such rulers is always multiply, then add: <var>new = a × old + b</var>.</li>
+      </ul>
+      <p><a href="../plane/">Next: Grids on a Plane</a></p>
+    </div>
+  </section>
+
+  <footer>
+    <span>Grids on a Line · <a href="../">all grids tools</a> · <a href="../../">all AdequateFootwear tools</a></span>
+    <span class="mono">same point, different number</span>
+  </footer>
+</main>
+
+<script>
+/* ---------- Grids on a Line ---------- */
+(function(){
+'use strict';
+/* ---------- Grids on a Line: the pure parts (no page access), tested on their own by linetest.js ---------- */
+/* A scale is a rule that turns a number into a place on a line. Here a place is a fraction t of the way along a
+   drawn stretch: 0 at the stretch's low end, 1 at its high end.
+     even    equal steps in the number are equal distances
+     log     equal ratios are equal distances (no zero, no negative side)
+     sqrt    the number is placed by its square root ('power' with another exponent does the same for any power)
+     recip   the number is placed by one divided by it, so the high end may be Infinity
+   A wrapped line is a circle of n places: wrap() says where a running count lands and how many full turns it made.
+   A ruler along a fixed line is { zero, dir, unit }: where its zero sits on the line, which way its numbers grow
+   (+1 or -1) and how long one of its units is. rule() gives the multiply-then-add step between two rulers. */
+const GL = (() => {
+  const clean = (v) => +v.toPrecision(12); // takes off the last-digit noise of a sum such as 3 * 0.1
+
+  /* ----- number text, never by locale: a decimal point, a real minus sign, no exponent ----- */
+  function group(s) { // 1234567 -> 1,234,567 (the whole-number part only)
+    const [w, d] = s.split('.');
+    return w.replace(/\B(?=(\d{3})+$)/g, ',') + (d ? '.' + d : '');
+  }
+  function fmt(v, sig, commas) {
+    sig = sig || 4;
+    if (typeof v !== 'number' || Number.isNaN(v)) return '?';
+    if (v === Infinity) return '∞';
+    if (v === -Infinity) return '−∞';
+    const a = Math.abs(v);
+    if (a === 0) return '0';
+    const e = Math.floor(Math.log10(a));
+    let s;
+    if (e >= 15 || e < -9) { // too long to write out: a few digits times a power of ten
+      const sup = (n) => String(n).replace(/-/g, '⁻').replace(/\d/g, (d) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[d]);
+      let m = (a / Math.pow(10, e)).toFixed(Math.max(0, sig - 1)), ee = e;
+      if (parseFloat(m) >= 10) { m = (parseFloat(m) / 10).toFixed(Math.max(0, sig - 1)); ee++; }
+      s = (m.includes('.') ? m.replace(/0+$/, '').replace(/\.$/, '') : m) + ' × 10' + sup(ee);
+    } else {
+      s = a.toFixed(Math.min(12, Math.max(0, sig - 1 - e)));
+      if (s.includes('.')) s = s.replace(/0+$/, '').replace(/\.$/, '');
+      if (commas) s = group(s);
+    }
+    return (v < 0 && /[1-9]/.test(s) ? '−' : '') + s;
+  }
+  const roundSig = (v, n) => (v === 0 || !Number.isFinite(v) ? v : +v.toPrecision(n));
+  const snap = (v, step) => clean(Math.round(v / step) * step);
+  // the next multiple of step above v (dir +1) or below it (dir -1); a value between marks lands on the nearest mark that way
+  function stepTo(v, step, dir) {
+    const q = v / step;
+    return clean((dir > 0 ? Math.floor(q + 1e-9) + 1 : Math.ceil(q - 1e-9) - 1) * step);
+  }
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  // Which side of its own text a number is on, when fmt(v, sig) looks more exact than it is: the rounding ended in zeros and they were
+  // dropped (2.9956 is written 3), or a whole number is all that is shown. 'just under ', 'just over ', or '' when the text is the
+  // number itself or shows every figure asked for.
+  function side(v, sig) {
+    sig = sig || 4;
+    if (typeof v !== 'number' || !Number.isFinite(v) || v === 0) return '';
+    const a = Math.abs(v), e = Math.floor(Math.log10(a));
+    if (e >= 15 || e < -9) return '';
+    const s = a.toFixed(Math.min(12, Math.max(0, sig - 1 - e))), r = +s;
+    if (Math.abs(r - a) <= 1e-12 * a) return '';
+    if (s.includes('.') && !s.endsWith('0')) return '';
+    return (r > a) === (v > 0) ? 'just under ' : 'just over ';
+  }
+  // A typed number, read the same way in every browser: an optional sign, digits with one decimal point, an optional exponent.
+  // A comma is never read, as a decimal mark or between thousands: 2,5 could be meant either way, so it is not guessed at (the page
+  // says so). Returns null for anything it can't read.
+  function readNum(text) {
+    const m = /^([+-]?)(\d*)(?:\.(\d*))?(e[+-]?\d+)?$/i.exec(String(text).trim().replace(/[\u2212\u2012\u2013\u2014]/g, '-'));
+    if (!m || (!m[2] && !m[3])) return null;
+    const v = Number(m[1] + (m[2] || '0') + '.' + (m[3] || '0') + (m[4] || ''));
+    return Number.isFinite(v) ? v : null;
+  }
+  // A number as a text box shows it: to sig figures, in plain digits that readNum reads back, with an ordinary hyphen for a minus sign
+  // and never an exponent, however small the number (0.0000001, not 1e-7). It is not for numbers of 10²¹ and more: no box holds one.
+  function plain(v, sig) {
+    const s = String(+v.toPrecision(sig || 12)), m = /^(-?)(\d)(?:\.(\d+))?e-(\d+)$/.exec(s);
+    return m ? m[1] + '0.' + '0'.repeat(m[4] - 1) + m[2] + (m[3] || '') : s;
+  }
+
+  /* ----- scales ----- */
+  function logb(v, base) { return base === 10 ? Math.log10(v) : base === 2 ? Math.log2(v) : Math.log(v) / Math.log(base); }
+  function scale(kind, lo, hi, opts) {
+    const p = kind === 'sqrt' ? 0.5 : opts && opts.p;
+    let f, g, ok;
+    if (kind === 'even') { f = (v) => v; g = (u) => u; ok = (v) => Number.isFinite(v); }
+    else if (kind === 'log') { f = (v) => Math.log(v); g = (u) => Math.exp(u); ok = (v) => v > 0 && Number.isFinite(v); }
+    else if (kind === 'sqrt' || kind === 'power') {
+      if (!(p > 0)) throw new Error('a power line needs a power above 0');
+      f = (v) => Math.pow(v, p); g = (u) => Math.pow(u, 1 / p); ok = (v) => v >= 0 && Number.isFinite(v);
+    }
+    else if (kind === 'recip') { f = (v) => -1 / v; g = (u) => -1 / u; ok = (v) => v > 0; }
+    else throw new Error('no such scale: ' + kind);
+    if (!(hi > lo) || !ok(lo) || !ok(hi)) throw new Error(`a ${kind} line can't run from ${lo} to ${hi}`);
+    const a = f(lo), b = f(hi);
+    return {
+      kind, lo, hi, ok,
+      pos: (v) => (v === lo ? 0 : v === hi ? 1 : (f(v) - a) / (b - a)),
+      val: (t) => (t === 0 ? lo : t === 1 ? hi : g(a + t * (b - a))),
+    };
+  }
+
+  /* ----- a line that closes on itself ----- */
+  // count = turns * n + place, with 0 <= place < n, for any count, negative ones included
+  function wrap(count, n) {
+    let turns = Math.floor(count / n), place = count - turns * n;
+    if (place >= n) { place = 0; turns += 1; } // a count a hair below a whole turn
+    if (place < 0) place = 0;
+    return { turns, place };
+  }
+
+  /* ----- the slide rule: a length along a logarithmic line, in steps of the base ----- */
+  const logLen = (v, base) => logb(v, base || 10);
+  const fromLen = (len, base) => Math.pow(base || 10, len);
+
+  /* ----- tick marks ----- */
+  // Each mark is { v, rank }: rank 0 for the main marks, larger for lesser ones. The page labels marks of rank 0 to 2, in rank
+  // order, while there is room; rank 3 marks are never labelled.
+  function niceStep(raw) {
+    const e = Math.floor(Math.log10(raw)), m = raw / Math.pow(10, e);
+    return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * Math.pow(10, e);
+  }
+  function evenTicks(lo, hi, count) {
+    const step = niceStep((hi - lo) / Math.max(1, count || 6));
+    const e = Math.floor(Math.log10(step) + 1e-9), lead = Math.round(step / Math.pow(10, e));
+    const sub = lead === 2 ? 2 : 5, minor = step / sub;
+    const dec = Math.max(0, 1 - Math.floor(Math.log10(minor) + 1e-9));
+    const out = [];
+    for (let i = Math.ceil(lo / minor - 1e-9); i <= Math.floor(hi / minor + 1e-9); i++) out.push({ v: +(i * minor).toFixed(dec) + 0, rank: i % sub === 0 ? 0 : 3 });
+    return out;
+  }
+  function logTicks(lo, hi, base) {
+    base = base || 10;
+    const out = [], k0 = Math.floor(logb(lo, base) + 1e-9), k1 = Math.ceil(logb(hi, base) - 1e-9);
+    const mults = [[1, 0]];
+    if (base === 2) mults.push([1.5, 3]);
+    else for (let m = 2; m < base; m++) mults.push([m, m === 2 || m * 2 === base ? 1 : m === 3 ? 2 : 3]);
+    for (let k = k0; k <= k1; k++) {
+      const p = Math.pow(base, k);
+      for (const [m, rank] of mults) { const v = clean(p * m); if (v >= lo * (1 - 1e-12) && v <= hi * (1 + 1e-12)) out.push({ v, rank }); }
+    }
+    return out;
+  }
+  function recipTicks(lo, hi) {
+    const out = [], top = Number.isFinite(hi) ? hi : lo * 1e4;
+    const mults = [[1, 0], [1.5, 3], [2, 1], [2.5, 3], [3, 2], [4, 2], [5, 1], [6, 3], [7, 3], [8, 3], [9, 3]];
+    for (let k = Math.floor(Math.log10(lo) + 1e-9); k <= Math.ceil(Math.log10(top) - 1e-9); k++) {
+      const p = Math.pow(10, k);
+      for (const [m, rank] of mults) { const v = clean(p * m); if (v >= lo * (1 - 1e-12) && v <= top * (1 + 1e-12)) out.push({ v, rank }); }
+    }
+    if (hi === Infinity) out.push({ v: Infinity, rank: 0 });
+    return out;
+  }
+  function ticks(kind, lo, hi, opts) {
+    opts = opts || {};
+    if (kind === 'log') return logTicks(lo, hi, opts.base);
+    if (kind === 'recip') return recipTicks(lo, hi);
+    const out = evenTicks(lo, hi, opts.count);
+    if (kind === 'sqrt' || kind === 'power') { // the low end is stretched out, so it gets finer marks up to the first main one
+      const first = out.find((t) => t.rank === 0 && t.v > lo);
+      if (first) {
+        const fine = (first.v - Math.max(0, lo)) / 10, have = new Set(out.map((t) => t.v));
+        for (let i = 1; i < 10; i++) { const v = clean(Math.max(0, lo) + i * fine); if (v > lo && !have.has(v)) out.push({ v, rank: i === 1 || i === 5 ? 2 : 3 }); }
+        out.sort((p, q) => p.v - q.v);
+      }
+    }
+    return out;
+  }
+  // Which of a row of items fit without touching: items are { x, w, rank, must, skip } (centre, width, rank).
+  // Those marked must go in first, then the rest by rank and from left to right; one goes in if it clears every one already in by gap.
+  function thin(items, gap) {
+    const keep = items.map(() => false), order = items.map((_, i) => i).filter((i) => !items[i].skip);
+    order.sort((i, j) => (items[j].must ? 1 : 0) - (items[i].must ? 1 : 0) || items[i].rank - items[j].rank || items[i].x - items[j].x);
+    const inn = [];
+    for (const i of order) {
+      const a = items[i];
+      if (inn.every((b) => Math.abs(a.x - b.x) >= ((a.w || 0) + (b.w || 0)) / 2 + gap)) { keep[i] = true; inn.push(a); }
+    }
+    return keep;
+  }
+  // Which labels a logarithmic line shows: one set of marks, the same in every step of the base, so that no stretch of the line is
+  // labelled differently from the next. items are { x, w, v, must, skip }. In steps of ×10 the sets tried are 1 2 3 5, then 1 2 5, then
+  // 1 3, then 1 alone, each times every power of ten; in other steps every power, then every second, fourth and eighth power. The first
+  // set whose labels all fit is used. Items marked must are in every set. If no set fits, the last one is thinned.
+  function logLabels(items, gap, base) {
+    base = base || 10;
+    const k = (v) => logb(v, base);
+    const sets = base === 10
+      ? [[1, 2, 3, 5], [1, 2, 5], [1, 3], [1]].map((ms) => (v) => ms.includes(clean(v / Math.pow(10, Math.floor(k(v) + 1e-9)))))
+      : [1, 2, 4, 8].map((n) => (v) => Math.abs(k(v) - Math.round(k(v))) < 1e-9 && Math.round(k(v)) % n === 0);
+    let keep = items.map(() => false);
+    for (const inSet of sets) {
+      const pick = items.map((it) => ({ x: it.x, w: it.w, rank: 0, must: it.must, skip: it.skip || !(it.must || (it.v > 0 && Number.isFinite(it.v) && inSet(it.v))) }));
+      keep = thin(pick, gap);
+      if (pick.every((it, i) => it.skip || keep[i])) break;
+    }
+    return keep;
+  }
+
+  /* ----- two rulers along one fixed line ----- */
+  // p is a place on the fixed line; r is the number a ruler gives it
+  const read = (R, p) => R.dir * (p - R.zero) / R.unit;
+  const place = (R, r) => R.zero + R.dir * R.unit * r;
+  // the number on ruler B is a times the number on ruler A, plus b
+  function rule(A, B) {
+    for (const R of [A, B]) if (!(R.unit > 0) || (R.dir !== 1 && R.dir !== -1) || !Number.isFinite(R.zero)) throw new Error('a ruler needs a zero, a direction of 1 or -1 and a unit above 0');
+    return { a: (A.dir * B.dir * A.unit) / B.unit, b: (B.dir * (A.zero - B.zero)) / B.unit };
+  }
+  const apply = (r, old) => r.a * old + r.b;
+  const invert = (r) => ({ a: 1 / r.a, b: -r.b / r.a });
+  const chain = (first, then) => ({ a: then.a * first.a, b: then.a * first.b + then.b }); // first, then: still multiply, then add
+
+  return { fmt, side, readNum, plain, roundSig, snap, stepTo, clamp, clean, logb, scale, wrap, logLen, fromLen, niceStep, ticks, thin, logLabels, read, place, rule, apply, invert, chain };
+})();
+
+const $ = (id) => document.getElementById(id);
+const NS = 'http://www.w3.org/2000/svg';
+const KEY = 'aft.grids.line';
+const CH = 7.25;  // width of one character of the 12px figure labels
+const M = 24;     // room left at each end of a drawn line
+const TAP = 16;   // a finger that moves less than this far has tapped
+const px = (v) => +v.toFixed(2);
+const f = (v, sig) => GL.fmt(v, sig || 4);
+const fc = (v, sig) => GL.fmt(v, sig || 4, true);
+const setText = (el, s) => { if (el.textContent !== s) el.textContent = s; };
+const setHTML = (el, s) => { if (el.glHTML !== s) { el.glHTML = s; el.innerHTML = s; } };
+const setAttr = (el, k, v) => { v = String(v); if (el.getAttribute(k) !== v) el.setAttribute(k, v); };
+const plural = (text, one, many) => text + ' ' + (text === '1' ? one : many);
+
+/* ---------- what the reader set, kept in this browser only ---------- */
+const DEF = { v1: 3, base: 10, v2: 30, sa: 20, sx: 30, v4: 20, turn: 12, count: 27, win: 'plain', zero: 2, unit: 0.5, flip: false, p: 5 };
+const WIN = { // the stretch of ruler A that figure 6 shows, and how far the point moves at a time
+  plain: { lo: -5, hi: 15, snap: 0.1, key: 1, page: 5 },
+  cf: { lo: -50, hi: 110, snap: 1, key: 1, page: 10 },
+  ck: { lo: -273.15, hi: 110, snap: 1, key: 1, page: 10, ends: true }, // nothing is colder than −273.15 °C, so this line stops there
+};
+const COUNT_MAX = 9999, ZERO_MAX = 1000, UNIT_MIN = 0.01, UNIT_MAX = 100;
+const S = Object.assign({}, DEF);
+(function load() {
+  let o = null;
+  try { o = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { o = null; }
+  if (!o || typeof o !== 'object') return;
+  const num = (k, lo, hi) => { if (typeof o[k] === 'number' && Number.isFinite(o[k]) && o[k] >= lo && o[k] <= hi) S[k] = o[k]; };
+  const whole = (k, lo, hi) => { if (Number.isInteger(o[k]) && o[k] >= lo && o[k] <= hi) S[k] = o[k]; };
+  num('v1', -10, 10);
+  if (o.base === 2 || o.base === 10) S.base = o.base;
+  num('v2', 1, S.base === 2 ? 256 : 1000);
+  whole('sa', 10, 100); whole('sx', 10, 100);
+  num('v4', 1, 100);
+  if (o.turn === 12 || o.turn === 360) S.turn = o.turn;
+  whole('count', -COUNT_MAX, COUNT_MAX);
+  if (Object.prototype.hasOwnProperty.call(WIN, o.win)) S.win = o.win;
+  num('zero', -ZERO_MAX, ZERO_MAX); num('unit', UNIT_MIN, UNIT_MAX);
+  if (typeof o.flip === 'boolean') S.flip = o.flip;
+  num('p', WIN[S.win].lo, WIN[S.win].hi);
+  S.p = GL.clamp(S.p, WIN[S.win].lo, WIN[S.win].hi);
+})();
+let saveTimer = 0;
+function flush() { clearTimeout(saveTimer); saveTimer = 0; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* storage is off: nothing is kept */ } }
+function save() { clearTimeout(saveTimer); saveTimer = setTimeout(flush, 300); }
+// A change made just before the page is left or put away is kept too. A number still being typed in a box is read first (FIRST holds
+// what each box does for that), so that it is kept with the rest.
+const FIRST = [];
+const leave = () => { for (const fn of FIRST) fn(); if (saveTimer) flush(); };
+window.addEventListener('pagehide', leave);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') leave(); });
+
+/* ---------- drawing ---------- */
+// One drawn line's marks and labels. o: x0, x1 (its ends), y, X (number -> x), ticks, ends (numbers always labelled),
+// up (marks and labels above the line), arrows [left, right], bare (no line), W (figure width; labels stay inside it),
+// log (the step of a logarithmic line: its labels are then one set of marks, the same in every step), only (a Set of the only
+// numbers that may be labelled), shown (an array that is given the numbers that were labelled)
+function axis(o) {
+  const d = o.up ? -1 : 1, ends = o.ends || [];
+  const its = o.ticks.map((t) => ({ v: t.v, rank: t.rank, x: o.X(t.v), s: f(t.v, 6) })).filter((i) => i.x >= o.x0 - 0.5 && i.x <= o.x1 + 0.5);
+  const drawn = GL.thin(its.map((i) => ({ x: i.x, rank: i.rank, must: ends.includes(i.v) })), 3.5);
+  const labs = its.map((i, k) => {
+    const w = i.s.length * CH;
+    return { x: i.x, w, v: i.v, rank: i.rank, must: ends.includes(i.v), skip: !drawn[k] || i.rank > 2 || (o.only ? !o.only.has(i.v) : false) || (o.W ? i.x - w / 2 < 1 || i.x + w / 2 > o.W - 1 : false) };
+  });
+  const lab = o.log ? GL.logLabels(labs, 7, o.log) : GL.thin(labs, 7);
+  if (o.shown) its.forEach((i, k) => { if (drawn[k] && lab[k]) o.shown.push(i.v); });
+  let s = '';
+  if (!o.bare) {
+    const a = o.arrows || [0, 0], xa = o.x0 - (a[0] ? 10 : 0), xb = o.x1 + (a[1] ? 10 : 0);
+    s += `<line class="gl-axis" x1="${px(xa)}" y1="${o.y}" x2="${px(xb)}" y2="${o.y}"/>`;
+    if (a[0]) s += `<path class="gl-arrow" d="M${px(xa - 6)} ${o.y}l8 -4v8z"/>`;
+    if (a[1]) s += `<path class="gl-arrow" d="M${px(xb + 6)} ${o.y}l-8 -4v8z"/>`;
+  }
+  its.forEach((i, k) => {
+    if (!drawn[k]) return;
+    const len = [9, 7, 5, 4][i.rank] || 4;
+    s += `<line class="gl-tick${i.rank > 1 ? ' gl-minor' : ''}" x1="${px(i.x)}" y1="${o.y}" x2="${px(i.x)}" y2="${o.y + d * len}"/>`;
+    if (lab[k]) s += `<text x="${px(i.x)}" y="${o.up ? o.y - 14 : o.y + 23}" text-anchor="middle">${i.s}</text>`;
+  });
+  return s;
+}
+const track = (key, y, W) => `<rect class="gl-track" data-h="${key}" x="0" y="${y - 24}" width="${W}" height="48"/>`;
+const title = (y, name, subId) => `<text class="gl-title" x="2" y="${y - 36}">${name}${subId ? `<tspan class="gl-sub" dx="8" id="${subId}"></tspan>` : ''}</text>`;
+const DOT = '<circle class="gl-h-hit" r="22"/><circle class="gl-h-ring" r="12.5"/><circle class="gl-h-dot" r="7.5"/>';
+const pct = (t) => { const p = t * 100; return p > 0 && p < 0.5 ? 'less than 1%' : p > 99.5 && p < 100 ? 'more than 99%' : Math.round(p) + '%'; };
+
+/* A figure: an SVG drawn at the width of its box, with a part that is redrawn (stat) and markers that stay put so
+   they keep the keyboard focus and the pointer while they move. */
+const FIGS = [];
+function makeFig(id, label, height) {
+  const box = $(id), svg = document.createElementNS(NS, 'svg'), stat = document.createElementNS(NS, 'g');
+  svg.setAttribute('role', 'group'); svg.setAttribute('aria-label', label); svg.setAttribute('height', height);
+  stat.setAttribute('aria-hidden', 'true'); svg.appendChild(stat); box.appendChild(svg);
+  const F = { box, svg, stat, W: 0, hs: {}, draw() {}, after() {} };
+  F.sync = () => { for (const k in F.hs) F.hs[k].sync(); F.after(); };
+  F.render = () => { F.draw(); for (const k in F.hs) F.hs[k].build(); F.sync(); };
+  F.layout = () => { const W = Math.max(240, Math.floor(box.clientWidth)); if (W !== F.W) { F.W = W; F.render(); } };
+  const local = (ev) => { const r = svg.getBoundingClientRect(); return [ev.clientX - r.left, ev.clientY - r.top]; };
+  const held = (ev) => { const t = ev.target.closest && ev.target.closest('[data-h]'); return (t && F.hs[t.getAttribute('data-h')]) || null; };
+  let act = null;  // the marker being dragged
+  let wait = null; // a finger's press on a line or a marker, until it shows whether it is a tap, a drag or the start of a scroll
+  const begin = (h, ev, off) => { // off: where on the marker itself the press landed, so that the marker keeps its place under the pointer
+    act = { h, id: ev.pointerId, dx: off ? off[0] : 0, dy: off ? off[1] : 0 };
+    try { h.g.focus({ preventScroll: true }); } catch (e) { /* not focusable here */ }
+    if (h.start) h.start();
+    if (!off) { const [x, y] = local(ev); h.drag(x, y); } // a press on a line brings the marker to it
+  };
+  svg.addEventListener('pointerdown', (ev) => {
+    if (ev.button) return;
+    const h = held(ev);
+    if (!h) return;
+    let off = null;
+    if (h.g.contains(ev.target)) { const [x, y] = local(ev), [hx, hy] = h.pos(); off = [x - hx, y - hy]; }
+    try { svg.setPointerCapture(ev.pointerId); } catch (e) { /* nothing to capture */ }
+    ev.preventDefault();
+    // A finger that lands on a line or on a marker may be about to scroll the page, so nothing moves yet. A tap on a line brings the
+    // marker to it, and the marker follows once the finger has moved sideways. A scroll leaves it where it was, however the finger
+    // slants. Only a marker that is dragged in every direction (any) starts at once: the page is kept still under it (see below).
+    if (ev.pointerType === 'touch' && !(off && h.any)) { act = null; wait = { h, id: ev.pointerId, x: ev.clientX, y: ev.clientY, off, moved: false }; return; }
+    wait = null; begin(h, ev, off);
+  });
+  svg.addEventListener('pointermove', (ev) => {
+    if (wait && ev.pointerId === wait.id) {
+      const dx = ev.clientX - wait.x, dy = ev.clientY - wait.y;
+      if (Math.hypot(dx, dy) < TAP) return;
+      wait.moved = true;
+      if (Math.abs(dx) <= Math.abs(dy)) return; // up or down: the page is scrolling, or about to
+      const w = wait; wait = null; begin(w.h, ev, w.off);
+      if (!w.off) return;
+    }
+    if (act && ev.pointerId === act.id) { const [x, y] = local(ev); act.h.drag(x - act.dx, y - act.dy); }
+  });
+  svg.addEventListener('pointerup', (ev) => {
+    if (wait && ev.pointerId === wait.id) { const w = wait; wait = null; if (!w.moved) begin(w.h, ev, w.off); } // a tap: on a marker it only takes the focus
+    if (act && ev.pointerId === act.id) act = null;
+  });
+  for (const type of ['pointercancel', 'lostpointercapture']) svg.addEventListener(type, (ev) => { if (act && ev.pointerId === act.id) act = null; if (wait && ev.pointerId === wait.id) wait = null; });
+  // A marker that is dragged in every direction (o.any: the one on the circle) keeps the page still under the finger that holds it.
+  // touch-action can't say this: it has no effect on a part of an SVG, only on the whole figure, which still has to let the page scroll.
+  svg.addEventListener('touchstart', (ev) => { const h = held(ev); if (h && h.any && h.g.contains(ev.target) && ev.cancelable) ev.preventDefault(); }, { passive: false });
+  FIGS.push(F);
+  return F;
+}
+// A marker the reader moves. o: key, label, pos() -> [x, y], drag(x, y), step(dir, big), end(dir), aria() -> { min, max, now, text },
+// shape() -> its SVG (a dot unless given), value() -> text shown above the dot, start() before a drag, any (it is dragged in every
+// direction, so a finger on it never scrolls the page)
+function addHandle(F, o) {
+  const g = document.createElementNS(NS, 'g');
+  g.setAttribute('class', 'gl-h'); g.setAttribute('tabindex', '0'); g.setAttribute('role', 'slider');
+  g.setAttribute('data-h', o.key); g.setAttribute('aria-label', o.label); g.id = 'gl-h-' + o.key;
+  F.svg.appendChild(g);
+  const h = Object.assign({ g }, o);
+  h.build = () => { g.innerHTML = o.shape ? o.shape() : DOT + '<text class="gl-val" y="-15" text-anchor="middle"></text>'; h.txt = g.querySelector('.gl-val'); };
+  h.sync = () => {
+    const [x, y] = o.pos(), a = o.aria();
+    setAttr(g, 'transform', `translate(${px(x)} ${px(y)})`);
+    setAttr(g, 'aria-valuemin', a.min); setAttr(g, 'aria-valuemax', a.max); setAttr(g, 'aria-valuenow', a.now); setAttr(g, 'aria-valuetext', a.text);
+    if (o.value && h.txt) { // the number above the dot, nudged so it never runs off the figure
+      const s = o.value(), half = s.length * CH / 2 + 2;
+      setText(h.txt, s); setAttr(h.txt, 'x', px(GL.clamp(x, half, F.W - half) - x));
+    }
+    if (o.moved) o.moved(h, x, y);
+  };
+  g.addEventListener('keydown', (ev) => {
+    if (ev.altKey || ev.ctrlKey || ev.metaKey) return;
+    const k = ev.key;
+    if (k === 'ArrowRight' || k === 'ArrowUp') o.step(1, false);
+    else if (k === 'ArrowLeft' || k === 'ArrowDown') o.step(-1, false);
+    else if (k === 'PageUp') o.step(1, true);
+    else if (k === 'PageDown') o.step(-1, true);
+    else if (k === 'Home') o.end(-1);
+    else if (k === 'End') o.end(1);
+    else return;
+    ev.preventDefault();
+  });
+  F.hs[o.key] = h;
+  return h;
+}
+
+/* ---------- 1. a number line ---------- */
+(function fig1() {
+  const F = makeFig('gl-f1', 'A number line from −10 to 10 with one marker', 82), sc = GL.scale('even', -10, 10), Y = 40;
+  let x0 = 0, x1 = 1;
+  const X = (v) => x0 + (x1 - x0) * sc.pos(v);
+  const set = (v) => { S.v1 = GL.clamp(v, -10, 10); F.sync(); save(); };
+  F.draw = () => {
+    x0 = M; x1 = F.W - M;
+    F.stat.innerHTML = track('f1', Y, F.W) + axis({ W: F.W, x0, x1, y: Y, X, ticks: GL.ticks('even', -10, 10, { count: (x1 - x0) / 50 }), ends: [-10, 10], arrows: [1, 1] });
+  };
+  addHandle(F, {
+    key: 'f1', label: 'Marker on the number line', pos: () => [X(S.v1), Y], value: () => f(S.v1),
+    drag: (x) => set(GL.snap(sc.val(GL.clamp((x - x0) / (x1 - x0), 0, 1)), 0.1)),
+    step: (d, big) => set(GL.stepTo(S.v1, big ? 5 : 1, d)), end: (d) => set(d < 0 ? -10 : 10),
+    aria: () => ({ min: -10, max: 10, now: S.v1, text: f(S.v1) }),
+  });
+  F.after = () => {
+    const v = S.v1, n = f(Math.abs(v));
+    setText($('gl-say1'), v === 0 ? 'The marker is at 0.' : `The marker is at ${f(v)}: ${plural(n, 'unit', 'units')} to the ${v > 0 ? 'right' : 'left'} of zero.`);
+  };
+})();
+
+/* ---------- 2. the same number on an even line and a logarithmic line ---------- */
+(function fig2() {
+  const F = makeFig('gl-f2', 'The same number on an even line and on a logarithmic line', 164), Y1 = 50, Y2 = 130;
+  let x0 = 0, x1 = 1, top = 1000, ev = null, lg = null;
+  const scales = () => { top = S.base === 2 ? 256 : 1000; /* eight doublings, or three steps of ×10 */ ev = GL.scale('even', 0, top); lg = GL.scale('log', 1, top); S.v2 = GL.clamp(S.v2, 1, top); };
+  const set = (v) => { S.v2 = GL.clamp(v, 1, top); F.sync(); save(); };
+  const frac = (x) => GL.clamp((x - x0) / (x1 - x0), 0, 1);
+  const r3 = (v) => (v >= top ? top : GL.roundSig(v, 3));
+  scales();
+  F.draw = () => {
+    scales(); x0 = M; x1 = F.W - M;
+    const L = x1 - x0;
+    F.stat.innerHTML = title(Y1, 'Even') + track('f2e', Y1, F.W)
+      + axis({ W: F.W, x0, x1, y: Y1, X: (v) => x0 + L * ev.pos(v), ticks: GL.ticks('even', 0, top, { count: L / 50 }), ends: [0, top], arrows: [1, 1] })
+      + title(Y2, 'Logarithmic') + track('f2l', Y2, F.W)
+      + axis({ W: F.W, x0, x1, y: Y2, X: (v) => x0 + L * lg.pos(v), ticks: GL.ticks('log', 1, top, { base: S.base }), log: S.base, ends: [1, top], arrows: [1, 1] });
+  };
+  const aria = () => ({ min: 1, max: top, now: S.v2, text: fc(S.v2) });
+  addHandle(F, {
+    key: 'f2e', label: 'Marker on the even line', pos: () => [x0 + (x1 - x0) * ev.pos(S.v2), Y1], value: () => fc(S.v2), aria,
+    drag: (x) => set(Math.round(ev.val(frac(x)))),
+    step: (d, big) => set(GL.stepTo(S.v2, S.base === 2 ? (big ? 32 : 4) : (big ? 100 : 10), d)), end: (d) => set(d < 0 ? 1 : top),
+  });
+  addHandle(F, {
+    key: 'f2l', label: 'Marker on the logarithmic line', pos: () => [x0 + (x1 - x0) * lg.pos(S.v2), Y2], value: () => fc(S.v2), aria,
+    drag: (x) => set(r3(lg.val(frac(x)))),
+    step: (d, big) => set(big ? GL.clean(S.v2 * Math.pow(S.base, d)) : r3(S.v2 * Math.pow(S.base, d * (S.base === 2 ? 0.1 : 0.05)))), end: (d) => set(d < 0 ? 1 : top),
+  });
+  F.after = () => {
+    const v = S.v2, len = GL.logLen(v, S.base);
+    setText($('gl-say2'), `Both markers are at ${fc(v)}. On the even line that is ${pct(ev.pos(v))} of the way from 0 to ${fc(top)}. On the logarithmic line it is ${pct(lg.pos(v))} of the way from 1 to ${fc(top)}: ${GL.side(len, 3)}${plural(f(len, 3), 'step', 'steps')} of ×${S.base} from 1.`);
+  };
+  for (const id of ['gl-base-10', 'gl-base-2']) {
+    $(id).checked = +$(id).value === S.base;
+    $(id).addEventListener('change', () => { if ($(id).checked) { S.base = +$(id).value; F.render(); save(); } });
+  }
+})();
+
+/* ---------- 3. the slide rule ---------- */
+(function fig3() {
+  const F = makeFig('gl-f3', 'A slide rule: a sliding logarithmic line above a fixed one', 152);
+  const YK = 30, YS = 46, YE = 88, YB = 142; // the hairline's knob, the slide's top, the edge where the two lines meet, the length bars
+  let x0 = 0, D = 1;
+  const a = () => S.sa / 10, xv = () => S.sx / 10;
+  const slideX = () => x0 + D * Math.log10(a()), hairX = () => slideX() + D * Math.log10(xv());
+  const tenths = (v) => GL.clamp(Math.round(v * 10), 10, 100);
+  const setA = (t) => { S.sa = GL.clamp(t, 10, 100); F.sync(); save(); };
+  const setX = (t) => { S.sx = GL.clamp(t, 10, 100); F.sync(); save(); };
+  const prod = () => GL.clean(a() * xv());
+  let els = {}, named = []; // named: the numbers the fixed line labels, so that the slide labels the same ones
+  F.draw = () => {
+    x0 = M; D = (F.W - 2 * M) / 2; named = [];
+    F.stat.innerHTML = `<rect class="gl-track" data-h="f3c" x="0" y="0" width="${F.W}" height="${YS}"/>`
+      + `<rect class="gl-body" x="${x0 - 14}" y="${YE}" width="${px(2 * D + 28)}" height="30" rx="4"/>`
+      + axis({ W: F.W, bare: true, x0, x1: x0 + 2 * D, y: YE, X: (v) => x0 + D * Math.log10(v), ticks: GL.ticks('log', 1, 100), log: 10, shown: named, ends: [1, 100] })
+      + `<text class="gl-val" id="gl-3-prod" y="${YE + 46}" text-anchor="middle"></text>`
+      + `<line class="gl-bar-a" id="gl-3-ba" y1="${YB}" y2="${YB}"/><line class="gl-bar-b" id="gl-3-bb" y1="${YB}" y2="${YB}"/><path class="gl-bar-t" id="gl-3-bt"/>`;
+    els = { prod: $('gl-3-prod'), ba: $('gl-3-ba'), bb: $('gl-3-bb'), bt: $('gl-3-bt') };
+  };
+  addHandle(F, {
+    key: 'f3s', label: 'Slide: the number on the fixed line under its 1', pos: () => [slideX(), 0],
+    shape: () => `<rect class="gl-h-ring" x="-18" y="${YS - 4}" width="${px(D + 36)}" height="${YE - YS + 4}" rx="7"/>`
+      + `<rect class="gl-slide" x="-14" y="${YS}" width="${px(D + 28)}" height="${YE - YS}" rx="4"/>`
+      + axis({ bare: true, up: true, x0: 0, x1: D, y: YE, X: (v) => D * Math.log10(v), ticks: GL.ticks('log', 1, 10), log: 10, only: new Set(named), ends: [1, 10] }),
+    drag: (x) => setA(tenths(Math.pow(10, (x - x0) / D))),
+    step: (d, big) => setA(big ? GL.stepTo(S.sa, 10, d) : S.sa + d), end: (d) => setA(d < 0 ? 10 : 100),
+    aria: () => ({ min: 1, max: 10, now: a(), text: `The slide’s 1 is over ${f(a())}. ${f(a())} times ${f(xv())} is ${f(prod())}.` }),
+  });
+  addHandle(F, {
+    key: 'f3c', label: 'Hairline: the number on the slide', pos: () => [hairX(), YK], value: () => f(xv()),
+    shape: () => `<path class="gl-hair" d="M0 8V${YE - 27 - YK}M0 ${YE - 11 - YK}V${YE + 10 - YK}"/>` + DOT + '<text class="gl-val" y="-15" text-anchor="middle"></text>', // the hairline has a gap where the slide's numbers are
+    drag: (x) => setX(tenths(Math.pow(10, (x - slideX()) / D))),
+    step: (d, big) => setX(big ? GL.stepTo(S.sx, 10, d) : S.sx + d), end: (d) => setX(d < 0 ? 10 : 100),
+    aria: () => ({ min: 1, max: 10, now: xv(), text: `${f(xv())} on the slide, over ${f(prod())} on the fixed line. ${f(a())} times ${f(xv())} is ${f(prod())}.` }),
+  });
+  F.after = () => {
+    const sx = slideX(), cx = hairX(), A = f(a()), X = f(xv()), P = f(prod()), half = P.length * CH / 2 + 2;
+    setText(els.prod, P); setAttr(els.prod, 'x', px(GL.clamp(cx, half, F.W - half)));
+    setAttr(els.ba, 'x1', px(x0)); setAttr(els.ba, 'x2', px(sx)); setAttr(els.bb, 'x1', px(sx)); setAttr(els.bb, 'x2', px(cx));
+    setAttr(els.bt, 'd', [x0, sx, cx].map((x) => `M${px(x)} ${YB - 6}v12`).join(''));
+    setHTML($('gl-say3'), `The slide’s 1 sits over <b>${A}</b> on the fixed line. The hairline is at <b>${X}</b> on the slide, and under it the fixed line reads <b>${P}</b>. So ${A} × ${X} = ${P}.`);
+    setHTML($('gl-leg3'), `<li><svg class="gl-sw" width="36" height="10" aria-hidden="true" focusable="false"><line class="gl-bar-a" x1="1" y1="5" x2="35" y2="5"/></svg><span>the length for ${A}, along the fixed line</span></li>`
+      + `<li><svg class="gl-sw" width="36" height="10" aria-hidden="true" focusable="false"><line class="gl-bar-b" x1="1" y1="5" x2="35" y2="5"/></svg><span>the length for ${X}, along the slide</span></li>`
+      + `<li><span>End to end, the two reach ${P}.</span></li>`);
+  };
+})();
+
+/* ---------- 4. one number on four lines ---------- */
+(function fig4() {
+  const F = makeFig('gl-f4', 'One number on four lines: even, logarithmic, square-root and reciprocal', 328), GAP = 80, Y0 = 50;
+  const r3 = (v) => GL.roundSig(v, 3);
+  const rows = [
+    { k: 'f4e', name: 'Even', sc: GL.scale('even', 0, 100), ticks: (L) => GL.ticks('even', 0, 100, { count: L / 50 }), ends: [0, 100], arrows: [1, 1], snap: Math.round },
+    { k: 'f4l', name: 'Logarithmic', sc: GL.scale('log', 1, 100), ticks: () => GL.ticks('log', 1, 100), log: 10, ends: [1, 100], arrows: [1, 1], snap: r3 },
+    { k: 'f4s', name: 'Square-root', sc: GL.scale('sqrt', 0, 100), ticks: () => GL.ticks('sqrt', 0, 100, { count: 10 }), ends: [0, 100], arrows: [0, 1], snap: r3 },
+    { k: 'f4r', name: 'Reciprocal', sc: GL.scale('recip', 1, Infinity), ticks: () => GL.ticks('recip', 1, Infinity), ends: [1, Infinity], arrows: [1, 0], snap: r3 },
+  ];
+  let x0 = 0, x1 = 1;
+  const set = (v) => { S.v4 = GL.clamp(v, 1, 100); F.sync(); save(); };
+  F.draw = () => {
+    x0 = M; x1 = F.W - M;
+    const L = x1 - x0;
+    F.stat.innerHTML = rows.map((r, i) => {
+      const y = Y0 + i * GAP;
+      return title(y, r.name, 'gl-4-' + r.k) + track(r.k, y, F.W) + axis({ W: F.W, x0, x1, y, X: (v) => x0 + L * r.sc.pos(v), ticks: r.ticks(L), log: r.log, ends: r.ends, arrows: r.arrows });
+    }).join('');
+  };
+  rows.forEach((r, i) => addHandle(F, {
+    key: r.k, label: `Marker on the ${r.name.toLowerCase()} line`, pos: () => [x0 + (x1 - x0) * r.sc.pos(S.v4), Y0 + i * GAP], value: () => f(S.v4, 3),
+    drag: (x) => { const v = r.sc.val(GL.clamp((x - x0) / (x1 - x0), 0, 1)); set(v >= 100 ? 100 : r.snap(v)); },
+    step: (d, big) => set(GL.stepTo(S.v4, big ? 10 : 1, d)), end: (d) => set(d < 0 ? 1 : 100),
+    aria: () => ({ min: 1, max: 100, now: S.v4, text: `${f(S.v4, 3)}, ${pct(r.sc.pos(S.v4))} of the way along` }),
+  }));
+  F.after = () => {
+    const v = S.v4;
+    for (const r of rows) { const el = $('gl-4-' + r.k); if (el) setText(el, pct(r.sc.pos(v)) + ' of the way'); }
+    const len = GL.logLen(v, 10), near = (x) => GL.side(x, 3) + f(x, 3); // 2.9967 is 'just under 3', never a bare 3
+    setText($('gl-say4'), `All four markers are at ${f(v, 3)}. It is ${GL.side(len, 3)}${plural(f(len, 3), 'step', 'steps')} of ×10 from 1, its square root is ${near(Math.sqrt(v))}, and 1 divided by it is ${near(1 / v)}.`);
+  };
+})();
+
+/* ---------- 5. a line that closes on itself ---------- */
+(function fig5() {
+  const F = makeFig('gl-f5', 'A circle of places with one marker and a running count', 260), TAU = 2 * Math.PI;
+  let c0 = 130, R = 90, raw = 0, els = {};
+  const where = () => GL.wrap(S.count, S.turn);
+  const pt = (fr, r) => [c0 + r * Math.sin(TAU * fr), c0 - r * Math.cos(TAU * fr)];
+  const small = () => (S.turn === 12 ? 1 : 5), big = () => (S.turn === 12 ? 3 : 45), btn = () => (S.turn === 12 ? 1 : 15);
+  const unit = () => (S.turn === 12 ? '' : '°');
+  // A step that would pass the end of the count is not taken. Stopping it part of the way would put the marker at a place the step
+  // never leads to: a full turn would change the place. (A drag stops at the end by itself: see raw.)
+  const set = (c) => { c = Math.round(c); if (Math.abs(c) > COUNT_MAX) return; S.count = c; F.sync(); save(); };
+  F.draw = () => {
+    const size = Math.min(F.W, 260), n = S.turn;
+    c0 = size / 2; R = c0 - 38;
+    F.svg.setAttribute('height', size);
+    let s = `<circle class="gl-face" cx="${c0}" cy="${c0}" r="${R}"/>`;
+    const marks = n === 12 ? 12 : 36;
+    for (let i = 0; i < marks; i++) {
+      const main = n === 12 || i % 3 === 0, [xa, ya] = pt(i / marks, R), [xb, yb] = pt(i / marks, R - (main ? 9 : 5));
+      s += `<line class="gl-tick${main ? '' : ' gl-minor'}" x1="${px(xa)}" y1="${px(ya)}" x2="${px(xb)}" y2="${px(yb)}"/>`;
+      if (main) { const [lx, ly] = pt(i / marks, R + 22), t = n === 12 ? (i === 0 ? 12 : i) : i * 10; s += `<text x="${px(lx)}" y="${px(ly)}" text-anchor="middle" dominant-baseline="central">${t}</text>`; }
+    }
+    s += `<circle class="gl-track gl-ring-track" data-h="f5" cx="${c0}" cy="${c0}" r="${R}"/>`
+      + `<line class="gl-hand" id="gl-5-hand"/>`
+      + `<text class="gl-big" id="gl-5-place" x="${c0}" y="${c0 - 7}" text-anchor="middle" dominant-baseline="central"></text>`
+      + `<text class="gl-sub" x="${c0}" y="${c0 + 28}" text-anchor="middle">place</text>`;
+    F.stat.innerHTML = s;
+    els = { hand: $('gl-5-hand'), place: $('gl-5-place') };
+  };
+  addHandle(F, {
+    key: 'f5', label: 'Marker on the circle: the running count', any: true, pos: () => pt(where().place / S.turn, R),
+    start: () => { raw = S.count; },
+    drag: (x, y) => {
+      const n = S.turn, pl = (((Math.atan2(x - c0, -(y - c0)) / TAU) % 1) + 1) % 1 * n;
+      let d = pl - GL.wrap(raw, n).place;
+      if (d > n / 2) d -= n; else if (d <= -n / 2) d += n;
+      raw = GL.clamp(raw + d, -COUNT_MAX, COUNT_MAX); set(raw);
+    },
+    step: (d, far) => set(S.count + d * (far ? big() : small())), end: (d) => { if (d < 0) set(0); },
+    aria: () => ({ min: -COUNT_MAX, max: COUNT_MAX, now: S.count, text: `count ${f(S.count, 6)}, place ${f(where().place, 6)}${unit()}` }),
+  });
+  F.after = () => {
+    const n = S.turn, c = S.count, w = where(), u = unit(), t = w.turns, C = f(c, 6), P = f(w.place, 6);
+    const [hx, hy] = pt(w.place / n, R - 12), [ix, iy] = pt(w.place / n, 46);
+    setAttr(els.hand, 'x1', px(ix)); setAttr(els.hand, 'y1', px(iy)); setAttr(els.hand, 'x2', px(hx)); setAttr(els.hand, 'y2', px(hy));
+    setText(els.place, P + u);
+    const turns = t === 0 ? 'no full turn yet' : t > 0 ? `${plural(String(t), 'full turn', 'full turns')}, then ${P}${u} more` : `${plural(String(-t), 'full turn', 'full turns')} back, then ${P}${u} forward`;
+    const twelve = n === 12 && w.place === 0 ? ' (a clock face writes 12 there)' : '';
+    setHTML($('gl-say5'), `Count: <b>${C}${u}</b>. Place on the circle: <b>${P}${u}</b>${twelve}. That is ${C} = ${f(t, 6)} × ${n} + ${P}: ${turns}. `
+      + `Other counts that land on the same place: ${[c - 2 * n, c - n, c + n, c + 2 * n].map((v) => f(v, 6) + u).join(', ')}.`);
+  };
+  const say = () => setText($('gl-live5'), `Count ${f(S.count, 6)}${unit()}, place ${f(where().place, 6)}${unit()}.`);
+  const labels = () => { setText($('gl-c-down'), '−' + btn() + unit()); setText($('gl-c-up'), '+' + btn() + unit()); };
+  $('gl-c-down').addEventListener('click', () => { set(S.count - btn()); say(); });
+  $('gl-c-up').addEventListener('click', () => { set(S.count + btn()); say(); });
+  $('gl-c-turn').addEventListener('click', () => { set(S.count + S.turn); say(); });
+  $('gl-c-zero').addEventListener('click', () => { set(0); say(); });
+  for (const id of ['gl-turn-12', 'gl-turn-360']) {
+    $(id).checked = +$(id).value === S.turn;
+    $(id).addEventListener('change', () => {
+      if (!$(id).checked) return;
+      const was = S.turn; S.turn = +$(id).value;
+      let c = Math.round(S.count * S.turn / was); // the same turns and the same angle, counted the new way
+      // past the end of the count, whole turns come off, so the marker keeps its place on the circle
+      if (c > COUNT_MAX) c -= S.turn * Math.ceil((c - COUNT_MAX) / S.turn);
+      if (c < -COUNT_MAX) c += S.turn * Math.ceil((-COUNT_MAX - c) / S.turn);
+      S.count = c;
+      labels(); F.render(); save();
+    });
+  }
+  labels();
+})();
+
+/* ---------- 6. two rulers along one line ---------- */
+(function fig6() {
+  const F = makeFig('gl-f6', 'One line of points with ruler A above it and ruler B below it', 128), YA = 44, YL = 64, YB = 84;
+  const RA = { zero: 0, dir: 1, unit: 1 };
+  const RB = () => ({ zero: S.zero, dir: S.flip ? -1 : 1, unit: S.unit });
+  const JUMPS = {
+    plain: [],
+    cf: [['Water freezes', 0], ['Body temperature', 37], ['Water boils', 100], ['−40', -40]],
+    ck: [['As cold as anything can be', -273.15], ['Water freezes', 0], ['Water boils', 100]],
+  };
+  const same = (p, q) => Math.abs(p - q) < 1e-9;
+  function names() { // ruler A is Celsius while a temperature stretch is showing; ruler B has a name only while its three settings match that scale
+    const temp = S.win !== 'plain';
+    const isF = temp && !S.flip && same(S.zero, -160 / 9) && same(S.unit, 5 / 9), isK = temp && !S.flip && same(S.zero, -273.15) && same(S.unit, 1);
+    return {
+      a: temp ? { sym: '°C', name: 'Celsius', one: 'one Celsius degree', reads: (v) => v + ' °C' } : { sym: 'A', name: 'ruler A', one: 'one unit of ruler A', reads: (v) => v + ' on ruler A' },
+      b: isF ? { sym: '°F', name: 'Fahrenheit', many: (v) => plural(v, 'Fahrenheit degree', 'Fahrenheit degrees'), reads: (v) => v + ' °F' }
+        : isK ? { sym: 'K', name: 'kelvin', many: (v) => plural(v, 'kelvin', 'kelvins'), reads: (v) => v + ' K' }
+        : { sym: 'B', name: 'ruler B', many: (v) => plural(v, 'unit', 'units') + ' of ruler B', reads: (v) => v + ' on ruler B' },
+    };
+  }
+  let x0 = 0, x1 = 1, win = WIN.plain, sc = GL.scale('even', win.lo, win.hi);
+  const X = (p) => x0 + (x1 - x0) * sc.pos(p);
+  const set = (p) => { S.p = GL.clamp(p, win.lo, win.hi); F.sync(); save(); };
+  F.draw = () => {
+    win = WIN[S.win]; sc = GL.scale('even', win.lo, win.hi); S.p = GL.clamp(S.p, win.lo, win.hi);
+    x0 = M; x1 = F.W - M;
+    const L = x1 - x0, B = RB(), r0 = GL.read(B, win.lo), r1 = GL.read(B, win.hi);
+    const arrows = [win.ends ? 0 : 1, 1]; // a line that stops at its low end has no arrow there
+    F.stat.innerHTML = track('f6', YL, F.W)
+      + axis({ W: F.W, up: true, x0, x1, y: YA, X, ticks: GL.ticks('even', win.lo, win.hi, { count: L / 50 }), arrows })
+      + `<line class="gl-fixed" x1="${x0 - (win.ends ? 0 : 10)}" y1="${YL}" x2="${x1 + 10}" y2="${YL}"/>`
+      + JUMPS[S.win].map((j) => `<circle class="gl-pt" cx="${px(X(j[1]))}" cy="${YL}" r="3.5"/>`).join('')
+      + axis({ W: F.W, x0, x1, y: YB, X: (v) => X(GL.place(B, v)), ticks: GL.ticks('even', Math.min(r0, r1), Math.max(r0, r1), { count: L / 50 }), arrows });
+  };
+  addHandle(F, {
+    key: 'f6', label: 'The point on the line', pos: () => [X(S.p), YL],
+    shape: () => `<line class="gl-guide" y1="${YA - YL - 10}" y2="${YB - YL + 10}"/>` + DOT
+      + `<text class="gl-val gl-va" y="${14 - YL}" text-anchor="middle"></text><text class="gl-val gl-vb" y="${122 - YL}" text-anchor="middle"></text>`,
+    drag: (x) => { const t = GL.clamp((x - x0) / (x1 - x0), 0, 1); set(t === 0 ? win.lo : t === 1 ? win.hi : GL.snap(sc.val(t), win.snap)); }, // the ends themselves can be reached, whole steps or not
+    step: (d, big) => set(GL.stepTo(S.p, big ? win.page : win.key, d)), end: (d) => set(d < 0 ? win.lo : win.hi),
+    aria: () => { const nm = names(); return { min: win.lo, max: win.hi, now: S.p, text: `${nm.a.reads(f(S.p, 6))}, ${nm.b.reads(f(GL.read(RB(), S.p), 6))}` }; },
+    moved: (h, x) => {
+      const nm = names(), put = (el, s) => { const half = s.length * CH / 2 + 2; setText(el, s); setAttr(el, 'x', px(GL.clamp(x, half, F.W - half) - x)); };
+      const lab = (n, v) => (n.sym.length === 1 && n.sym !== 'K' ? `${n.sym}: ${v}` : `${v} ${n.sym}`);
+      put(h.g.querySelector('.gl-va'), lab(nm.a, f(S.p, 6))); put(h.g.querySelector('.gl-vb'), lab(nm.b, f(GL.read(RB(), S.p), 6)));
+    },
+  });
+  const signed = (a, sym, b) => `${f(a, 6)} × ${sym} ${b < 0 ? '−' : '+'} ${f(Math.abs(b), 6)}`;
+  // Numbers written to 6 figures may have been rounded. A sum or a rule written with a rounded number is joined by ≈, not =, so that
+  // what the page prints is true and still adds up when it is checked.
+  const cut = (v) => Math.abs(GL.roundSig(v, 6) - v) > 1e-9 * Math.abs(v);
+  const eqs = (...vs) => (vs.some(cut) ? '≈' : '=');
+  const about = (v) => (cut(v) ? 'about ' : '');
+  F.after = () => {
+    const nm = names(), B = RB(), r = GL.rule(RA, B), back = GL.invert(r), pa = S.p, pb = GL.read(B, pa), A6 = f(pa, 6), B6 = f(pb, 6);
+    setText($('gl-cap-a'), S.win === 'plain' ? 'Ruler A, above the line' : 'Ruler A, above the line: Celsius');
+    setText($('gl-cap-b'), nm.b.sym === 'B' ? 'Ruler B, below the line' : 'Ruler B, below the line: ' + nm.b.name);
+    setHTML($('gl-say6'), `This point reads <b>${nm.a.reads(A6)}</b> and <b>${nm.b.reads(B6)}</b>: ${f(r.a, 6)} × ${pa < 0 ? '(' + A6 + ')' : A6} ${r.b < 0 ? '−' : '+'} ${f(Math.abs(r.b), 6)} ${eqs(r.a, r.b, pa, pb)} ${B6}.`
+      + (same(pa, pb) ? ' Here both rulers give the same number.' : ''));
+    const n = f(Math.abs(r.a), 6);
+    setHTML($('gl-rule'), `<p class="gl-rule-main">${nm.b.sym} ${eqs(r.a, r.b)} ${signed(r.a, nm.a.sym, r.b)}</p>`
+      + `<p><var>a</var> ${eqs(r.a)} ${f(r.a, 6)}: ${nm.a.one} is ${about(r.a)}${nm.b.many(n)}, and ${S.flip ? 'the two count opposite ways, so <var>a</var> is negative' : 'both count the same way'}.</p>`
+      + `<p><var>b</var> ${eqs(r.b)} ${f(r.b, 6)}: where ${nm.a.name} reads 0, ${nm.b.name} reads ${about(r.b)}${f(r.b, 6)}.</p>`
+      + `<p>Going back is the same kind of rule: ${nm.a.sym} ${eqs(back.a, back.b)} ${signed(back.a, nm.b.sym, back.b)}.</p>`);
+  };
+
+  /* ruler B's settings */
+  const zi = $('gl-r-zero'), ui = $('gl-r-unit'), fl = $('gl-r-flip'), errs = { zero: '', unit: '' };
+  const shown = (v) => GL.plain(v, 12); // what a box shows is the setting itself, not a shorter number that looks like it, and never with an exponent
+  const showErrs = () => setText($('gl-r-msg'), [errs.zero, errs.unit].filter(Boolean).join(' '));
+  function fill() {
+    zi.value = shown(S.zero); ui.value = shown(S.unit); fl.checked = S.flip;
+    errs.zero = errs.unit = ''; zi.removeAttribute('aria-invalid'); ui.removeAttribute('aria-invalid'); showErrs();
+  }
+  function jumps() {
+    const box = $('gl-r-jumps'), list = JUMPS[S.win];
+    box.hidden = !list.length;
+    box.innerHTML = list.length ? '<span class="gl-jl">Move the point to</span>' + list.map((j, i) => `<button class="btn small" type="button" data-j="${i}">${j[0]}</button>`).join('') : '';
+  }
+  $('gl-r-jumps').addEventListener('click', (ev) => { const b = ev.target.closest('[data-j]'); if (b) set(JUMPS[S.win][+b.getAttribute('data-j')][1]); });
+  // a box's number, or the reason it can't be used
+  // The boxes are plain text boxes read by GL.readNum, so no browser shows or reads them in its own language's way.
+  function readBox(el, what, lo, hi, eg) {
+    if (el.value.trim() === '') return { why: `${what} is empty. Type a number, such as ${eg}.` };
+    // a comma is never guessed at: 2,5 could be two and a half or the start of a longer number
+    if (el.value.includes(',')) return { why: `${what} has a comma, which can’t be read here. Write decimals with a point (${eg}, not ${eg.replace('.', ',')}).` };
+    const v = GL.readNum(el.value);
+    if (v === null) return { why: `${what} isn’t a number this page can read. Use digits and a decimal point, such as ${eg}.` };
+    if (v < lo || v > hi) return { why: `${what} has to be a number from ${f(lo, 6)} to ${f(hi, 6)}.` };
+    return { v };
+  }
+  function typed(el, k, what, lo, hi, eg) {
+    let timer = 0;
+    const go = () => {
+      const got = readBox(el, what, lo, hi, eg);
+      errs[k] = got.why || '';
+      if (got.why) el.setAttribute('aria-invalid', 'true'); else { el.removeAttribute('aria-invalid'); if (shown(S[k]) !== shown(got.v)) { S[k] = got.v; F.render(); save(); } } // a box that still holds what the page wrote changes nothing
+      showErrs();
+    };
+    const now = () => { clearTimeout(timer); timer = 0; go(); };
+    el.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(now, 150); });
+    el.addEventListener('change', now);
+    FIRST.push(() => { if (timer) now(); }); // typed a moment before the page is left: read at once, so that it is saved
+  }
+  typed(zi, 'zero', 'Ruler B’s zero', -ZERO_MAX, ZERO_MAX, '2.5');
+  typed(ui, 'unit', 'Ruler B’s unit', UNIT_MIN, UNIT_MAX, '0.5');
+  fl.addEventListener('change', () => { S.flip = fl.checked; F.render(); save(); });
+  const preset = (id, o) => $(id).addEventListener('click', () => { Object.assign(S, o); fill(); jumps(); F.render(); save(); });
+  preset('gl-r-cf', { win: 'cf', zero: -160 / 9, unit: 5 / 9, flip: false, p: 37 });
+  preset('gl-r-ck', { win: 'ck', zero: -273.15, unit: 1, flip: false, p: 100 });
+  preset('gl-r-plain', { win: 'plain', zero: DEF.zero, unit: DEF.unit, flip: false, p: DEF.p });
+  fill(); jumps();
+})();
+
+/* ---------- lay every figure out at the width it has, and again when that changes ---------- */
+const layout = () => { for (const F of FIGS) F.layout(); };
+layout();
+if (window.ResizeObserver) { const ro = new ResizeObserver(layout); for (const F of FIGS) ro.observe(F.box); }
+window.addEventListener('resize', layout);
+})();
+// The Grids penguin: the same drawing, script and CSS in every Grids page. Pressed, it says its next line for that page.
+(function(){
+  var LINES = {
+    line: [
+      'Penguins walk in single file. A line is all the grid we need.',
+      'On a logarithmic line, the step from 1 to 10 is as long as the step from 10 to 100.',
+      'A slide rule multiplies by adding lengths. I add lengths by waddling.',
+      'Go a full turn round a circle and you are back where you started. I do this in the huddle all night.',
+      'Move the zero and every number changes. The fish stays where it is.'
+    ],
+    plane: [
+      'In a huddle we shuffle round the middle. A distance from the centre and an angle: that is a polar grid, with a warm penguin at the pole.',
+      'At the centre of a polar grid the distance is 0 and the angle can be anything.',
+      'Add a full turn to a polar angle and you are at the same point. One place, many names.',
+      'The line x = 1 is r = 1 / cos θ on a polar grid. Same line, longer name.',
+      'Some grids count their angle counter-clockwise from the right, some clockwise from the top. Check before you trust a number.'
+    ],
+    space: [
+      'I cannot fly, so two numbers do for most of my day. Underwater I need all three.',
+      'Cylindrical coordinates are a polar grid with a height added.',
+      'In spherical coordinates, two of the three numbers are angles.',
+      'Hold one coordinate still and you get a surface. Hold two and you get a line. Hold all three and you have found me.',
+      'Books disagree about which spherical angle is called θ and which φ. Read the small print.'
+    ],
+    surface: [
+      'I am not upside down. You are.',
+      'Roll a sheet of paper into a tube and no distance on it changes. Try that with a ball and the paper creases.',
+      'On a sphere, the ring 60° up is half as long as the middle ring.',
+      'Every flat map of a sphere stretches something. The mapmaker only chooses what.',
+      'A torus has a grid with no awkward points at all. I would have nowhere to live.'
+    ],
+    globe: [
+      'At the south pole every direction is north. Asking for my longitude there is not a fair question.',
+      'Latitude counts from the equator. Count from a pole instead and the equator is 90, not 0.',
+      'Longitude needs a zero line, and somebody had to pick one.',
+      'Count east, and west can be a minus sign, a letter W, or an angle past 180. Same place every time.',
+      'This page does what you set up. Set it up wrong and it will be wrong very precisely.'
+    ]
+  };
+  var wrap = document.querySelector('.pen-wrap'), btn = document.getElementById('pen-btn'), says = document.getElementById('pen-says');
+  if (!wrap || !btn || !says) return;
+  var here = wrap.querySelector('.pen-course a[data-pg="' + wrap.getAttribute('data-pen') + '"]');
+  if (here) here.setAttribute('aria-current', 'page');
+  var lines = LINES[wrap.getAttribute('data-pen')] || [], i = 0;
+  if (!lines.length) return;
+  says.textContent = lines[0];
+  says.setAttribute('aria-live', 'polite');
+  // every line is also laid out unseen in the same spot, so the spot is as tall as the tallest and nothing moves when the line changes
+  lines.forEach(function(t){
+    var room = document.createElement('span');
+    room.className = 'pen-says pen-room'; room.setAttribute('aria-hidden', 'true'); room.textContent = t;
+    says.parentNode.appendChild(room);
+  });
+  btn.addEventListener('click', function(){
+    i = (i + 1) % lines.length;
+    says.textContent = lines[i];
+    btn.classList.remove('pen-go'); void btn.getBoundingClientRect(); btn.classList.add('pen-go');
+  });
+})();
+</script>
+</body>
+</html>

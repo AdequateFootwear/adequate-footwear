@@ -1,0 +1,1678 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Grids on Curved Surfaces · Tools of the Trade</title>
+<meta name="description" content="An interactive lesson on what happens to a flat grid when it is wrapped onto a cylinder, a cone, a sphere or a torus, and what a map does to flatten it again.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231D4D30'/%3E%3Cpath d='M16 4l4.5 12L16 28l-4.5-12z' fill='%23F4F2E8'/%3E%3Cpath d='M16 4l4.5 12h-9z' fill='%23E8BE66'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+/* ---------- tokens (Tools of the Trade house palette: forest green + brass) ---------- */
+:root{
+  color-scheme:light dark;
+  --page:880px;
+  --ground:#F2F3EC; --surface:#FFFFFF; --surface-2:#EAEDE3; --surface-3:#DFE3D6;
+  --ink:#172019; --ink-2:#434C41; --muted:#646C60;
+  --line:#D0D6C8; --line-strong:#848E7D;
+  --accent:#1D6A3D; --accent-ink:#FFFFFF; --accent-soft:#E2F0E6;
+  --brass:#86590A;
+  --error:#B42318; --error-soft:#FCE9E7;
+  --warn:#8A5F0C; --warn-soft:#FBF0D3;
+  --good:#1D6A3D; --good-soft:#E2F0E6;
+  --focus:#1F5FBF;
+  --band:#1D4D30; --band-ink:#F4F2E8; --band-ink-2:#C9D8CA; --band-hl:#E8BE66; --band-line:rgba(232,190,102,.36);
+  --shadow:0 1px 2px rgba(23,32,25,.06), 0 6px 18px -8px rgba(23,32,25,.2);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --ground:#111613; --surface:#192019; --surface-2:#212922; --surface-3:#2A332B;
+    --ink:#E7ECE3; --ink-2:#C0C8BB; --muted:#929C8C;
+    --line:#2C362E; --line-strong:#667361;
+    --accent:#6FC78E; --accent-ink:#0E1A12; --accent-soft:#1C3324;
+    --brass:#DDB05A;
+    --error:#FF8C82; --error-soft:#3D201D;
+    --warn:#E3B04B; --warn-soft:#3A3016;
+    --good:#6FC78E; --good-soft:#1C3324;
+    --focus:#7FB0FF;
+    --band:#16281D; --band-line:rgba(232,190,102,.26);
+    --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 24px -10px rgba(0,0,0,.6);
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --ground:#111613; --surface:#192019; --surface-2:#212922; --surface-3:#2A332B;
+  --ink:#E7ECE3; --ink-2:#C0C8BB; --muted:#929C8C;
+  --line:#2C362E; --line-strong:#667361;
+  --accent:#6FC78E; --accent-ink:#0E1A12; --accent-soft:#1C3324;
+  --brass:#DDB05A;
+  --error:#FF8C82; --error-soft:#3D201D;
+  --warn:#E3B04B; --warn-soft:#3A3016;
+  --good:#6FC78E; --good-soft:#1C3324;
+  --focus:#7FB0FF;
+  --band:#16281D; --band-line:rgba(232,190,102,.26);
+  --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 24px -10px rgba(0,0,0,.6);
+}
+:root[data-theme="light"]{color-scheme:light}
+
+/* ---------- base ---------- */
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;padding:0}
+html{accent-color:var(--accent)}
+body{
+  background:var(--ground); color:var(--ink);
+  font-family:"Barlow",system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;
+  font-size:16px; line-height:1.5; -webkit-font-smoothing:antialiased;
+}
+button,input,textarea,select{font:inherit;color:inherit}
+::placeholder{color:var(--muted);opacity:1} /* browsers default to a pale grey that fails 4.5:1 */
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+::selection{background:var(--accent-soft);color:var(--ink)}
+.mono,.num{font-family:"IBM Plex Mono","SFMono-Regular",Menlo,Consolas,monospace}
+.wrap{max-width:var(--page);margin:0 auto;padding:24px 16px 64px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+a{color:var(--accent)}
+
+/* ---------- masthead (shared by every tool) ---------- */
+.band{position:relative;overflow:hidden;isolation:isolate;background:var(--band);color:var(--band-ink);--focus:var(--band-hl)}
+.band .topo{position:absolute;inset:0;width:100%;height:100%;z-index:-1;fill:none;stroke:var(--band-line);stroke-width:1}
+.band .topo .ix{stroke-width:2}
+.band-in{max-width:var(--page);margin:0 auto;padding:14px 16px 30px}
+.suite{
+  display:flex;align-items:center;justify-content:space-between;gap:6px 14px;flex-wrap:wrap;margin-bottom:26px;
+  font-family:"Barlow Condensed","Barlow",sans-serif;font-weight:600;font-size:14px;letter-spacing:.12em;text-transform:uppercase;
+}
+.suite .crumbs{display:inline-flex;align-items:center;gap:9px;flex-wrap:wrap}
+.suite a{color:inherit;text-decoration:none;display:inline-flex;align-items:center;gap:9px}
+.suite a:hover span{text-decoration:underline;text-underline-offset:3px}
+.suite .sep{color:var(--band-hl)}
+.suite .by{color:var(--band-ink-2)}
+.mark{width:22px;height:22px;flex:none}
+.top{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.brand h1{
+  font-family:"Barlow Condensed","Barlow",sans-serif;font-weight:700;font-size:48px;line-height:.95;
+  letter-spacing:.01em;text-transform:uppercase;margin:0;text-wrap:balance;
+}
+.brand h1 .hl{color:var(--band-hl)}
+.brand p{margin:10px 0 0;color:var(--band-ink-2);max-width:60ch}
+.top-actions{display:flex;gap:8px;flex-wrap:wrap}
+.band .btn.quiet{color:var(--band-ink);border-color:rgba(244,242,232,.35)}
+.band .btn.quiet:hover{background:rgba(244,242,232,.12);color:var(--band-ink)}
+
+/* ---------- buttons ---------- */
+.btn{
+  display:inline-flex;align-items:center;gap:6px;
+  border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);
+  border-radius:6px;padding:7px 12px;cursor:pointer;line-height:1.1;
+  font-family:"Barlow Condensed","Barlow",sans-serif;font-weight:600;font-size:15px;letter-spacing:.04em;text-transform:uppercase;
+}
+.btn:hover{background:var(--surface-2)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.primary:hover{filter:brightness(1.06)}
+.btn.quiet{border-color:transparent;background:transparent;color:var(--ink-2)}
+.btn.quiet:hover{background:var(--surface-2);color:var(--ink)}
+.btn.small{padding:4px 8px;font-size:13px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+
+/* ---------- panels & steps ---------- */
+.panel{
+  background:var(--surface);border:1px solid var(--line);border-radius:10px;
+  box-shadow:var(--shadow);padding:18px 18px 20px;margin-top:18px;
+}
+.panel h2 var{font-family:"IBM Plex Mono",monospace;font-style:normal;text-transform:none;font-size:.82em;font-weight:600;letter-spacing:0}
+.panel-head{display:flex;align-items:baseline;gap:12px;margin-bottom:6px;flex-wrap:wrap}
+.step{
+  font-family:"Barlow Condensed","Barlow",sans-serif;font-weight:700;font-size:13px;letter-spacing:.12em;
+  color:var(--brass);text-transform:uppercase;
+}
+.panel h2{
+  font-family:"Barlow Condensed","Barlow",sans-serif;font-weight:600;font-size:26px;line-height:1.05;margin:0;
+  text-transform:uppercase;letter-spacing:.02em;
+}
+.lead{color:var(--ink-2);margin:0 0 14px;max-width:68ch}
+.lead var,.explain var,.math var{font-family:"IBM Plex Mono",monospace;font-style:normal;font-weight:600;color:var(--ink)}
+.panel.waiting .wait{display:block}
+.wait{display:none;color:var(--muted);font-size:15px;border:1px dashed var(--line-strong);border-radius:8px;padding:10px 12px;margin:4px 0 0}
+.panel.waiting .body{display:none}
+
+/* ---------- input fields ---------- */
+.field{border-top:1px solid var(--line);padding:14px 0 4px}
+.field:first-of-type{border-top:0;padding-top:4px}
+.field-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.sym{font-family:"IBM Plex Mono",monospace;font-weight:600;font-size:20px;color:var(--accent);min-width:1.4em}
+.field-head label,.field-head .name{font-weight:600}
+.tag{
+  font-family:"Barlow Condensed","Barlow",sans-serif;font-weight:600;font-size:12px;letter-spacing:.1em;text-transform:uppercase;
+  border:1px solid var(--line-strong);border-radius:999px;padding:1px 8px;color:var(--ink-2)
+}
+.tag.private{border-color:var(--brass);color:var(--brass)}
+.digits{margin-left:auto;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+textarea.numin{
+  width:100%;border:1px solid var(--line-strong);border-radius:6px;background:var(--surface);padding:9px 11px;
+  font-family:"IBM Plex Mono",monospace;font-size:15px;line-height:1.45;resize:vertical;min-height:44px;
+  word-break:break-all;
+}
+textarea.numin:hover{border-color:var(--accent)}
+.help{color:var(--muted);font-size:14px;margin:6px 0 0;max-width:72ch}
+ul.checks{list-style:none;margin:8px 0 6px;padding:0;display:flex;flex-direction:column;gap:6px}
+ul.checks:empty{display:none}
+ul.checks li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;align-items:start;font-size:15px;padding:7px 10px;border-radius:7px;background:var(--surface-2)}
+ul.checks li .ic{
+  width:20px;height:20px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;
+  font-size:12px;font-weight:700;line-height:1;margin-top:1px;font-family:"Barlow",sans-serif;
+}
+ul.checks li.ok .ic{background:var(--good);color:var(--accent-ink)}
+ul.checks li.info .ic{background:var(--surface-3);color:var(--ink-2)}
+ul.checks li.warn{background:var(--warn-soft)}
+ul.checks li.warn .ic{background:var(--warn);color:var(--surface)}
+ul.checks li.bad{background:var(--error-soft)}
+ul.checks li.bad .ic{background:var(--error);color:var(--surface)}
+ul.checks li b{font-weight:600}
+details.more{margin-top:10px}
+details.more > summary{cursor:pointer;color:var(--accent);font-weight:500;font-size:15px}
+details.more[open] > summary{margin-bottom:8px}
+
+/* ---------- computed values ---------- */
+.val{border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:8px;background:var(--surface-2);padding:10px 12px;margin:10px 0}
+.val .vh{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:4px}
+.val .vh .formula{color:var(--ink-2);font-size:15px}
+.val .vh .digits{margin-left:auto}
+.val output{display:block;font-family:"IBM Plex Mono",monospace;font-size:16px;word-break:break-all;line-height:1.45}
+.val .vfoot{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px}
+.val.big output{font-size:20px}
+.math{font-family:"IBM Plex Mono",monospace;font-size:14px;background:var(--surface-2);border-radius:6px;padding:8px 10px;overflow-x:auto;white-space:pre;margin:8px 0}
+.explain{color:var(--ink-2);font-size:15px;max-width:70ch}
+.explain p{margin:8px 0}
+.prog[hidden]{display:none}
+.prog{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0}
+.prog progress{flex:1;min-width:160px;height:10px}
+.prog .status{font-size:14px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+
+/* ---------- tables ---------- */
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{text-align:left;font-family:"Barlow Condensed",sans-serif;font-weight:600;letter-spacing:.08em;text-transform:uppercase;font-size:13px;color:var(--muted);padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:top;font-variant-numeric:tabular-nums}
+td.num{font-family:"IBM Plex Mono",monospace;font-size:13px;word-break:break-all}
+tr:last-child td{border-bottom:0}
+
+/* ---------- message reader ---------- */
+.conv-opts{display:flex;gap:10px 16px;flex-wrap:wrap;align-items:end;margin:6px 0 10px}
+.conv-opts label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);min-width:0;max-width:100%} /* lets a long select shrink to the card */
+.conv-opts label.inline{flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:15px}
+.conv-opts select{border:1px solid var(--line-strong);border-radius:6px;background:var(--surface);padding:6px 8px;font-size:15px;color:var(--ink);max-width:100%}
+.conv-opts input[type=checkbox]{width:17px;height:17px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{display:inline-flex;flex-direction:column;align-items:center;border:1px solid var(--line);border-radius:6px;overflow:hidden;min-width:38px;background:var(--surface)}
+.chip .d{font-family:"IBM Plex Mono",monospace;font-size:12.5px;color:var(--muted);padding:2px 6px;background:var(--surface-2);width:100%;text-align:center}
+.chip .t{font-family:"IBM Plex Mono",monospace;font-size:17px;font-weight:600;padding:2px 6px}
+.chip.odd{border-style:dashed}
+.chip.odd .t{color:var(--muted)}
+.chip.pad .d{color:var(--brass)}
+.reading{font-family:"IBM Plex Mono",monospace;font-size:22px;letter-spacing:.04em;word-break:break-all;border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:8px;background:var(--surface-2);padding:12px 14px}
+
+/* ---------- explainer ---------- */
+details.howto{background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);margin-top:18px}
+details.howto > summary{
+  cursor:pointer;list-style:none;padding:14px 18px;display:flex;align-items:center;gap:10px;
+  font-family:"Barlow Condensed","Barlow",sans-serif;font-weight:600;font-size:20px;letter-spacing:.04em;text-transform:uppercase;
+}
+details.howto > summary::-webkit-details-marker{display:none}
+details.howto > summary::before{content:"";border:6px solid transparent;border-left:8px solid var(--accent);transition:transform .15s}
+details.howto[open] > summary::before{transform:rotate(90deg) translateX(3px)}
+details.howto > summary .meta{margin-left:auto;font-family:"Barlow",sans-serif;font-weight:400;font-size:14px;color:var(--muted);text-transform:none;letter-spacing:0}
+.howto-body{padding:0 18px 18px;color:var(--ink-2)}
+.howto-body ol{padding-left:22px;margin:8px 0}
+.howto-body li{margin:6px 0}
+.howto-body h3{font-family:"Barlow Condensed",sans-serif;font-weight:600;font-size:18px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink);margin:18px 0 6px}
+@media (prefers-reduced-motion:reduce){details.howto > summary::before{transition:none}}
+
+footer{margin-top:28px;color:var(--muted);font-size:13px;display:flex;gap:14px;flex-wrap:wrap;justify-content:space-between}
+footer a{color:inherit}
+.toast{
+  position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);opacity:0;
+  background:var(--ink);color:var(--ground);padding:8px 14px;border-radius:6px;font-size:14px;pointer-events:none;
+  transition:opacity .15s,transform .15s;
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+@media (max-width:520px){ .brand h1{font-size:42px} .panel{padding:16px 14px 18px} }
+
+/* ---------- modular arithmetic primer ---------- */
+.toc ol{margin:6px 0 0;padding-left:22px;columns:2;column-gap:28px}
+.toc li{margin:3px 0;break-inside:avoid}
+@media (max-width:560px){.toc ol{columns:1}}
+.panel h3{font-family:"Barlow Condensed",sans-serif;font-weight:600;font-size:19px;letter-spacing:.06em;text-transform:uppercase;margin:18px 0 6px}
+.explain ul.facts{padding-left:20px;margin:8px 0}
+.explain ul.facts li{margin:5px 0}
+.play{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:18px;align-items:center;margin-top:10px}
+@media (max-width:620px){.play{grid-template-columns:minmax(0,1fr)}}
+.clock-wrap{max-width:260px;margin:0 auto;width:100%}
+#clock-svg{width:100%;height:auto;display:block}
+#clock-svg .face{fill:var(--surface-2);stroke:var(--line-strong);stroke-width:1.5}
+#clock-svg .tick{stroke:var(--line-strong);stroke-width:2}
+#clock-svg .lbl{font:600 13px "IBM Plex Mono",monospace;fill:var(--ink-2)}
+#clock-svg .lbl.sm{font-size:11px}
+#clock-svg .lbl.on{fill:var(--accent);font-size:15px}
+#clock-svg .lbl.sm.on{font-size:12.5px}
+#clock-svg .hand{stroke:var(--accent);stroke-width:4;stroke-linecap:round}
+#clock-svg .hand.from{stroke:var(--line-strong);stroke-width:2;stroke-dasharray:3 3}
+#clock-svg .hub{fill:var(--accent)}
+#clock-svg .arc{fill:none;stroke:var(--brass);stroke-width:3;stroke-linecap:round;opacity:.85}
+.play-controls{display:flex;flex-direction:column;gap:10px}
+.play-controls label,.calc label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--muted)}
+.calc{display:flex;gap:10px 16px;flex-wrap:wrap;align-items:flex-end;margin:12px 0 6px}
+.calc label{flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:15px}
+.calc label{max-width:100%;min-width:0}.calc select{min-width:0;max-width:100%} /* lets a long select shrink to the card on a narrow phone */
+.calc var,.play var{font-family:"IBM Plex Mono",monospace;font-style:normal;font-weight:600}
+input[type=number],input[type=text],select{border:1px solid var(--line-strong);border-radius:6px;background:var(--surface);padding:7px 9px;font-size:15px;color:var(--ink);max-width:100%}
+input[type=text]{font-family:"IBM Plex Mono",monospace;min-width:0;width:12em}
+input[type=number]{width:6.5em;font-family:"IBM Plex Mono",monospace}
+.play-controls input{width:7em}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.say{color:var(--ink-2);margin:4px 0 0}
+.say var,.out var{font-family:"IBM Plex Mono",monospace;font-style:normal;font-weight:600}
+.out{color:var(--ink-2)}
+.out p{margin:8px 0}
+.out p,.out var{overflow-wrap:anywhere} /* long numbers wrap instead of widening the page */
+.out .num,.say .num{font-family:"IBM Plex Mono",monospace;word-break:break-all}
+.out .big,.q .big{font-family:"Barlow Condensed",sans-serif;font-size:26px;color:var(--ink)}
+.one-chip{display:inline-block;background:var(--accent);color:var(--accent-ink);border-radius:4px;padding:0 6px;font-family:"IBM Plex Mono",monospace;font-weight:600}
+table.tt{width:auto;border-collapse:collapse;font-family:"IBM Plex Mono",monospace;font-size:13px;margin:8px 0}
+table.tt th,table.tt td{text-align:center;padding:4px 7px;border:1px solid var(--line);min-width:28px}
+table.tt th{background:var(--surface-2);color:var(--ink-2);font-family:"IBM Plex Mono",monospace;letter-spacing:0;text-transform:none;font-size:13px}
+table.tt td.one{background:var(--accent);color:var(--accent-ink);font-weight:600}
+table.tt tr.noinv td,table.tt tr.noinv th{opacity:.45}
+.chip.one{border-color:var(--accent)}
+.chip.one .t{color:var(--accent)}
+table.tk{width:auto;border-collapse:collapse;font-family:"IBM Plex Mono",monospace;font-size:12.5px;margin:8px 0}
+table.tk th{text-align:right;padding:3px 8px;font-size:12px;letter-spacing:.06em;white-space:nowrap}
+table.tk td{text-align:center;padding:3px 5px;border:1px solid var(--line);min-width:26px;color:var(--muted)}
+table.tk td.m{color:var(--ink);font-weight:600;background:var(--surface-2)}
+table.tk td.hit{background:var(--accent);color:var(--accent-ink);font-weight:600}
+.dd-dates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}
+@media (max-width:560px){.dd-dates{grid-template-columns:minmax(0,1fr)}}
+.dd-dates div{border:1px solid var(--line);border-left:4px solid var(--brass);border-radius:8px;padding:8px 12px;background:var(--surface-2);display:flex;flex-direction:column;gap:2px}
+.dd-dates b{font-family:"IBM Plex Mono",monospace;color:var(--ink)}
+.dd-dates span{font-size:14px;color:var(--ink-2)}
+ol.ddsteps{padding-left:22px;color:var(--ink-2)}
+ol.ddsteps li{margin:6px 0}
+.math{white-space:pre-wrap;word-break:normal;overflow-wrap:anywhere}
+.panel h3 .t-a,.panel h3 .t-y,.panel h3 .t-d{text-transform:none;letter-spacing:0;font-family:"IBM Plex Mono",monospace;font-size:.9em}
+.practice{border:1px solid var(--line);border-radius:10px;padding:14px;background:var(--surface-2)}
+.practice .q{margin-bottom:10px}
+.dows{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-bottom:10px}
+@media (max-width:420px){.dows{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.dows .btn{justify-content:center;padding:9px 4px}
+.dows .btn.right{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);opacity:1}
+.dows .btn.wrong{background:var(--error-soft);border-color:var(--error);color:var(--error);opacity:1}
+.pr-say{min-height:1.5em;color:var(--ink-2);margin-bottom:8px}
+.streak{margin-left:auto;color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums}
+/* doomsday formulas: one colour per term, defined for both themes */
+:root{--t-month:#7B3F8C}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--t-month:#D9A7E8}}
+:root[data-theme="dark"]{--t-month:#D9A7E8}
+.t-a{color:var(--brass);font-weight:600}
+.t-y{color:var(--accent);font-weight:600}
+.t-d{color:var(--t-month);font-weight:600}
+var.t-a,var.t-y,var.t-d{font-family:"IBM Plex Mono",monospace;font-style:normal}
+.fbox{border:1px solid var(--line);border-left:4px solid var(--brass);border-radius:10px;background:var(--surface-2);padding:12px 14px;margin:12px 0 4px}
+.fline{font-family:"IBM Plex Mono",monospace;font-size:19px;line-height:1.5;color:var(--ink);margin:6px 0 8px;overflow-wrap:anywhere}
+.fline.small{font-size:15px;margin:0 0 6px}
+.legend{list-style:none;margin:0 0 6px;padding:0;display:flex;flex-direction:column;gap:4px;font-size:15px;color:var(--ink-2)}
+.legend .t-a,.legend .t-y,.legend .t-d{font-family:"IBM Plex Mono",monospace;margin-right:6px}
+table.ftab{width:auto;border-collapse:collapse;font-size:14px;margin:8px 0}
+table.ftab th,table.ftab td{border:1px solid var(--line);padding:5px 9px;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
+table.ftab th{background:var(--surface-2);font-family:"Barlow Condensed",sans-serif;letter-spacing:.06em;text-transform:none;font-size:14px;color:var(--ink-2)}
+table.ftab td:last-child{text-align:left}
+.ystrip{display:flex;align-items:center;gap:4px;margin:10px 0;width:max-content}
+.yc{display:flex;flex-direction:column;align-items:center;border:1px solid var(--line);border-radius:6px;padding:4px 7px;background:var(--surface);font-size:13px;color:var(--ink-2);min-width:46px}
+.yc b{font-family:"IBM Plex Mono",monospace;font-size:12.5px;color:var(--ink)}
+.yc.lp{border-color:var(--brass)}
+.yj{display:flex;flex-direction:column;align-items:center;font-family:"IBM Plex Mono",monospace;font-size:12px;color:var(--accent);font-weight:600}
+.yj.two{color:var(--brass)}
+.yj small{font-family:"Barlow",sans-serif;font-weight:400;font-size:10.5px}
+.chain{display:flex;flex-wrap:wrap;align-items:center;gap:6px 4px;margin:10px 0}
+.chain .dt{font-family:"IBM Plex Mono",monospace;font-weight:600;color:var(--t-month);border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:3px 7px}
+.chain .gap{font-size:11.5px;line-height:1.15;color:var(--muted);text-align:center;padding:0 2px}
+.chain .gap::after{content:"→";display:block;color:var(--line-strong);font-size:14px}
+.dd-work{display:grid;grid-template-columns:minmax(0,230px) minmax(0,1fr);gap:16px;align-items:start;margin-top:6px}
+@media (max-width:620px){.dd-work{grid-template-columns:minmax(0,1fr)}}
+.wheel-wrap{max-width:230px;width:100%;margin:0 auto}
+#dd-wheel{width:100%;height:auto;display:block}
+#dd-wheel .face{fill:var(--surface-2);stroke:var(--line-strong);stroke-width:1.5}
+#dd-wheel .dw{fill:var(--surface);stroke:var(--line-strong);stroke-width:1.5}
+#dd-wheel .dw.anc{stroke:var(--brass);stroke-width:3}
+#dd-wheel .dw.dd{stroke:var(--accent);stroke-width:3}
+#dd-wheel .dw.ans{fill:var(--accent);stroke:var(--accent)}
+#dd-wheel .wl{font:600 11px "IBM Plex Mono",monospace;fill:var(--ink-2)}
+#dd-wheel .wl.on{fill:var(--accent-ink)}
+#dd-wheel path.a1{fill:none;stroke:var(--brass);stroke-width:3;stroke-linecap:round}
+#dd-wheel path.a2{fill:none;stroke:var(--accent);stroke-width:3;stroke-linecap:round}
+#dd-wheel text.al{font:700 12px "IBM Plex Mono",monospace}
+#dd-wheel text.al.a1{fill:var(--brass)}
+#dd-wheel text.al.a2{fill:var(--accent)}
+#dd-wheel .wc{font:600 16px "Barlow Condensed",sans-serif;fill:var(--ink)}
+#dd-wheel .wc2{font:600 13px "IBM Plex Mono",monospace;fill:var(--muted)}
+.dd-right{min-width:0}
+.try{border:1px dashed var(--line-strong);border-radius:10px;padding:10px 14px;margin:14px 0 2px;background:var(--surface)}
+.try ol{margin:6px 0 0;padding-left:22px;display:flex;flex-direction:column;gap:8px}
+.try li{color:var(--ink-2)}
+.try li > span{display:block}
+.try details{margin-top:3px}
+.try summary{cursor:pointer;color:var(--accent);font-size:14px;font-weight:500}
+.try details p{margin:4px 0 0;color:var(--ink)}
+.try var,.explain var{font-family:"IBM Plex Mono",monospace;font-style:normal;font-weight:600}
+table tr.hit td{background:var(--accent-soft);font-weight:600}
+table.ftab tr.none td{color:var(--muted)}
+#iv-table,#fp-table{font-size:13.5px}
+
+.defbox{border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:10px;background:var(--surface-2);padding:6px 12px 4px;margin:8px 0}
+.defs{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 18px;align-items:baseline;padding:8px 0}
+.defs .dl{font-family:"IBM Plex Mono",monospace;font-size:15px;color:var(--ink);overflow-wrap:anywhere}
+.defs .dl .ind{display:inline-block;width:3.6em;text-align:right;padding-right:.5em;color:var(--accent);font-weight:600}
+.defs .dn{font-size:14px;color:var(--muted)}
+@media (max-width:620px){.defs{grid-template-columns:minmax(0,1fr);gap:0}.defs .dn{margin:0 0 8px 3.6em}.defs .dl .ind{width:auto;padding-right:.4em}}
+.defbox .math{background:transparent;padding:6px 0;margin:4px 0}
+.leapbox{border:1px solid var(--line);border-left:4px solid var(--t-month);border-radius:10px;background:var(--surface-2);padding:12px 14px;margin:14px 0}
+.leapbox p{margin:8px 0}
+.leapbox table.ftab th[scope=row]{text-align:left;white-space:nowrap}
+.leapbox table.ftab td{text-align:left}
+
+@media (prefers-reduced-motion:no-preference){#clock-svg .hand{transition:none}}
+
+/* ---------- tools: Coordinate Formulas, Eldritch Index ---------- */
+textarea.txt{font-family:"Barlow",system-ui,sans-serif;font-size:15.5px;word-break:normal}
+label.inline{display:inline-flex;align-items:center;gap:8px;font-size:15px;color:var(--ink);margin-top:8px}
+label.inline.small{font-size:14px;color:var(--ink-2)}
+label.inline input[type=checkbox]{width:17px;height:17px}
+.lbl{font-weight:600;display:block;margin-bottom:6px}
+input.coordin{width:100%;max-width:26em;border:1px solid var(--line-strong);border-radius:6px;background:var(--surface);padding:8px 10px;font-family:"IBM Plex Mono",monospace;font-size:15px;color:var(--ink)}
+input.coordin.short{width:10em}
+ol.readas{margin:6px 0 0;padding-left:24px;font-family:"IBM Plex Mono",monospace;font-size:14px;color:var(--ink)}
+ol.readas li{margin:3px 0}
+ol.readas li.bad{color:var(--error)}
+.why{font-family:"Barlow",sans-serif;font-size:13px;color:var(--error)}
+.nm{display:inline-block;background:var(--accent-soft);color:var(--ink);border-radius:5px;padding:0 5px;font-family:"Barlow",sans-serif;font-weight:600}
+.vars{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.var{display:flex;flex-direction:column;gap:5px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--surface-2)}
+.var input{border:1px solid var(--line-strong);border-radius:6px;background:var(--surface);padding:7px 9px;font-family:"IBM Plex Mono",monospace;font-size:15px;color:var(--ink);width:100%}
+.fxrows{display:flex;flex-direction:column;gap:8px;margin:6px 0 12px}
+.fxrow{display:grid;grid-template-columns:2em minmax(0,1fr) auto auto;gap:6px 12px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--surface)}
+.fxrow .ln{color:var(--muted);font-variant-numeric:tabular-nums}
+.fxrow .fx{font-family:"IBM Plex Mono",monospace;font-size:14px;overflow-wrap:anywhere;line-height:1.7}
+.fxrow .res{font-family:"IBM Plex Mono",monospace;font-size:15px;white-space:nowrap}
+.fxrow select{border:1px solid var(--line-strong);border-radius:6px;background:var(--surface);padding:4px 6px;font-size:14px;color:var(--ink);max-width:100%}
+@media (max-width:620px){.fxrow{grid-template-columns:2em minmax(0,1fr)}.fxrow .res,.fxrow .slot{grid-column:2}}
+.muted{color:var(--muted);font-size:13px}
+.reading.coord span{white-space:nowrap}
+.ftab select{border:1px solid var(--line-strong);border-radius:6px;background:var(--surface);padding:4px 6px;font-size:14px;color:var(--ink)}
+.omen{max-width:var(--page);margin:0 0 4px;padding:10px 14px;border-left:3px solid var(--brass);font-style:italic;color:var(--ink-2);font-size:15px}
+.sanity{margin-left:auto;font-family:"IBM Plex Mono",monospace;font-size:12.5px;color:var(--brass);border:1px solid var(--brass);border-radius:999px;padding:1px 9px}
+.page{border-top:1px solid var(--line);padding:12px 0 4px}
+.page:first-child{border-top:0;padding-top:4px}
+.page .pname{flex:1;min-width:8em;border:1px solid var(--line-strong);border-radius:6px;background:var(--surface);padding:5px 8px;font-size:15px;color:var(--ink);font-family:"Barlow",system-ui,sans-serif}
+.nw{font-size:12.5px;color:var(--muted)}
+.pgsmall{font-size:12.5px;color:var(--muted)}
+table.nums{table-layout:fixed}
+table.nums th:first-child,table.nums td:first-child{width:6.5em}
+.page textarea{margin-top:6px}
+.stir{border:1px solid var(--line);border-left:4px solid var(--line-strong);border-radius:8px;padding:10px 12px;margin:10px 0;background:var(--surface)}
+.stir.s2{border-left-color:var(--brass)}
+.stir.s3{border-left-color:var(--brass);background:var(--surface-2);box-shadow:0 0 0 1px var(--brass) inset}
+.stir p{margin:6px 0 0;color:var(--ink);line-height:1.55;overflow-wrap:anywhere}
+.stir-head{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline;font-size:13.5px}
+.stir-head .pg{font-weight:600;color:var(--ink)}
+.stir-head .verdict{font-style:italic;color:var(--brass)}
+.stir-head .found{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.tchip{font-size:12px;border:1px solid var(--line-strong);border-radius:999px;padding:0 7px;color:var(--ink-2)}
+mark.hit{background:var(--accent-soft);color:var(--ink);border-radius:3px;padding:0 2px;font-weight:600}
+mark.glimmer{box-shadow:0 0 0 1px var(--brass),0 0 10px var(--brass);animation:glimmer 2.4s ease-in-out infinite}
+@keyframes glimmer{50%{box-shadow:0 0 0 1px var(--brass),0 0 2px var(--brass)}}
+@media (prefers-reduced-motion:reduce){mark.glimmer{animation:none}}
+mark.num{background:transparent;color:var(--ink);border-bottom:2px solid var(--brass);font-weight:600}
+mark.num.w{border-bottom-style:dashed}
+.wait-msg{color:var(--muted);font-style:italic}
+table.nums td{vertical-align:top}
+table.nums td:last-child{overflow-wrap:anywhere;white-space:normal}
+
+/* ---------- Grids on Curved Surfaces ---------- */
+/* Picture colours. The sheet is a little lighter than the ground it lies on; grid lines reach 3:1 on the sheet and
+   the heavy lines 4.5:1, in both themes. The 3D pictures read these from the canvas, so keep them as plain hex. */
+:root{--gs-ground:#EAEDE3;--gs-sheet:#FFFFFF;--gs-grid:#6E7868;--gs-edge:#434C41;--gs-hi:#1D6A3D;--gs-hi2:#86590A;--gs-cell:#BFE3CB;--gs-ink:#172019}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--gs-ground:#161C17;--gs-sheet:#2A332B;--gs-grid:#8D9987;--gs-edge:#C0C8BB;--gs-hi:#6FC78E;--gs-hi2:#DDB05A;--gs-cell:#27503A;--gs-ink:#E7ECE3}}
+:root[data-theme="dark"]{--gs-ground:#161C17;--gs-sheet:#2A332B;--gs-grid:#8D9987;--gs-edge:#C0C8BB;--gs-hi:#6FC78E;--gs-hi2:#DDB05A;--gs-cell:#27503A;--gs-ink:#E7ECE3}
+
+.gs-play{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px 20px;align-items:start;margin-top:12px}
+.gs-play.gs-two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media (max-width:700px){.gs-play,.gs-play.gs-two{grid-template-columns:minmax(0,1fr)}}
+.gs-fig{margin:0;min-width:0}
+.gs-cv{display:block;width:100%;aspect-ratio:3/2;border:1px solid var(--line-strong);border-radius:8px;background:var(--gs-ground);touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}
+.gs-cv.gs-tall{aspect-ratio:4/3}
+.gs-cv:active{cursor:grabbing}
+.gs-cv:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.gs-svg{display:block;width:100%;height:auto;border:1px solid var(--line-strong);border-radius:8px;background:var(--gs-ground);user-select:none;-webkit-user-select:none}
+.gs-cap{color:var(--muted);font-size:14px;margin-top:6px;max-width:60ch}
+.gs-ctl{display:flex;flex-direction:column;gap:12px;min-width:0}
+.gs-ctl.gs-wide{margin-top:14px;max-width:560px}
+.gs-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;min-width:0}
+.gs-row label{font-size:14px;color:var(--ink-2)}
+.gs-row label var{font-family:"IBM Plex Mono",monospace;font-style:normal;font-weight:600;color:var(--ink)}
+.gs-row label{grid-row:1;grid-column:1}
+.gs-row .gs-val{grid-row:1;grid-column:2}
+.gs-row input[type=range]{grid-row:2;grid-column:1/-1;width:100%;min-width:0;margin:0;height:28px}
+.gs-val{font-family:"IBM Plex Mono",monospace;font-size:14px;color:var(--ink);text-align:right;white-space:nowrap}
+.gs-checks{display:flex;flex-direction:column;gap:6px}
+.gs-checks label,.gs-opts label{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--ink);min-height:28px}
+.gs-checks input,.gs-opts input{width:17px;height:17px;margin:0;flex:none}
+.gs-opts{border:1px solid var(--line);border-radius:8px;padding:6px 12px 8px;margin:0;min-width:0;display:flex;flex-wrap:wrap;gap:2px 18px}
+.gs-opts legend{font-family:"Barlow Condensed","Barlow",sans-serif;font-weight:700;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--brass);padding:0 4px}
+.gs-say{color:var(--ink-2);font-size:15px;border-left:4px solid var(--accent);background:var(--surface-2);border-radius:8px;padding:8px 12px;overflow-wrap:anywhere}
+.gs-say p{margin:0}
+.gs-say p + p{margin-top:6px}
+.gs-say b{color:var(--ink);font-weight:600}
+.gs-say var{font-family:"IBM Plex Mono",monospace;font-style:normal;font-weight:600;color:var(--ink)}
+.gs-legend{list-style:none;display:flex;flex-direction:column;gap:6px;padding:0;margin:0}
+.gs-legend li{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink-2);min-width:0}
+.gs-legend li span:last-child{min-width:0}
+.gs-sw{width:34px;height:10px;flex:none}
+span.gs-sw{height:0;border-top:4px solid var(--gs-hi)}
+span.gs-sw.gs-k-in{border-top-color:var(--gs-hi2)}
+.gs-k-sq{stroke:var(--gs-hi);stroke-width:2.5;stroke-linecap:butt}
+.gs-k-po{stroke:var(--gs-hi);stroke-width:2.5;stroke-dasharray:6 4;stroke-linecap:butt}
+
+/* section 1: one sheet, two grids */
+#gs-pt-svg .gs-sq{stroke:var(--gs-grid);stroke-width:1;fill:none}
+#gs-pt-svg .gs-po{stroke:var(--gs-grid);stroke-width:1;fill:none;stroke-dasharray:4 3;stroke-linecap:butt}
+#gs-pt-svg .gs-ax{stroke:var(--gs-edge);stroke-width:1.5;fill:none}
+#gs-pt-svg .gs-paper{fill:var(--gs-sheet);stroke:var(--gs-edge);stroke-width:1}
+#gs-pt-svg .gs-hsq{stroke:var(--gs-hi);stroke-width:2.5;fill:none;stroke-linecap:butt}
+#gs-pt-svg .gs-hpo{stroke:var(--gs-hi);stroke-width:2.5;fill:none;stroke-dasharray:6 4;stroke-linecap:butt}
+#gs-pt-svg text{font:600 11px "IBM Plex Mono",monospace;fill:var(--gs-edge)}
+#gs-pt-svg .gs-dot{fill:var(--gs-hi);stroke:var(--gs-sheet);stroke-width:2}
+#gs-pt-svg .gs-hit{fill:transparent;cursor:grab;touch-action:none}
+#gs-pt-h:focus{outline:none}
+#gs-pt-h:focus-visible .gs-ring{stroke:var(--focus);stroke-width:3}
+#gs-pt-svg .gs-ring{fill:none;stroke:none}
+#gs-pt-svg [hidden]{display:none}
+
+/* sections 6 and 8: flat pictures */
+.gs-map .gs-paper,.gs-chart .gs-paper{fill:var(--gs-sheet);stroke:var(--gs-edge);stroke-width:1}
+.gs-map .gs-g,.gs-chart .gs-g{stroke:var(--gs-grid);stroke-width:1;fill:none}
+.gs-map .gs-mid{stroke:var(--gs-edge);stroke-width:1.5;fill:none}
+.gs-map .gs-circ{fill:var(--gs-cell);fill-opacity:.75;stroke:var(--gs-hi);stroke-width:2;stroke-linejoin:round}
+.gs-map text,.gs-chart text{font:600 11px "IBM Plex Mono",monospace;fill:var(--gs-edge)}
+.gs-chart .gs-line{stroke:var(--gs-hi);stroke-width:2.5;fill:none;stroke-linecap:round}
+.gs-chart .gs-dot{fill:var(--gs-hi);stroke:var(--gs-sheet);stroke-width:2}
+
+/* ---------- the Grids penguin: the same drawing, script and CSS in every Grids page ---------- */
+:root{--pen-body:#1F2C33;--pen-edge:#1F2C33;--pen-belly:#FFFFFF;--pen-belly-edge:#848E7D;--pen-beak:#C4631A;--pen-foot:#E08A6A;--pen-foot-edge:#8F4A30;--pen-ball:#E9EEE4}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--pen-body:#2B3A42;--pen-edge:#A9BBC2;--pen-belly:#EEF2F3;--pen-belly-edge:#EEF2F3;--pen-beak:#F0A04B;--pen-foot:#F0A58A;--pen-foot-edge:#F0A58A;--pen-ball:#222B24}}
+:root[data-theme="dark"]{--pen-body:#2B3A42;--pen-edge:#A9BBC2;--pen-belly:#EEF2F3;--pen-belly-edge:#EEF2F3;--pen-beak:#F0A04B;--pen-foot:#F0A58A;--pen-foot-edge:#F0A58A;--pen-ball:#222B24}
+.pen-wrap{display:grid;grid-template-columns:minmax(0,104px) minmax(0,1fr);gap:14px;align-items:center;margin:14px 0 4px}
+.pen-btn{appearance:none;border:1px solid transparent;background:transparent;padding:4px;border-radius:12px;cursor:pointer;width:104px;max-width:100%;display:block;-webkit-tap-highlight-color:transparent;line-height:0}
+.pen-btn:hover{background:var(--surface-2)}
+.pen-btn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.pen-btn svg{width:100%;height:auto;display:block;overflow:hidden}
+.pen-talk{display:grid;align-items:center;min-width:0}
+.pen-says{grid-area:1/1;min-width:0;font-size:16px;line-height:1.45;color:var(--ink);font-style:italic;margin:0;overflow-wrap:anywhere}
+.pen-room{visibility:hidden}
+.pen-prop{display:none}
+.pen-wrap[data-pen="line"] .pen-p-line,.pen-wrap[data-pen="plane"] .pen-p-plane,.pen-wrap[data-pen="space"] .pen-p-space,
+.pen-wrap[data-pen="surface"] .pen-p-ball,.pen-wrap[data-pen="globe"] .pen-p-ball,.pen-wrap[data-pen="globe"] .pen-p-sign{display:inline}
+.pen-wrap[data-pen="surface"] .pen-btn svg{transform:rotate(180deg)}
+.pen-ln{fill:none;stroke:var(--line-strong);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.pen-thin{stroke-width:1}
+.pen-tx{font:italic 500 11px "Barlow",sans-serif;fill:var(--brass);text-anchor:middle}
+.pen-n{font:600 10px "Barlow",sans-serif;fill:var(--ink)}
+.pen-ball{fill:var(--pen-ball);stroke:var(--line-strong);stroke-width:1.5}
+.pen-board{fill:var(--surface);stroke:var(--line-strong);stroke-width:1.2;stroke-linejoin:round}
+.pen-body{fill:var(--pen-body);stroke:var(--pen-edge);stroke-width:1.2;stroke-linejoin:round}
+.pen-belly{fill:var(--pen-belly);stroke:var(--pen-belly-edge);stroke-width:.8}
+.pen-ring{fill:var(--pen-belly)}
+.pen-eye{fill:#10181C}
+.pen-beak{fill:var(--pen-beak);stroke:var(--pen-foot-edge);stroke-width:.8;stroke-linejoin:round}
+.pen-foot{fill:var(--pen-foot);stroke:var(--pen-foot-edge);stroke-width:1}
+.pen-flip,.pen-bird{transform-box:fill-box}
+.pen-flip-l{transform-origin:100% 0}
+.pen-flip-r{transform-origin:0 0}
+.pen-bird{transform-origin:50% 100%}
+@media (prefers-reduced-motion:no-preference){
+  .pen-btn.pen-go .pen-flip-l{animation:pen-flap-l .7s ease-in-out}
+  .pen-btn.pen-go .pen-flip-r{animation:pen-flap-r .7s ease-in-out}
+  .pen-btn.pen-go .pen-bird{animation:pen-hop .7s ease-in-out}
+}
+@keyframes pen-flap-l{25%,75%{transform:rotate(38deg)}50%{transform:rotate(8deg)}}
+@keyframes pen-flap-r{25%,75%{transform:rotate(-38deg)}50%{transform:rotate(-8deg)}}
+@keyframes pen-hop{30%{transform:translateY(-5px)}60%{transform:translateY(0) scaleY(.97)}}
+.pen-course{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 8px;margin:2px 0 0;font-size:14px}
+.pen-course a{display:inline-flex;align-items:baseline;gap:6px;padding:5px 10px;border:1px solid var(--line-strong);border-radius:999px;color:var(--ink-2);text-decoration:none;background:var(--surface)}
+.pen-course a b{font-family:"IBM Plex Mono",monospace;font-weight:500;font-size:12px;color:var(--brass)}
+.pen-course a:hover{border-color:var(--accent);color:var(--ink)}
+.pen-course a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.pen-course a[aria-current="page"]{border-color:var(--accent);background:var(--accent-soft);color:var(--ink);font-weight:600}
+@media (max-width:360px){.pen-wrap{grid-template-columns:minmax(0,84px) minmax(0,1fr);gap:10px}.pen-btn{width:84px}.pen-says{font-size:15px}}
+</style>
+</head>
+<body>
+<header class="band">
+  <svg class="topo" viewBox="0 0 1200 260" preserveAspectRatio="xMaxYMid slice" aria-hidden="true" focusable="false"><path d="M970 60C971 63 970 67 968 69C966 72 962 74 959 76C956 78 953 79 950 81C947 82 944 84 941 85C937 86 934 86 930 86C926 86 923 85 920 83C917 82 914 81 911 80C908 78 905 77 903 75C901 73 899 70 898 68C897 65 897 63 897 60C896 57 895 55 895 52C895 49 895 45 897 42C899 39 902 37 906 35C909 34 915 34 919 34C923 35 927 36 930 36C933 37 936 38 939 39C942 39 945 40 948 42C951 43 953 45 955 46C958 48 961 50 964 52C966 54 969 57 970 60ZM1011 60C1012 66 1010 73 1007 78C1003 84 995 88 989 92C983 96 977 98 970 101C964 104 958 108 952 109C945 111 937 112 930 112C923 111 916 109 910 106C903 104 897 102 892 99C886 96 880 93 876 89C871 85 868 80 866 75C864 71 864 65 863 60C862 55 860 49 860 43C860 37 860 30 863 24C867 19 874 13 882 11C889 8 900 9 908 9C916 9 923 12 930 13C937 14 943 15 949 17C955 19 960 21 966 24C971 26 975 29 981 33C986 36 993 39 998 44C1003 48 1009 54 1011 60ZM1052 60C1054 69 1052 80 1046 88C1040 96 1028 102 1019 108C1010 113 1000 117 990 122C981 126 972 131 962 134C952 136 940 137 930 137C920 136 909 132 900 129C890 126 881 123 873 118C864 114 854 110 848 104C841 98 836 91 833 83C830 76 830 68 829 60C828 52 825 44 825 35C825 26 824 14 830 6C835 -2 847 -10 858 -14C869 -17 885 -17 897 -16C909 -15 920 -12 930 -10C940 -8 949 -7 958 -4C967 -1 975 2 983 6C991 10 998 14 1006 19C1014 24 1024 29 1032 35C1040 42 1050 51 1052 60ZM1094 60C1097 72 1093 87 1086 97C1078 108 1061 116 1049 124C1036 131 1023 136 1011 142C998 148 986 155 973 158C959 161 944 162 930 161C916 160 903 155 890 151C877 147 865 143 854 138C842 133 828 127 819 120C810 112 804 101 800 91C796 81 797 71 795 60C793 49 789 38 789 26C790 14 789 -1 796 -12C804 -23 819 -33 834 -38C849 -43 870 -41 886 -41C902 -40 916 -36 930 -33C944 -31 956 -29 967 -25C979 -22 990 -17 1000 -12C1011 -6 1019 -1 1030 6C1041 12 1056 18 1066 27C1077 36 1091 48 1094 60ZM1181 60C1186 78 1178 101 1166 117C1154 133 1128 145 1108 156C1089 167 1070 175 1051 183C1032 191 1014 201 994 205C974 209 950 210 930 208C910 206 891 199 872 193C852 188 834 184 815 177C797 170 775 162 761 151C747 139 738 123 733 108C727 92 728 76 726 60C723 44 717 27 717 9C718 -9 717 -33 728 -49C740 -64 764 -79 787 -86C810 -93 841 -90 865 -89C889 -88 910 -82 930 -79C950 -75 969 -73 986 -68C1003 -62 1019 -54 1034 -46C1050 -39 1063 -30 1080 -20C1097 -11 1120 -3 1137 10C1154 24 1176 42 1181 60ZM1225 60C1231 81 1221 108 1207 127C1192 145 1161 159 1138 172C1115 185 1093 194 1071 203C1048 213 1027 224 1004 229C981 233 954 233 930 231C906 228 885 220 863 214C840 208 818 204 796 197C774 189 747 180 731 167C715 154 705 134 698 116C691 98 694 79 691 60C688 41 680 21 681 0C682 -21 681 -49 694 -67C708 -85 737 -102 764 -109C790 -117 827 -114 854 -112C882 -111 907 -106 930 -102C953 -98 975 -95 995 -89C1016 -83 1033 -73 1051 -64C1069 -54 1084 -45 1104 -34C1124 -23 1152 -14 1173 2C1193 17 1219 39 1225 60ZM1270 60C1277 84 1265 115 1248 137C1231 158 1194 174 1168 188C1142 203 1116 213 1090 224C1065 234 1041 247 1014 252C987 256 957 255 930 252C903 250 879 240 854 234C828 228 802 225 776 217C751 208 719 199 701 183C682 168 670 145 663 124C655 104 659 82 656 60C652 38 643 15 644 -9C645 -33 644 -64 661 -85C677 -106 710 -124 741 -133C772 -141 813 -137 844 -135C876 -134 903 -128 930 -124C957 -120 982 -117 1005 -110C1028 -103 1047 -91 1068 -81C1089 -70 1105 -59 1128 -47C1152 -35 1185 -25 1209 -7C1233 11 1264 36 1270 60ZM1316 60C1323 87 1309 122 1289 146C1269 170 1227 188 1198 204C1168 220 1139 232 1110 244C1081 255 1054 269 1024 274C994 279 960 277 930 274C900 270 874 260 845 254C816 247 786 246 757 237C727 228 691 218 669 200C648 183 635 156 627 133C619 109 623 85 620 60C616 35 606 9 607 -18C608 -45 608 -80 627 -103C645 -126 684 -146 719 -155C754 -164 799 -159 835 -158C870 -156 900 -151 930 -147C960 -142 988 -139 1014 -131C1040 -123 1062 -110 1085 -98C1108 -86 1126 -74 1153 -60C1180 -46 1219 -36 1246 -16C1273 4 1309 33 1316 60ZM1410 60C1418 93 1397 137 1372 166C1346 196 1294 216 1257 236C1220 255 1185 270 1150 284C1114 298 1080 313 1043 318C1007 323 966 318 930 314C894 309 864 298 828 292C793 286 754 287 716 278C679 268 632 256 605 235C578 214 564 180 554 150C545 121 551 91 547 60C543 29 530 -3 532 -36C534 -69 536 -112 560 -139C584 -167 633 -189 676 -199C719 -209 773 -202 816 -201C858 -200 894 -196 930 -191C966 -187 1001 -184 1033 -174C1064 -164 1090 -146 1118 -131C1146 -117 1168 -103 1202 -87C1236 -70 1288 -59 1322 -34C1357 -10 1401 27 1410 60ZM290 330C290 333 289 336 287 339C285 341 281 344 278 345C275 347 272 348 269 349C266 350 263 351 260 352C256 352 253 352 250 352C247 352 244 352 240 352C237 352 232 353 228 352C224 351 219 350 216 348C213 346 212 342 211 339C211 336 213 333 214 330C215 327 216 325 218 322C219 320 221 317 223 315C225 314 228 312 231 311C234 309 237 308 240 307C243 306 246 305 250 305C254 304 258 304 261 305C265 305 268 307 271 309C273 311 275 313 278 315C280 317 283 319 285 322C287 324 290 327 290 330ZM330 330C331 336 328 343 324 348C320 353 312 357 306 360C300 364 294 366 288 368C281 370 275 372 269 373C263 374 256 374 250 374C244 375 238 375 230 375C223 375 214 376 206 375C198 373 188 371 182 367C176 362 173 355 172 349C171 343 175 336 177 330C180 324 183 319 186 315C189 310 192 305 196 301C201 297 207 294 212 291C218 289 224 287 230 285C237 283 243 281 250 279C257 278 265 278 272 279C279 280 286 284 292 288C297 291 301 296 306 300C310 304 316 308 320 313C324 318 329 324 330 330ZM370 330C371 339 366 349 360 357C354 364 343 370 334 375C325 380 315 384 306 387C297 391 288 394 279 395C269 397 260 396 250 396C240 397 232 397 221 397C210 397 196 399 184 397C172 395 156 392 147 385C139 379 134 367 133 358C132 349 138 339 141 330C145 321 149 314 154 307C159 300 163 293 170 287C177 281 186 277 194 273C202 269 211 266 221 263C230 260 239 256 250 254C261 252 273 251 284 253C294 255 304 261 313 266C321 271 327 278 334 285C341 291 350 297 356 305C362 312 369 321 370 330ZM410 330C411 342 404 355 396 365C388 375 372 383 361 390C349 396 337 402 325 406C313 411 301 415 288 417C276 419 263 418 250 418C237 419 226 419 211 419C196 419 178 423 162 420C145 418 124 413 112 404C101 395 95 380 94 368C92 355 100 341 105 330C110 319 116 309 122 299C129 290 135 280 144 273C153 266 165 260 176 255C188 250 199 246 211 242C224 237 236 231 250 228C264 226 282 223 296 226C310 229 323 237 334 244C345 251 353 261 362 270C372 278 384 286 391 296C399 306 409 318 410 330ZM489 330C489 347 478 367 465 382C452 396 430 407 413 418C396 428 380 437 362 444C344 451 326 458 307 461C289 464 269 462 250 462C231 463 214 463 191 464C169 465 141 471 116 467C90 464 58 456 41 443C24 429 16 405 14 387C13 368 25 347 33 330C40 313 49 298 59 284C69 270 79 256 93 246C107 235 126 228 142 220C159 213 175 207 193 200C211 193 229 181 250 176C271 171 298 167 320 171C341 175 362 188 378 199C395 210 406 225 420 238C434 252 452 263 464 279C475 294 489 313 489 330Z"/><path class="ix" d="M1137 60C1141 75 1136 94 1126 107C1116 120 1094 131 1078 140C1063 149 1046 156 1031 163C1015 170 1000 178 983 182C967 185 947 186 930 185C913 183 897 177 881 172C865 168 850 164 835 157C819 151 802 145 791 135C779 125 772 112 767 99C762 87 763 74 761 60C758 46 753 33 754 18C754 2 753 -17 762 -30C772 -44 791 -56 810 -62C829 -68 855 -66 875 -65C895 -64 913 -59 930 -56C947 -53 962 -51 977 -47C991 -42 1004 -36 1017 -29C1031 -23 1041 -15 1055 -7C1069 1 1088 8 1101 19C1115 30 1133 45 1137 60ZM1363 60C1370 90 1353 130 1330 156C1308 183 1261 202 1227 220C1194 238 1162 251 1130 264C1098 277 1067 291 1034 296C1000 301 963 298 930 294C897 290 869 279 837 273C804 267 770 266 737 257C704 248 662 237 637 217C613 198 600 168 591 142C582 115 587 88 584 60C580 32 568 3 569 -27C571 -57 572 -96 593 -121C614 -146 659 -168 697 -177C736 -187 786 -181 825 -180C864 -178 897 -173 930 -169C963 -164 995 -162 1023 -153C1052 -143 1076 -128 1101 -115C1127 -101 1147 -88 1178 -73C1208 -58 1253 -47 1284 -25C1315 -3 1355 30 1363 60ZM450 330C450 344 441 361 431 374C420 386 402 395 387 404C372 412 358 419 343 425C328 431 313 436 298 439C282 441 266 440 250 440C234 441 220 441 201 441C183 442 159 446 139 443C118 440 91 434 77 423C63 412 55 393 54 377C53 362 63 344 69 330C75 316 82 303 90 292C99 280 107 268 118 259C130 250 145 244 159 237C173 231 187 227 202 221C217 215 232 206 250 202C268 199 290 196 308 199C325 202 342 213 356 222C370 231 379 243 391 254C403 265 418 275 427 287C437 300 449 316 450 330Z"/></svg>
+  <div class="band-in">
+    <nav class="suite" aria-label="Tools of the Trade">
+      <span class="crumbs">
+        <a href="../../"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><circle cx="16" cy="16" r="14.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M16 4.5l4.2 11.5L16 27.5 11.8 16z" fill="currentColor" opacity=".55"/><path d="M16 4.5l4.2 11.5h-8.4z" fill="var(--band-hl)"/></svg><span>Tools of the Trade</span></a>
+        <span class="sep" aria-hidden="true">/</span>
+        <a href="../"><span>Grids</span></a>
+      </span>
+      <span class="by">AdequateFootwear</span>
+    </nav>
+    <div class="top">
+      <div class="brand">
+        <h1>Grids on <span class="hl">Curved</span> Surfaces</h1>
+        <p>What happens to a flat grid when you wrap it around something? Roll one into a cylinder and a cone, stretch one over a sphere and a torus, and see what a map has to give up to lay it flat again.</p>
+      </div>
+      <div class="top-actions"><a class="btn quiet" href="../globe/">Next: grids on a globe</a></div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="pen-wrap" data-pen="surface">
+  <button type="button" class="pen-btn" id="pen-btn" aria-describedby="pen-says">
+    <svg viewBox="0 0 140 150" role="img" aria-labelledby="pen-t">
+      <title id="pen-t">A small penguin. Press it and it says something about grids.</title>
+      <g class="pen-props" aria-hidden="true">
+        <g class="pen-prop pen-p-line">
+          <path class="pen-ln" d="M4 134H136"/>
+          <path class="pen-ln" d="M14 129v10M28 131v6M42 131v6M56 131v6M70 129v10M84 131v6M98 131v6M112 131v6M126 129v10"/>
+        </g>
+        <g class="pen-prop pen-p-plane">
+          <ellipse class="pen-ln" cx="70" cy="133" rx="22" ry="4.5"/>
+          <ellipse class="pen-ln" cx="70" cy="133" rx="44" ry="9"/>
+          <ellipse class="pen-ln" cx="70" cy="133" rx="65" ry="13.5"/>
+          <path class="pen-ln pen-thin" d="M5 133H135M13.7 126.3L126.3 139.7M13.7 139.7L126.3 126.3M37.5 121.3L102.5 144.7M37.5 144.7L102.5 121.3M70 119.5V146.5"/>
+        </g>
+        <g class="pen-prop pen-p-space">
+          <path class="pen-ln" d="M70 133V5M70 133L134 146M70 133L6 146"/>
+          <path class="pen-ln" d="M66 11L70 4L74 11M126.5 141L134 146L125.5 148M13.5 141L6 146L14.5 148"/>
+          <text class="pen-tx" x="79" y="12">z</text><text class="pen-tx" x="124" y="136">y</text><text class="pen-tx" x="10" y="136">x</text>
+        </g>
+        <g class="pen-prop pen-p-ball">
+          <circle class="pen-ball" cx="70" cy="232" r="102"/>
+          <ellipse class="pen-ln pen-thin" cx="70" cy="137" rx="37" ry="4"/>
+          <path class="pen-ln pen-thin" d="M70 130V150M70 130Q50 135 28 150M70 130Q90 135 112 150"/>
+        </g>
+        <g class="pen-prop pen-p-sign">
+          <path class="pen-ln" d="M125 142V84"/>
+          <path class="pen-board" d="M115 86h14l6 6.5l-6 6.5h-14z"/>
+          <path class="pen-board" d="M136 103h-14l-6 6.5l6 6.5h14z"/>
+          <text class="pen-tx pen-n" x="123.5" y="96">N</text><text class="pen-tx pen-n" x="127.5" y="113">N</text>
+        </g>
+      </g>
+      <g class="pen-bird" aria-hidden="true">
+        <ellipse class="pen-foot" cx="59" cy="131" rx="10" ry="4"/>
+        <ellipse class="pen-foot" cx="81" cy="131" rx="10" ry="4"/>
+        <path class="pen-body pen-flip pen-flip-l" d="M44 66C31 76 26 92 29 108C37 100 43 90 47 78Z"/>
+        <path class="pen-body pen-flip pen-flip-r" d="M96 66C109 76 114 92 111 108C103 100 97 90 93 78Z"/>
+        <path class="pen-body" d="M70 16C86 16 94 28 94 42C94 50 92 55 98 66C104 80 104 98 100 110C96 124 84 130 70 130C56 130 44 124 40 110C36 98 36 80 42 66C48 55 46 50 46 42C46 28 54 16 70 16Z"/>
+        <path class="pen-belly" d="M70 58C82 58 92 70 94 88C96 106 88 125 70 125C52 125 44 106 46 88C48 70 58 58 70 58Z"/>
+        <circle class="pen-ring" cx="60.5" cy="38" r="5.6"/><circle class="pen-ring" cx="79.5" cy="38" r="5.6"/>
+        <circle class="pen-eye" cx="61.2" cy="38.4" r="2.7"/><circle class="pen-eye" cx="78.8" cy="38.4" r="2.7"/>
+        <path class="pen-beak" d="M63.5 45.5Q70 42 76.5 45.5Q70 55 63.5 45.5Z"/>
+      </g>
+    </svg>
+  </button>
+  <div class="pen-talk"><p class="pen-says" id="pen-says"></p></div>
+  <nav class="pen-course" aria-label="The Grids pages, in order">
+    <a href="../line/" data-pg="line"><b>1</b> Line</a>
+    <a href="../plane/" data-pg="plane"><b>2</b> Plane</a>
+    <a href="../space/" data-pg="space"><b>3</b> Space</a>
+    <a href="../curved-surfaces/" data-pg="surface"><b>4</b> Curved surfaces</a>
+    <a href="../globe/" data-pg="globe"><b>5</b> Globe</a>
+  </nav>
+</div>
+
+  <nav class="toc panel" aria-label="On this page">
+    <span class="step">On this page</span>
+    <ol>
+      <li><a href="#gs-names">Two numbers name a point</a></li>
+      <li><a href="#gs-cylinder">Rolling a sheet: the cylinder</a></li>
+      <li><a href="#gs-cone">A wedge of a circular grid: the cone</a></li>
+      <li><a href="#gs-sphere">The sphere</a></li>
+      <li><a href="#gs-angles">Counting the angles</a></li>
+      <li><a href="#gs-maps">Laying it flat again: maps</a></li>
+      <li><a href="#gs-torus">The torus</a></li>
+      <li><a href="#gs-try">Try it: a straight line on the sheet</a></li>
+      <li><a href="#gs-recap">What to take from this</a></li>
+    </ol>
+    <p class="help">Each section has a picture you can change. The 3D pictures turn: drag sideways across one, or select it and use the arrow keys. To draw in flat grids, use <a href="../plane/">Grids on a Plane</a>.</p>
+  </nav>
+
+  <!-- 1 -->
+  <section class="panel" id="gs-names" aria-labelledby="gs-h-names">
+    <div class="panel-head"><span class="step">1</span><h2 id="gs-h-names">Two numbers name a point</h2></div>
+    <div class="explain">
+      <p>A <b>grid</b> is two families of lines. On squared paper one family runs up and down and the other runs across. Every point sits on one line of each family, so two numbers are enough to name it: how far across, and how far up. The pair is written <var>(x, y)</var>.</p>
+      <p>The same sheet can be ruled another way. A <b>circular grid</b>, usually called a polar grid, has rings around a centre and straight spokes coming out of it. A point is still named by two numbers: which ring it is on (its distance from the centre, <var>r</var>) and which spoke (the spoke's angle, <var>θ</var>, counted here counter-clockwise from the spoke that points right).</p>
+      <p>Changing the grid changes the name and never the point. Move the point and read its two names.</p>
+    </div>
+    <div class="gs-play">
+      <figure class="gs-fig">
+        <svg class="gs-svg" id="gs-pt-svg" viewBox="0 0 320 320" role="group" aria-label="A flat sheet ruled with a square grid and a circular grid, with one point you can move." aria-describedby="gs-pt-say"></svg>
+        <figcaption class="gs-cap">One sheet, two grids. Drag the point, or select it and use the arrow keys.</figcaption>
+      </figure>
+      <div class="gs-ctl">
+        <div class="gs-row"><label for="gs-pt-x">Across, <var>x</var></label><input type="range" id="gs-pt-x" min="-6" max="6" step="0.5" value="3"><span class="gs-val" id="gs-pt-x-o" aria-hidden="true"></span></div>
+        <div class="gs-row"><label for="gs-pt-y">Up, <var>y</var></label><input type="range" id="gs-pt-y" min="-6" max="6" step="0.5" value="4"><span class="gs-val" id="gs-pt-y-o" aria-hidden="true"></span></div>
+        <div class="gs-checks">
+          <label><input type="checkbox" id="gs-pt-sq" checked> Show the square grid</label>
+          <label><input type="checkbox" id="gs-pt-po" checked> Show the circular grid</label>
+        </div>
+        <ul class="gs-legend" aria-label="Key">
+          <li><svg class="gs-sw" viewBox="0 0 34 10" aria-hidden="true" focusable="false"><line class="gs-k-sq" x1="0" y1="5" x2="34" y2="5"/></svg><span>The two square-grid lines through the point</span></li>
+          <li><svg class="gs-sw" viewBox="0 0 34 10" aria-hidden="true" focusable="false"><line class="gs-k-po" x1="0" y1="5" x2="34" y2="5"/></svg><span>The ring and the spoke through the point</span></li>
+        </ul>
+        <div class="gs-say" id="gs-pt-say"></div>
+      </div>
+    </div>
+    <p class="help">Put the point on the centre. Its distance is 0 and every spoke passes through it, so the circular grid has no single angle to give it. A grid can have a few points like that. The sphere has two.</p>
+  </section>
+
+  <!-- 2 -->
+  <section class="panel" id="gs-cylinder" aria-labelledby="gs-h-cylinder">
+    <div class="panel-head"><span class="step">2</span><h2 id="gs-h-cylinder">Rolling a sheet: the cylinder</h2></div>
+    <div class="explain">
+      <p>Take a sheet of squared paper and roll it until its left edge meets its right edge. You have a cylinder, and the grid came with it.</p>
+      <p><b>Nothing stretched.</b> Paper can't stretch, and it didn't have to. Every square is still a square, with the same sides and the same corners.</p>
+      <p>One thing did change. The number that counted across the sheet now counts <b>around</b> the tube, so it has become an angle, and it repeats: after one full turn, 360°, you are back on the line you started from. The other number still counts straight up the side.</p>
+    </div>
+    <div class="gs-play">
+      <figure class="gs-fig">
+        <canvas class="gs-cv" id="gs-cyl-cv" tabindex="0" role="img" aria-label="3D picture of a sheet of squared grid, 12 squares across and 6 tall, that the Roll slider bends into a cylinder. Drag, or use the arrow keys, to turn it." aria-describedby="gs-cyl-say">A sheet of squared grid rolling into a cylinder.</canvas>
+        <figcaption class="gs-cap">The picture keeps the same scale all the way, so you can check the squares. The shaded, outlined square is the same one throughout, and the two heaviest lines are the sheet's side edges.</figcaption>
+      </figure>
+      <div class="gs-ctl">
+        <div class="gs-row"><label for="gs-cyl-t">Roll</label><input type="range" id="gs-cyl-t" min="0" max="100" step="1" value="40"><span class="gs-val" id="gs-cyl-t-o" aria-hidden="true"></span></div>
+        <div class="btnrow"><button class="btn small" type="button" id="gs-cyl-reset">Reset view</button></div>
+        <div class="gs-say" id="gs-cyl-say"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 -->
+  <section class="panel" id="gs-cone" aria-labelledby="gs-h-cone">
+    <div class="panel-head"><span class="step">3</span><h2 id="gs-h-cone">A wedge of a circular grid: the cone</h2></div>
+    <div class="explain">
+      <p>Now start from a circular grid. Cut out a wedge, from the edge to the centre, and pull the two cut edges together. The sheet closes into a cone.</p>
+      <p>Again nothing stretches. The rings stay rings, each as far from the tip as it was from the centre, measured along the slope. The spokes stay straight and meet at the tip. Each ring has lost the piece that was in the wedge, so it closes into a smaller circle than the one it was drawn as.</p>
+      <p>The angle has changed its meaning a little. The spokes that are left now go all the way round, so one full turn of the cone is less than 360° on the flat sheet. A bigger wedge gives a sharper cone.</p>
+    </div>
+    <div class="gs-play">
+      <figure class="gs-fig">
+        <canvas class="gs-cv gs-tall" id="gs-cone-cv" tabindex="0" role="img" aria-label="3D picture of a circular grid of five rings with a wedge cut out, lying flat, that the Close slider pulls into a cone. Drag, or use the arrow keys, to turn it." aria-describedby="gs-cone-say">A circular grid with a wedge cut out, closing into a cone.</canvas>
+        <figcaption class="gs-cap">Same scale all the way. The heavy lines are the two cut edges and the outer ring. The shaded, outlined patch is the same one throughout.</figcaption>
+      </figure>
+      <div class="gs-ctl">
+        <div class="gs-row"><label for="gs-cone-t">Close</label><input type="range" id="gs-cone-t" min="0" max="100" step="1" value="50"><span class="gs-val" id="gs-cone-t-o" aria-hidden="true"></span></div>
+        <div class="gs-row"><label for="gs-cone-gap">Missing wedge</label><input type="range" id="gs-cone-gap" min="30" max="270" step="15" value="90"><span class="gs-val" id="gs-cone-gap-o" aria-hidden="true"></span></div>
+        <div class="btnrow"><button class="btn small" type="button" id="gs-cone-reset">Reset view</button></div>
+        <div class="gs-say" id="gs-cone-say"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 -->
+  <section class="panel" id="gs-sphere" aria-labelledby="gs-h-sphere">
+    <div class="panel-head"><span class="step">4</span><h2 id="gs-h-sphere">The sphere</h2></div>
+    <div class="explain">
+      <p>A sphere is different. However you cut a flat sheet, you can't wrap it onto a ball without stretching or squeezing it somewhere. Try to wrap a ball in paper and the paper creases.</p>
+      <p>So take a sheet that is allowed to stretch: a rectangle of grid, twice as wide as it is tall. Bend it round as before, and at the same time draw the top edge together into a single point and the bottom edge into another. The lines that ran across become <b>rings</b>. The lines that ran up and down all meet at the two points.</p>
+      <p><b>Both numbers are now angles.</b> One says how far round you are, as on the cylinder. The other says how far up or down you are from the middle ring: 0° on the middle ring and 90° at the top point.</p>
+      <p>The squares pay for it. Every ring is cut into the same number of steps, but the rings get shorter toward the top, so the steps get shorter too. How much shorter depends on the ring's angle up from the middle ring: one step around is the cosine of that angle times as long as the same step on the middle ring. At 60° up, cos 60° = 0.5, so the step is half as long. A step up or down keeps its length everywhere.</p>
+    </div>
+    <div class="gs-play">
+      <figure class="gs-fig">
+        <canvas class="gs-cv" id="gs-sph-cv" tabindex="0" role="img" aria-label="3D picture of a rectangle of grid, 24 squares across and 12 tall, that the Wrap slider bends and squeezes into a sphere. One ring is picked out, with one step marked on it and on the middle ring. Drag, or use the arrow keys, to turn it." aria-describedby="gs-sph-say">A rectangle of grid wrapping into a sphere.</canvas>
+        <figcaption class="gs-cap">The view moves closer as the sheet wraps, so the sphere stays large. The two short heavy marks are one step around: one on the ring you picked, one on the middle ring.</figcaption>
+      </figure>
+      <div class="gs-ctl">
+        <div class="gs-row"><label for="gs-sph-t">Wrap</label><input type="range" id="gs-sph-t" min="0" max="100" step="1" value="70"><span class="gs-val" id="gs-sph-t-o" aria-hidden="true"></span></div>
+        <div class="gs-row"><label for="gs-sph-ring">Ring</label><input type="range" id="gs-sph-ring" min="-90" max="90" step="15" value="45"><span class="gs-val" id="gs-sph-ring-o" aria-hidden="true"></span></div>
+        <div class="btnrow"><button class="btn small" type="button" id="gs-sph-top">Look straight down on the top</button><button class="btn small" type="button" id="gs-sph-reset">Reset view</button></div>
+        <div class="gs-say" id="gs-sph-say"></div>
+      </div>
+    </div>
+    <p class="help">Wrap it fully, then look straight down on the top point. From there the rings and the lines through the top are rings and spokes: the circular grid of section 1. And like the centre of that grid, the top point has no single angle around.</p>
+  </section>
+
+  <!-- 5 -->
+  <section class="panel" id="gs-angles" aria-labelledby="gs-h-angles">
+    <div class="panel-head"><span class="step">5</span><h2 id="gs-h-angles">Counting the angles</h2></div>
+    <div class="explain">
+      <p>Everyone agrees there are two angles. Not everyone counts them the same way. Before you use a pair of angles that came from somewhere else, check how they were counted.</p>
+      <ul class="facts">
+        <li><b>Up and down, from where?</b> Some count from the middle ring: 0° there, 90° at the top point and −90° at the bottom. Others count down from the top point: 0° at the top, 90° on the middle ring and 180° at the bottom.</li>
+        <li><b>Around, how far?</b> Some count one way all the way round, from 0° to 360°. Others pick a zero line and count half a turn each way from it, from −180° to 180°, or with a word for each side in place of the minus sign.</li>
+        <li><b>Around, which way?</b> Seen from above the top point, the count can run counter-clockwise or clockwise.</li>
+      </ul>
+      <p>Check too which of the two angles is written first, and which line is the zero line. The names vary as well. The angle up from the middle ring is often called latitude or elevation. The angle down from the top point is called colatitude, the polar angle or the zenith angle. The angle around is called longitude or azimuth.</p>
+      <p>None of these choices moves a single point. They only change the labels on the lines, which is what the picture shows.</p>
+    </div>
+    <div class="gs-play">
+      <figure class="gs-fig">
+        <canvas class="gs-cv gs-tall" id="gs-ang-cv" tabindex="0" role="img" aria-label="3D picture of a sphere with rings every 30 degrees and lines through the top every 30 degrees, each labelled with its angle. The three choices beside it change the labels. Drag, or use the arrow keys, to turn it." aria-describedby="gs-ang-say">A sphere with its rings and lines labelled by angle.</canvas>
+        <figcaption class="gs-cap">The boxed labels are the up-and-down angle of each ring. The plain labels round the middle ring are the angle around. The heavy line is the zero line, and the arrow near the top shows which way the count runs.</figcaption>
+      </figure>
+      <div class="gs-ctl">
+        <fieldset class="gs-opts"><legend>Up and down, counted from</legend>
+          <label><input type="radio" name="gs-ang-ud" value="mid" checked> the middle ring</label>
+          <label><input type="radio" name="gs-ang-ud" value="top"> the top point</label>
+        </fieldset>
+        <fieldset class="gs-opts"><legend>Around, counted</legend>
+          <label><input type="radio" name="gs-ang-ar" value="full" checked> all the way round</label>
+          <label><input type="radio" name="gs-ang-ar" value="half"> half a turn each way</label>
+        </fieldset>
+        <fieldset class="gs-opts"><legend>Around, seen from above</legend>
+          <label><input type="radio" name="gs-ang-dir" value="ccw" checked> counter-clockwise</label>
+          <label><input type="radio" name="gs-ang-dir" value="cw"> clockwise</label>
+        </fieldset>
+        <div class="btnrow"><button class="btn small" type="button" id="gs-ang-top">Look straight down on the top</button><button class="btn small" type="button" id="gs-ang-reset">Reset view</button></div>
+        <div class="gs-say" id="gs-ang-say"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6 -->
+  <section class="panel" id="gs-maps" aria-labelledby="gs-h-maps">
+    <div class="panel-head"><span class="step">6</span><h2 id="gs-h-maps">Laying it flat again: maps</h2></div>
+    <div class="explain">
+      <p>Unrolling a cylinder or a cone is easy: cut along one line and lay the sheet flat. Nothing stretched on the way on, so nothing stretches on the way off. A sphere can't be laid flat like that. Any flat picture of a sphere has to give something up: true lengths, true shapes, true sizes, or part of the sphere. A way of flattening a sphere is called a <b>projection</b>, and each one chooses what to keep.</p>
+      <p>The picture draws a ring of small circles on the sphere. On the sphere they are all the same size and all round. Pick a way of flattening and move the ring up and down. Whatever happens to a circle is what that map does to everything drawn at that spot.</p>
+      <ul class="facts">
+        <li><b>Equirectangular</b>, the plain rectangle. Both angles are drawn evenly, so the sphere's grid becomes squared paper. It keeps true lengths along the up-and-down lines. It loses shapes and sizes toward the top and bottom, where everything is stretched sideways.</li>
+        <li><b>Azimuthal equidistant.</b> One point goes in the centre, here the top point, and the rings are spaced evenly around it. It keeps the true distance and direction from the centre to every other point. It loses shapes and sizes far from the centre, and the bottom point is smeared into the whole outer edge.</li>
+        <li><b>Orthographic</b>, the straight-on view from far away. It keeps the look of a ball. It loses half the sphere, and it squashes everything near the edge.</li>
+        <li><b>Mercator.</b> The up-and-down spacing is stretched by exactly as much as the sideways spacing, so small shapes keep their shape. It loses sizes, which blow up toward the top and bottom, and it can never reach the two end points.</li>
+      </ul>
+    </div>
+    <div class="gs-play gs-two">
+      <figure class="gs-fig">
+        <canvas class="gs-cv gs-tall" id="gs-map-cv" tabindex="0" role="img" aria-label="3D picture of a sphere with a ring of eight small circles drawn on it at the height the slider sets. Drag, or use the arrow keys, to turn it.">A sphere with a ring of eight small circles on it.</canvas>
+        <figcaption class="gs-cap">On the sphere: eight circles, all the same. The sphere tips over when the ring crosses the middle, so the circles stay in view.</figcaption>
+      </figure>
+      <figure class="gs-fig">
+        <svg class="gs-svg gs-map" id="gs-map-svg" viewBox="0 0 320 240" role="img" aria-label="The same sphere grid and the same eight circles, laid flat in the way chosen below." aria-describedby="gs-map-say"></svg>
+        <figcaption class="gs-cap" id="gs-map-cap">Laid flat: the same eight circles.</figcaption>
+      </figure>
+    </div>
+    <div class="gs-ctl gs-wide">
+      <fieldset class="gs-opts"><legend>Way of flattening</legend>
+        <label><input type="radio" name="gs-map-kind" value="equi" checked> Equirectangular</label>
+        <label><input type="radio" name="gs-map-kind" value="azim"> Azimuthal equidistant</label>
+        <label><input type="radio" name="gs-map-kind" value="orth"> Orthographic</label>
+        <label><input type="radio" name="gs-map-kind" value="merc"> Mercator</label>
+      </fieldset>
+      <div class="gs-row"><label for="gs-map-h">Height of the ring of circles</label><input type="range" id="gs-map-h" min="-70" max="70" step="5" value="50"><span class="gs-val" id="gs-map-h-o" aria-hidden="true"></span></div>
+      <div class="btnrow"><button class="btn small" type="button" id="gs-map-reset">Reset view</button></div>
+      <div class="gs-say" id="gs-map-say"></div>
+    </div>
+  </section>
+
+  <!-- 7 -->
+  <section class="panel" id="gs-torus" aria-labelledby="gs-h-torus">
+    <div class="panel-head"><span class="step">7</span><h2 id="gs-h-torus">The torus</h2></div>
+    <div class="explain">
+      <p>One more surface. Take a sheet and glue its top edge to its bottom edge. That makes a tube: the cylinder of section 2, lying on its side. Now bend the tube round in a circle and glue its two ends together. The ring doughnut you get is a <b>torus</b>.</p>
+      <p>Both numbers are angles now, and <b>both wrap around</b>. One counts round the ring. The other counts round the tube, through the hole. There are no awkward points this time: every point has one name.</p>
+      <p>The first gluing stretches nothing. The second does. Bending the tube makes its outside longer and its inside shorter, though both were lines of the same length on the sheet.</p>
+    </div>
+    <div class="gs-play">
+      <figure class="gs-fig">
+        <canvas class="gs-cv" id="gs-tor-cv" tabindex="0" role="img" aria-label="3D picture of a sheet of squared grid, 24 squares across and 12 tall, that the Glue slider rolls into a tube and then bends into a torus. Two lines along the sheet are marked: one becomes the outside of the ring and one the inside. Drag, or use the arrow keys, to turn it." aria-describedby="gs-tor-say">A sheet of grid rolling into a tube and bending into a torus.</canvas>
+        <figcaption class="gs-cap">The first half of the slider rolls the tube. The second half bends it into a ring. The darker lines are the edges being glued. The view moves closer as it goes.</figcaption>
+      </figure>
+      <div class="gs-ctl">
+        <div class="gs-row"><label for="gs-tor-t">Glue</label><input type="range" id="gs-tor-t" min="0" max="100" step="1" value="80"><span class="gs-val" id="gs-tor-t-o" aria-hidden="true"></span></div>
+        <div class="btnrow"><button class="btn small" type="button" id="gs-tor-reset">Reset view</button></div>
+        <ul class="gs-legend" aria-label="Key">
+          <li><span class="gs-sw gs-k-out" aria-hidden="true"></span><span>The upper marked line: it ends up round the outside</span></li>
+          <li><span class="gs-sw gs-k-in" aria-hidden="true"></span><span>The lower marked line: it ends up round the inside, next to the hole</span></li>
+        </ul>
+        <div class="gs-say" id="gs-tor-say"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 8 -->
+  <section class="panel" id="gs-try" aria-labelledby="gs-h-try">
+    <div class="panel-head"><span class="step">8</span><h2 id="gs-h-try">Try it: a straight line on the sheet</h2></div>
+    <div class="explain">
+      <p>Here the sheet is a chart of the two numbers. The around number runs across, one full turn from the left edge to the right, and the other number runs up. A straight line on the chart means the second number climbs by the same amount for every step of the first.</p>
+      <p>Set the line, pick a surface and see where the line goes. On the cylinder the chart is the unrolled paper itself, so this is what a ruled pencil line does when the paper is rolled up. On the other surfaces the chart is only a table of the two numbers, so a line that is straight on the chart need not be the shortest way across the surface.</p>
+    </div>
+    <div class="gs-play gs-two">
+      <figure class="gs-fig">
+        <svg class="gs-svg gs-chart" id="gs-try-svg" viewBox="0 0 320 200" role="img" aria-label="The chart of the two numbers, with the straight line drawn on it. Where the line leaves the right edge it carries on from the left edge." aria-describedby="gs-try-say"></svg>
+        <figcaption class="gs-cap" id="gs-try-cap">The chart.</figcaption>
+      </figure>
+      <figure class="gs-fig">
+        <canvas class="gs-cv" id="gs-try-cv" tabindex="0" role="img" aria-label="3D picture of the chosen surface with the same line wrapped onto it. Drag, or use the arrow keys, to turn it." aria-describedby="gs-try-say">The chosen surface with the line wrapped onto it.</canvas>
+        <figcaption class="gs-cap">The same line on the surface. The dot is where it starts.</figcaption>
+      </figure>
+    </div>
+    <div class="gs-ctl gs-wide">
+      <fieldset class="gs-opts"><legend>Surface</legend>
+        <label><input type="radio" name="gs-try-kind" value="cyl" checked> Cylinder</label>
+        <label><input type="radio" name="gs-try-kind" value="cone"> Cone</label>
+        <label><input type="radio" name="gs-try-kind" value="sph"> Sphere</label>
+        <label><input type="radio" name="gs-try-kind" value="tor"> Torus</label>
+      </fieldset>
+      <div class="gs-row"><label for="gs-try-v0">Start height</label><input type="range" id="gs-try-v0" min="0" max="100" step="5" value="10"><span class="gs-val" id="gs-try-v0-o" aria-hidden="true"></span></div>
+      <div class="gs-row"><label for="gs-try-k">Climb in one turn</label><input type="range" id="gs-try-k" min="-20" max="20" step="1" value="5"><span class="gs-val" id="gs-try-k-o" aria-hidden="true"></span></div>
+      <div class="btnrow"><button class="btn small" type="button" id="gs-try-reset">Reset view</button></div>
+      <div class="gs-say" id="gs-try-say"></div>
+    </div>
+    <p class="help">To plot points and curves in flat grids, square, polar and others, open <a href="../plane/">Grids on a Plane</a>.</p>
+  </section>
+
+  <!-- recap -->
+  <section class="panel" id="gs-recap" aria-labelledby="gs-h-recap">
+    <div class="panel-head"><span class="step">Recap</span><h2 id="gs-h-recap">What to take from this</h2></div>
+    <div class="explain">
+      <ul class="facts">
+        <li>Two numbers name a point, but only once you know which grid they belong to.</li>
+        <li>The same point has a different name in each grid. Changing grids changes the name, never the point.</li>
+        <li>A cylinder and a cone are flat sheets rolled up. Lengths and shapes on them are the same as on the sheet.</li>
+        <li>A sphere is not a flat sheet rolled up. Its two numbers are both angles, a step around a ring shrinks with the cosine of the angle up from the middle ring, and the angle around means nothing at the top and bottom points.</li>
+        <li>Before you use two angles on a sphere, check how they were counted: from the middle ring or from the top, all the way round or half a turn each way, clockwise or counter-clockwise, and which one comes first.</li>
+        <li>Every flat map of a sphere gives something up. Find out what a map keeps before you measure anything on it.</li>
+        <li>A number that is an angle wraps around: 360° is 0° again.</li>
+      </ul>
+      <p><a href="../globe/">Next: Grids on a Globe</a></p>
+    </div>
+  </section>
+
+  <p class="sr" id="gs-live" role="status"></p>
+
+  <footer>
+    <span>Grids on Curved Surfaces · <a href="../">all grids tools</a> · <a href="../../">all AdequateFootwear tools</a></span>
+    <span class="mono">two numbers name a point</span>
+  </footer>
+</main>
+
+<script>
+(function(){
+'use strict';
+/* ---------- Grids on Curved Surfaces: the pure parts (no page access), tested on their own by surftest.js ---------- */
+/* Every surface map takes a point of a flat sheet and a morph number t, from 0 (the flat sheet) to 1 (fully wrapped),
+   and returns [x, y, z]. x runs right, y runs up and z runs toward the viewer. Angles are in radians. */
+const GSURF = (() => {
+  const PI = Math.PI, TAU = 2 * PI;
+  /* sin(t x) / t and (1 - cos(t x)) / t, with their limits x and 0 as t goes to 0 */
+  const S = (x, t) => (t < 1e-9 ? x : Math.sin(t * x) / t);
+  const C = (x, t) => { if (t < 1e-9) return 0; const h = Math.sin(t * x / 2); return 2 * h * h / t; };
+
+  /* Cylinder of radius 1 about the y axis. u runs across the sheet, from -pi to pi, and v runs up it.
+     The sheet bends as an arc of a circle of radius 1/t, so no length changes for any t.
+     The middle of the sheet moves back and the two side edges come forward and meet in front. */
+  function cylinder(u, v, t) { return [S(u, t), v, C(u, t) - t]; }
+
+  /* Cone from a flat circular sheet with a wedge of angle gap cut out. rho is the distance from the centre (it becomes the
+     distance from the tip, along the slope) and th is the angle on the flat sheet, from -(2 pi - gap)/2 to (2 pi - gap)/2.
+     The flat sheet lies level (y = 0) with the wedge facing the viewer. For every t the shape is a piece of a cone, so no
+     length changes. coneTurn says how many times bigger the angle around the axis is than the angle on the sheet. */
+  const coneTurn = (t, gap) => 1 + t * (TAU / (TAU - gap) - 1);
+  function cone(rho, th, t, gap) {
+    const m = coneTurn(t, gap), k = 1 / m, a = m * th;
+    return [rho * k * Math.sin(a), -rho * Math.sqrt(Math.max(0, 1 - k * k)), -rho * k * Math.cos(a)];
+  }
+
+  /* Sphere of radius 1. u is the angle around (-pi to pi) and v the angle up from the middle ring (-pi/2 to pi/2).
+     For 0 < t < 1 the sheet lies on a sphere of radius 1/t and covers t times each angle, so the top and bottom edges
+     shrink steadily to points. The side edges come forward and meet in front, as on the cylinder. */
+  function sphere(u, v, t) {
+    const cv = Math.cos(t * v);
+    return [cv * S(u, t), S(v, t), C(v, t) + cv * C(u, t) - t];
+  }
+  /* How long one step around a ring is, compared with the same step on the middle ring */
+  const ringStep = (v) => Math.cos(v);
+
+  /* Torus about the z axis, with ring radius R and tube radius r. u is the angle round the ring and v the angle round
+     the tube, both from -pi to pi. a rolls the sheet (R u wide, r v tall) into a tube lying on its side, and b bends the
+     tube round into a ring. The tube's seam and the ring's join are both where the sheet's edges meet. */
+  function torusAB(u, v, a, b, R, r) {
+    const p = r * S(v, a);
+    return [R * S(u, b) + p * Math.sin(b * u), p * Math.cos(b * u) - R * C(u, b) + R * b, r * (C(v, a) - a)];
+  }
+  /* One slider for both: the first half rolls the tube, the second half bends it into a ring */
+  const torusStages = (t) => [Math.min(1, 2 * t), Math.max(0, 2 * t - 1)];
+  function torus(u, v, t, R, r) { const [a, b] = torusStages(t); return torusAB(u, v, a, b, R, r); }
+  /* How long a line round the ring is at tube angle v, compared with the same line on the flat sheet, once the tube is
+     rolled (a = 1) and bent by b */
+  const torusStep = (v, b, R, r) => 1 + b * (r / R) * Math.sin(v);
+
+  /* ----- four ways to lay the sphere flat: each takes the angle around and the angle up and returns [x, y], y up ----- */
+  /* Both angles drawn evenly */
+  const equirectangular = (lon, lat) => [lon, lat];
+  /* The top point in the centre and true distances from it; the zero line runs up the page and the angle around
+     turns clockwise, which is how the sphere looks from above its top point in the 3D pictures */
+  function azimuthalEquidistant(lon, lat) { const d = PI / 2 - lat; return [d * Math.sin(lon), d * Math.cos(lon)]; }
+  /* Straight on from far away, looking at the middle ring where the angle around is 0. The third number is how far
+     the point is toward the viewer: below 0 it is on the far half and cannot be seen. */
+  function orthographic(lon, lat) { const c = Math.cos(lat); return [c * Math.sin(lon), Math.sin(lat), c * Math.cos(lon)]; }
+  /* Shapes kept: the up spacing is stretched as much as the sideways spacing */
+  const mercator = (lon, lat) => [lon, Math.log(Math.tan(PI / 4 + lat / 2))];
+
+  /* n points round the small circle of angular radius rad about (lon0, lat0), first point repeated at the end.
+     The angle around is not wrapped, so the outline stays in one piece as long as neither end point of the sphere is inside. */
+  function smallCircle(lon0, lat0, rad, n) {
+    const out = [], s0 = Math.sin(lat0), c0 = Math.cos(lat0), sd = Math.sin(rad), cd = Math.cos(rad);
+    for (let i = 0; i <= n; i++) {
+      const b = TAU * (i % n) / n, sl = s0 * cd + c0 * sd * Math.cos(b);
+      out.push([lon0 + Math.atan2(Math.sin(b) * sd * c0, cd - s0 * sl), Math.asin(Math.max(-1, Math.min(1, sl)))]);
+    }
+    return out;
+  }
+
+  /* ----- turning and drawing ----- */
+  /* The view as a 3 by 3 matrix, rows first: turn by yaw about the upright axis, then tilt by pitch about the axis that
+     runs across the screen. A positive pitch brings the top toward the viewer. */
+  function view(yaw, pitch) {
+    const cy = Math.cos(yaw), sy = Math.sin(yaw), cx = Math.cos(pitch), sx = Math.sin(pitch);
+    return [cy, 0, sy, sx * sy, cx, -sx * cy, -cx * sy, sx, cx * cy];
+  }
+  const turn = (m, p) => [m[0] * p[0] + m[1] * p[1] + m[2] * p[2], m[3] * p[0] + m[4] * p[1] + m[5] * p[2], m[6] * p[0] + m[7] * p[1] + m[8] * p[2]];
+  /* Screen position [x, y] with y down, and the depth: a bigger depth is nearer the viewer, so draw small depths first */
+  function project(m, p, scale, cx, cy) { const q = turn(m, p); return [cx + scale * q[0], cy - scale * q[1], q[2]]; }
+
+  /* ----- a straight line on the chart of the two numbers ----- */
+  /* U counts turns around (the chart is one turn wide) and V runs from 0 at the bottom of the chart to 1 at the top.
+     The line starts at (0, v0) and climbs k/den of the chart's height for each turn. If wrapV is true the top edge is
+     glued to the bottom (the torus) and the line runs until it closes up; otherwise it runs until it leaves the top or
+     bottom, or closes after one turn if it is level. It never runs longer than maxTurns. k and den are whole numbers.
+     Returns { turns, end } with end one of 'closed', 'top', 'bottom', 'limit' or 'none' (nothing to draw). */
+  const gcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) [a, b] = [b, a % b]; return a; };
+  function chartLine(v0, k, den, wrapV, maxTurns) {
+    if (k === 0) return { turns: 1, end: 'closed', loops: 0 };
+    const s = k / den;
+    if (wrapV) { const n = den / gcd(k, den); return n <= maxTurns ? { turns: n, end: 'closed', loops: Math.abs(k) / gcd(k, den) } : { turns: maxTurns, end: 'limit', loops: 0 }; }
+    /* How far there is to go, in steps of 1/den of the chart, over the steps climbed in one turn. When the start is on a
+       whole step the count comes from whole numbers, so 19 steps at 4 a turn is 4.75 exactly, never 4.7499... */
+    const left = (s > 0 ? 1 - v0 : v0) * den, whole = Math.round(left), turns = (Math.abs(left - whole) < 1e-9 ? whole : left) / Math.abs(k);
+    if (turns < 1e-9) return { turns: 0, end: 'none', loops: 0 };
+    return turns > maxTurns ? { turns: maxTurns, end: 'limit', loops: 0 } : { turns, end: s > 0 ? 'top' : 'bottom', loops: 0 };
+  }
+  /* The same line cut into the pieces that fit on the chart, each [x1, y1, x2, y2] with every number from 0 to 1 */
+  function chartPieces(v0, k, den, wrapV, turns) {
+    const s = k / den, cuts = [0, turns];
+    for (let n = 1; n < turns - 1e-9; n++) cuts.push(n);
+    if (wrapV && s !== 0) { const lo = Math.min(v0, v0 + s * turns), hi = Math.max(v0, v0 + s * turns); for (let n = Math.ceil(lo + 1e-9); n < hi - 1e-9; n++) cuts.push((n - v0) / s); }
+    cuts.sort((a, b) => a - b);
+    const out = [];
+    for (let i = 0; i + 1 < cuts.length; i++) {
+      const a = cuts[i], b = cuts[i + 1]; if (b - a < 1e-9) continue;
+      const mid = (a + b) / 2, U0 = Math.floor(mid), V0 = wrapV ? Math.floor(v0 + s * mid) : 0;
+      out.push([a - U0, v0 + s * a - V0, b - U0, v0 + s * b - V0]);
+    }
+    return out;
+  }
+
+  return { PI, TAU, S, C, cylinder, coneTurn, cone, sphere, ringStep, torusAB, torusStages, torus, torusStep,
+    equirectangular, azimuthalEquidistant, orthographic, mercator, smallCircle, view, turn, project, gcd, chartLine, chartPieces };
+})();
+const G = GSURF, PI = Math.PI, TAU = 2 * PI, D = PI / 180;
+const $ = (id) => document.getElementById(id);
+const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+const mod = (a, n) => ((a % n) + n) % n;
+/* Numbers are written here, never by the browser's own locale: fixed decimals, a true minus sign and no "−0" */
+const fx = (x, d) => { let s = x.toFixed(d); if (+s === 0) s = (0).toFixed(d); return s.replace('-', '−'); };
+const tidy = (x, d) => { const s = fx(x, d); return s.indexOf('.') < 0 ? s : s.replace(/0+$/, '').replace(/\.$/, ''); };
+const still = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+const radio = (name) => document.querySelector(`input[name="${name}"]:checked`).value;
+const onRadio = (name, fn) => document.querySelectorAll(`input[name="${name}"]`).forEach((el) => el.addEventListener('change', fn));
+
+/* ---------- words under each picture ---------- */
+/* The words change at once on screen. Screen readers get them from one quiet status line, a moment after the last
+   change, and only when the words are new. */
+const shown = new Map();
+let liveTimer = 0, liveText = '', started = false;
+function say(id, html) {
+  if (shown.get(id) === html) return;
+  shown.set(id, html);
+  const el = $(id); el.innerHTML = html;
+  if (!started) return;
+  clearTimeout(liveTimer);
+  liveTimer = setTimeout(() => { const t = el.textContent.replace(/\s+/g, ' ').trim(); if (t !== liveText) { liveText = t; $('gs-live').textContent = t; } }, 400);
+}
+function setVal(id, text) { const el = $(id), o = $(id + '-o'); if (o.textContent !== text) o.textContent = text; if (el.getAttribute('aria-valuetext') !== text) el.setAttribute('aria-valuetext', text); }
+
+/* ---------- pictures are drawn only while they are on screen ---------- */
+const figs = [];
+let raf = 0;
+function flush() { raf = 0; for (const f of figs) if (f.dirty && f.vis) { f.dirty = false; f.draw(); } }
+function touch(f) { f.dirty = true; if (f.vis && !raf) raf = requestAnimationFrame(flush); }
+const io = 'IntersectionObserver' in window ? new IntersectionObserver((es) => {
+  for (const e of es) { const f = figs.find((x) => x.el === e.target); if (f) { f.vis = e.isIntersecting; if (f.vis && f.dirty) touch(f); } }
+}, { rootMargin: '120px' }) : null;
+const ro = 'ResizeObserver' in window ? new ResizeObserver((es) => { for (const e of es) { const f = figs.find((x) => x.el === e.target); if (f) touch(f); } }) : null;
+function Fig(el, draw) { const f = { el, draw, dirty: true, vis: !io }; figs.push(f); if (io) io.observe(el); if (ro) ro.observe(el); return f; }
+if (!ro) window.addEventListener('resize', () => figs.forEach(touch));
+
+/* ---------- colours for the 3D pictures, read from the page so they follow light and dark ---------- */
+let palette = null;
+function pal() {
+  if (palette) return palette;
+  const cs = getComputedStyle(document.documentElement), g = (n, fb) => { const v = cs.getPropertyValue(n).trim(); return /^#[0-9a-f]{6}$/i.test(v) ? v : fb; };
+  const rgba = (h, a) => { const n = parseInt(h.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+  const sheet = g('--gs-sheet', '#FFFFFF');
+  palette = { sheet, veil: rgba(sheet, 0.6), cell: rgba(g('--gs-cell', '#BFE3CB'), 0.9), grid: g('--gs-grid', '#6E7868'), edge: g('--gs-edge', '#434C41'), hi: g('--gs-hi', '#1D6A3D'), hi2: g('--gs-hi2', '#86590A'), ink: g('--gs-ink', '#172019') };
+  return palette;
+}
+if (window.matchMedia) { const mq = matchMedia('(prefers-color-scheme: dark)'), again = () => { palette = null; figs.forEach(touch); }; if (mq.addEventListener) mq.addEventListener('change', again); else if (mq.addListener) mq.addListener(again); }
+/* line styles: colour, width, round ends */
+const LINES = [null, ['grid', 1, 0], ['edge', 1.6, 0], ['hi', 3, 1], ['hi', 2.2, 1], ['edge', 2.2, 1], ['hi2', 4.5, 1], ['hi', 4.5, 1]];
+
+/* ---------- a 3D picture: turn it by dragging or with the arrow keys ---------- */
+function Scene(id, yaw, pitch) {
+  const cv = $(id), s = { cv, ctx: cv.getContext('2d'), yaw, pitch, home: [yaw, pitch], W: 0, H: 0, dpr: 0, fig: null, anim: 0 };
+  let drag = null;
+  cv.addEventListener('pointerdown', (e) => {
+    if (e.button) return;
+    drag = { x: e.clientX, y: e.clientY, id: e.pointerId, yaw: s.yaw, pitch: s.pitch }; stop(s);
+    try { cv.setPointerCapture(e.pointerId); } catch (err) { /* the drag still works while the pointer stays over the picture */ }
+  });
+  cv.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
+    s.yaw += dx * 0.011; s.pitch = clamp(s.pitch + dy * 0.011, -PI / 2, PI / 2); touch(s.fig);
+  });
+  ['pointerup', 'lostpointercapture'].forEach((t) => cv.addEventListener(t, (e) => { if (drag && e.pointerId === drag.id) drag = null; }));
+  // a touch that turns out to be the reader scrolling the page is cancelled: put back the little it turned the picture
+  cv.addEventListener('pointercancel', (e) => { if (drag && e.pointerId === drag.id) { s.yaw = drag.yaw; s.pitch = drag.pitch; drag = null; touch(s.fig); } });
+  cv.addEventListener('keydown', (e) => {
+    const m = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (!m || e.altKey || e.ctrlKey || e.metaKey) return;
+    e.preventDefault(); stop(s);
+    s.yaw += m[0] * PI / 18; s.pitch = clamp(s.pitch + m[1] * PI / 18, -PI / 2, PI / 2); touch(s.fig);
+  });
+  return s;
+}
+function stop(s) { if (s.anim) { cancelAnimationFrame(s.anim); s.anim = 0; } }
+/* Turn the view to a new direction: in one jump if the reader asked for less motion, otherwise over half a second */
+function glide(s, yaw, pitch) {
+  stop(s);
+  const y0 = s.yaw, p0 = s.pitch, dy = mod(yaw - y0 + PI, TAU) - PI, t0 = performance.now();
+  if (still()) { s.yaw = yaw; s.pitch = pitch; touch(s.fig); return; }
+  const step = (now) => {
+    const k = Math.min(1, (now - t0) / 500), e = k * k * (3 - 2 * k);
+    s.yaw = y0 + dy * e; s.pitch = p0 + (pitch - p0) * e; touch(s.fig);
+    s.anim = k < 1 ? requestAnimationFrame(step) : 0;
+  };
+  s.anim = requestAnimationFrame(step);
+}
+function size(s) {
+  const W = s.cv.clientWidth, H = s.cv.clientHeight, dpr = Math.min(window.devicePixelRatio || 1, 2);
+  if (W !== s.W || H !== s.H || dpr !== s.dpr) { s.W = W; s.H = H; s.dpr = dpr; s.cv.width = Math.max(1, Math.round(W * dpr)); s.cv.height = Math.max(1, Math.round(H * dpr)); }
+}
+
+/* ---------- what goes into a 3D picture ---------- */
+/* P: points (x, y, z, ...). Q: four-cornered patches [a, b, c, d, fill, four edge styles]. S: pieces of curves drawn on a
+   patch [a, b, style, patch]. T: labels and dots, drawn last. */
+const Build = () => ({ P: [], Q: [], S: [], T: [] });
+function addPt(L, p) { L.P.push(p[0], p[1], p[2]); return L.P.length / 3 - 1; }
+/* A sheet of nu by nv patches. uLine(i, j) is the style of the line u = u_i beside patch row j (0 for none);
+   vLine(j, i) likewise for the line v = v_j; cell(i, j) is 1 for a shaded patch. */
+function surface(L, fn, U, V, o) {
+  const [u0, u1, nu] = U, [v0, v1, nv] = V, du = (u1 - u0) / nu, dv = (v1 - v0) / nv, base = L.P.length / 3, q0 = L.Q.length;
+  for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) addPt(L, fn(u0 + i * du, v0 + j * dv));
+  const id = (i, j) => base + i * (nv + 1) + j, ul = o.uLine || (() => 1), vl = o.vLine || (() => 1), cell = o.cell || (() => 0);
+  for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++)
+    L.Q.push([id(i, j), id(i + 1, j), id(i + 1, j + 1), id(i, j + 1), cell(i, j), vl(j, i), ul(i + 1, j), vl(j + 1, i), ul(i, j)]);
+  return { fn, u0, v0, du, dv, nu, nv, q0, wrapU: !!o.wrapU, wrapV: !!o.wrapV };
+}
+/* A curve on a sheet, given in the sheet's own two numbers. It is cut where it crosses from one patch to the next, so
+   each piece is hidden or shown with the patch it lies on. */
+function curve(L, sf, uv, style) {
+  for (let k = 0; k + 1 < uv.length; k++) {
+    const ua = uv[k][0], va = uv[k][1], ub = uv[k + 1][0], vb = uv[k + 1][1];
+    const fa = (ua - sf.u0) / sf.du, fb = (ub - sf.u0) / sf.du, ga = (va - sf.v0) / sf.dv, gb = (vb - sf.v0) / sf.dv, cuts = [0, 1];
+    for (let n = Math.ceil(Math.min(fa, fb) + 1e-9); n < Math.max(fa, fb) - 1e-9; n++) cuts.push((n - fa) / (fb - fa));
+    for (let n = Math.ceil(Math.min(ga, gb) + 1e-9); n < Math.max(ga, gb) - 1e-9; n++) cuts.push((n - ga) / (gb - ga));
+    if (cuts.length > 2) cuts.sort((a, b) => a - b);
+    for (let c = 0; c + 1 < cuts.length; c++) {
+      const a = cuts[c], b = cuts[c + 1], m = (a + b) / 2; if (b - a < 1e-12) continue;
+      let ci = Math.floor(fa + (fb - fa) * m), cj = Math.floor(ga + (gb - ga) * m);
+      ci = sf.wrapU ? mod(ci, sf.nu) : clamp(ci, 0, sf.nu - 1); cj = sf.wrapV ? mod(cj, sf.nv) : clamp(cj, 0, sf.nv - 1);
+      L.S.push([addPt(L, sf.fn(ua + (ub - ua) * a, va + (vb - va) * a)), addPt(L, sf.fn(ua + (ub - ua) * b, va + (vb - va) * b)), style, sf.q0 + ci * sf.nv + cj]);
+    }
+  }
+}
+/* The largest scale at which the points P, centred as render centres them, fit a picture with half-width hw and
+   half-height hh when seen through the view m */
+function fitScale(P, m, hw, hh) {
+  const n = P.length / 3, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+  for (let k = 0; k < n; k++) for (let a = 0; a < 3; a++) { const v = P[3 * k + a]; if (v < lo[a]) lo[a] = v; if (v > hi[a]) hi[a] = v; }
+  const cx = (lo[0] + hi[0]) / 2, cy = (lo[1] + hi[1]) / 2, cz = (lo[2] + hi[2]) / 2;
+  let mx = 1e-6, my = 1e-6;
+  for (let k = 0; k < n; k++) {
+    const x = P[3 * k] - cx, y = P[3 * k + 1] - cy, z = P[3 * k + 2] - cz;
+    mx = Math.max(mx, Math.abs(m[0] * x + m[1] * y + m[2] * z)); my = Math.max(my, Math.abs(m[3] * x + m[4] * y + m[5] * z));
+  }
+  return Math.min(hw / mx, hh / my);
+}
+/* Draw it: far patches first, each as a thin veil of sheet colour with its grid lines on top, so whatever lies behind
+   a patch shows through fainter. */
+function render(s, L, o) {
+  size(s);
+  const ctx = s.ctx, W = s.W, H = s.H, P = L.P, n = P.length / 3, c = pal();
+  if (!W || !H || !n) return;
+  let lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+  for (let k = 0; k < n; k++) for (let a = 0; a < 3; a++) { const v = P[3 * k + a]; if (v < lo[a]) lo[a] = v; if (v > hi[a]) hi[a] = v; }
+  const cx = (lo[0] + hi[0]) / 2, cy = (lo[1] + hi[1]) / 2, cz = (lo[2] + hi[2]) / 2, m = G.view(s.yaw, s.pitch);
+  const X = new Float64Array(n), Y = new Float64Array(n), Z = new Float64Array(n);
+  let mx = 1e-6, my = 1e-6;
+  for (let k = 0; k < n; k++) {
+    const x = P[3 * k] - cx, y = P[3 * k + 1] - cy, z = P[3 * k + 2] - cz;
+    X[k] = m[0] * x + m[1] * y + m[2] * z; Y[k] = m[3] * x + m[4] * y + m[5] * z; Z[k] = m[6] * x + m[7] * y + m[8] * z;
+    if (Math.abs(X[k]) > mx) mx = Math.abs(X[k]); if (Math.abs(Y[k]) > my) my = Math.abs(Y[k]);
+  }
+  const padX = o.padX || 12, padY = o.padY || 12;
+  let sc = Math.min((W / 2 - padX) / mx, (H / 2 - padY) / my);
+  if (o.fixed) sc = Math.min(sc, o.fixed(W, H));
+  /* o.same lists the shape at its other stages: the picture is fitted to all of them at once, so its scale stays the
+     same from one stage to the next however the view is turned */
+  if (o.same) for (const other of o.same) sc = Math.min(sc, fitScale(other, m, W / 2 - padX, H / 2 - padY));
+  for (let k = 0; k < n; k++) { X[k] = W / 2 + sc * X[k]; Y[k] = H / 2 - sc * Y[k]; }
+  const Q = L.Q, S = L.S, nq = Q.length, ns = S.length, key = new Float64Array(nq + ns), order = new Uint32Array(nq + ns);
+  for (let i = 0; i < nq; i++) { const q = Q[i]; key[i] = (Z[q[0]] + Z[q[1]] + Z[q[2]] + Z[q[3]]) / 4; order[i] = i; }
+  for (let j = 0; j < ns; j++) { key[nq + j] = key[S[j][3]] + 1e-7; order[nq + j] = nq + j; }
+  order.sort((a, b) => key[a] - key[b] || a - b);
+  ctx.setTransform(s.dpr, 0, 0, s.dpr, 0, 0); ctx.clearRect(0, 0, W, H); ctx.lineJoin = 'round';
+  let pen = -1, open = false;
+  const setPen = (st) => { if (st === pen) return; pen = st; const d = LINES[st]; ctx.strokeStyle = c[d[0]]; ctx.lineWidth = d[1]; ctx.lineCap = d[2] ? 'round' : 'butt'; };
+  const close = () => { if (open) { ctx.stroke(); open = false; } };
+  for (let t = 0; t < order.length; t++) {
+    const it = order[t];
+    if (it >= nq) { // a piece of a curve: pieces in the same style that follow each other go down in one stroke
+      const sg = S[it - nq];
+      if (!open || sg[2] !== pen) { close(); setPen(sg[2]); ctx.beginPath(); open = true; }
+      ctx.moveTo(X[sg[0]], Y[sg[0]]); ctx.lineTo(X[sg[1]], Y[sg[1]]);
+      continue;
+    }
+    close();
+    const q = Q[it];
+    ctx.fillStyle = q[4] ? c.cell : c.veil;
+    ctx.beginPath(); ctx.moveTo(X[q[0]], Y[q[0]]); ctx.lineTo(X[q[1]], Y[q[1]]); ctx.lineTo(X[q[2]], Y[q[2]]); ctx.lineTo(X[q[3]], Y[q[3]]); ctx.closePath(); ctx.fill();
+    let done = 0;
+    for (let e = 0; e < 4; e++) {
+      const st = q[5 + e]; if (!st || (done >> e) & 1) continue;
+      setPen(st); ctx.beginPath();
+      for (let f = e; f < 4; f++) if (q[5 + f] === st) { done |= 1 << f; const a = q[f], b = q[(f + 1) % 4]; ctx.moveTo(X[a], Y[a]); ctx.lineTo(X[b], Y[b]); }
+      ctx.stroke();
+    }
+  }
+  close();
+  /* labels and dots go on top; one whose spot faces away is left out (a dot is drawn hollow instead) */
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '600 12px "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace';
+  const spot = (t) => {
+    const x = t.p[0] - cx, y = t.p[1] - cy, z = t.p[2] - cz;
+    return [W / 2 + sc * (m[0] * x + m[1] * y + m[2] * z), H / 2 - sc * (m[3] * x + m[4] * y + m[5] * z),
+      !t.n || m[6] * t.n[0] + m[7] * t.n[1] + m[8] * t.n[2] + (t.up || 0) * Math.abs(m[7]) > (t.dot ? 0 : t.min || 0.18)];
+  };
+  const ink = [], shift = new Map(), gone = new Set(); // where the labels drawn so far are; labels moved sideways; labels written with their partner
+  for (const t of L.T) {
+    const [px, py, front] = spot(t);
+    if (t.dot) {
+      ctx.beginPath(); ctx.arc(px, py, 5, 0, TAU); ctx.lineWidth = 2;
+      if (front) { ctx.fillStyle = c.hi; ctx.fill(); ctx.strokeStyle = c.sheet; ctx.stroke(); } else { ctx.strokeStyle = c.hi; ctx.stroke(); }
+      continue;
+    }
+    if (!front || gone.has(t)) continue;
+    let text = t.text, tx = px + (t.dx || 0) + (shift.get(t) || 0);
+    const ty = py + (t.dy || 0);
+    if (t.pair) { // two labels whose spots have come close: moved apart just far enough to read, or written as one label where the section gives one (joined) and the spots are the same
+      const q = spot(t.pair), gap = q[0] - px, room = (ctx.measureText(t.text).width + ctx.measureText(t.pair.text).width) / 2 + 6;
+      if (q[2] && Math.abs(gap) < room && Math.abs(q[1] - py) < 13) {
+        if (t.joined && Math.abs(gap) < 0.5 && Math.abs(q[1] - py) < 0.5) { text = t.joined; gone.add(t.pair); }
+        else { const push = (room - Math.abs(gap)) / 2 * (gap < 0 ? -1 : 1); tx -= push; shift.set(t.pair, push); }
+      }
+    }
+    /* a label marked yield is left out where it would cover one already drawn; a label with no box has a pale outline
+       that reaches 2 px past its letters, and that counts as covering too */
+    const w = ctx.measureText(text).width + (t.box ? 8 : 0), h = t.box ? 17 : 9, r = [tx - w / 2, ty - h / 2, tx + w / 2, ty + h / 2], halo = t.box ? 0 : 2;
+    if (t.yield && ink.some((b) => Math.min(r[2] + halo, b[2]) - Math.max(r[0] - halo, b[0]) > 1 && Math.min(r[3] + halo, b[3]) - Math.max(r[1] - halo, b[1]) > 1)) continue;
+    ink.push(r);
+    if (t.box) {
+      ctx.fillStyle = c.sheet; ctx.strokeStyle = c.edge; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.rect(Math.round(tx - w / 2) + 0.5, Math.round(ty - 17 / 2) + 0.5, Math.round(w), 17); ctx.fill(); ctx.stroke();
+    } else { ctx.strokeStyle = c.sheet; ctx.lineWidth = 4; ctx.strokeText(text, tx, ty); }
+    ctx.fillStyle = c.ink; ctx.fillText(text, tx, ty + 0.5);
+  }
+}
+
+/* Labels in order of nearness, the one nearest the viewer first, so that where two marked yield would print over each
+   other the nearer one is the one that stays */
+function nearFirst(s, list) {
+  const m = G.view(s.yaw, s.pitch), depth = (t) => m[6] * t.p[0] + m[7] * t.p[1] + m[8] * t.p[2];
+  return list.slice().sort((a, b) => depth(b) - depth(a));
+}
+
+/* ---------- 1. two numbers name a point ---------- */
+(function () {
+  const svg = $('gs-pt-svg'), C0 = 160, K = 23, R0 = 148;
+  const X = (x) => C0 + K * x, Y = (y) => C0 - K * y;
+  let h = `<defs><clipPath id="gs-pt-clip"><rect x="${C0 - R0}" y="${C0 - R0}" width="${2 * R0}" height="${2 * R0}"/></clipPath></defs>`;
+  h += `<rect class="gs-paper" x="${C0 - R0}" y="${C0 - R0}" width="${2 * R0}" height="${2 * R0}"/><g clip-path="url(#gs-pt-clip)" aria-hidden="true">`;
+  h += '<g id="gs-pt-gsq">';
+  for (let k = -6; k <= 6; k++) h += `<path class="${k ? 'gs-sq' : 'gs-ax'}" d="M${X(k)} ${C0 - R0}V${C0 + R0}M${C0 - R0} ${Y(k)}H${C0 + R0}"/>`;
+  for (const k of [-6, -4, -2, 2, 4, 6]) h += `<text x="${X(k)}" y="${Y(0) + 13}" text-anchor="middle">${fx(k, 0)}</text><text x="${X(0) - 5}" y="${Y(k) + 4}" text-anchor="end">${fx(k, 0)}</text>`;
+  h += '</g><g id="gs-pt-gpo">';
+  for (let r = 1; r <= 9; r++) h += `<circle class="gs-po" cx="${C0}" cy="${C0}" r="${K * r}"/>`;
+  for (let a = 0; a < 12; a++) h += `<path class="gs-po" d="M${C0} ${C0}L${(C0 + 230 * Math.cos(a * 30 * D)).toFixed(1)} ${(C0 - 230 * Math.sin(a * 30 * D)).toFixed(1)}"/>`;
+  h += '</g><path class="gs-hsq" id="gs-pt-hsq" d=""/><path class="gs-hpo" id="gs-pt-hpo" d=""/></g>';
+  h += '<g id="gs-pt-h" tabindex="0" role="img" aria-roledescription="movable point"><circle class="gs-ring" r="12"/><circle class="gs-dot" r="6"/><circle class="gs-hit" r="22"/></g>';
+  svg.innerHTML = h;
+  const hd = $('gs-pt-h'), ix = $('gs-pt-x'), iy = $('gs-pt-y');
+  function update() {
+    const x = +ix.value, y = +iy.value, r = Math.hypot(x, y), th = mod(Math.atan2(y, x) / D, 360), sq = $('gs-pt-sq').checked, po = $('gs-pt-po').checked;
+    $('gs-pt-gsq').toggleAttribute('hidden', !sq); $('gs-pt-gpo').toggleAttribute('hidden', !po);
+    hd.setAttribute('transform', `translate(${X(x)} ${Y(y)})`);
+    $('gs-pt-hsq').setAttribute('d', sq ? `M${X(x)} ${C0 - R0}V${C0 + R0}M${C0 - R0} ${Y(y)}H${C0 + R0}` : '');
+    let d = '';
+    if (po && r > 0) {
+      const ux = x / r, uy = y / r, a = 0.9 * K, big = th > 180 ? 1 : 0;
+      d = `M${C0 + K * r} ${C0}A${K * r} ${K * r} 0 1 0 ${C0 - K * r} ${C0}A${K * r} ${K * r} 0 1 0 ${C0 + K * r} ${C0}M${C0} ${C0}L${(C0 + 230 * ux).toFixed(1)} ${(C0 - 230 * uy).toFixed(1)}`;
+      if (th > 0) d += `M${C0 + a} ${C0}A${a} ${a} 0 ${big} 0 ${(C0 + a * ux).toFixed(1)} ${(C0 - a * uy).toFixed(1)}`;
+    }
+    $('gs-pt-hpo').setAttribute('d', d);
+    const xs = tidy(x, 1), ys = tidy(y, 1), rs = tidy(r, 2), ts = tidy(th, 1) + '°';
+    setVal('gs-pt-x', xs); setVal('gs-pt-y', ys);
+    const label = `Point at ${xs} across and ${ys} up. Use the arrow keys to move it.`;
+    if (hd.getAttribute('aria-label') !== label) hd.setAttribute('aria-label', label);
+    say('gs-pt-say', `<p><b>Square grid:</b> ${xs} across and ${ys} up. <var>(x, y) = (${xs}, ${ys})</var></p>` + (r > 0
+      ? `<p><b>Circular grid:</b> ${rs} from the centre, on the spoke at ${ts}. <var>(r, θ) = (${rs}, ${ts})</var></p>`
+      : '<p><b>Circular grid:</b> 0 from the centre, and no single spoke: every angle fits. <var>(r, θ) = (0, any angle)</var></p>'));
+  }
+  const snap = (v) => clamp(Math.round(v * 2) / 2, -6, 6);
+  function moveTo(e) { const b = svg.getBoundingClientRect(), k = 320 / b.width; ix.value = snap(((e.clientX - b.left) * k - C0) / K); iy.value = snap((C0 - (e.clientY - b.top) * k) / K); update(); }
+  let drag = null;
+  hd.addEventListener('pointerdown', (e) => { if (e.button) return; drag = e.pointerId; try { hd.setPointerCapture(e.pointerId); } catch (err) { /* dragging still works over the point */ } e.preventDefault(); hd.focus({ preventScroll: true }); });
+  hd.addEventListener('pointermove', (e) => { if (drag === e.pointerId) moveTo(e); });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((t) => hd.addEventListener(t, (e) => { if (drag === e.pointerId) drag = null; }));
+  // touch-action is not honoured on a shape inside an SVG, so a touch that starts on the point is kept from scrolling the page this way
+  for (const t of ['touchstart', 'touchmove']) hd.addEventListener(t, (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+  svg.addEventListener('click', (e) => { if (!hd.contains(e.target)) moveTo(e); });
+  hd.addEventListener('keydown', (e) => {
+    const m = { ArrowLeft: [-0.5, 0], ArrowRight: [0.5, 0], ArrowUp: [0, 0.5], ArrowDown: [0, -0.5] }[e.key];
+    if (!m || e.altKey || e.ctrlKey || e.metaKey) return;
+    e.preventDefault(); ix.value = snap(+ix.value + m[0]); iy.value = snap(+iy.value + m[1]); update();
+  });
+  for (const id of ['gs-pt-x', 'gs-pt-y']) $(id).addEventListener('input', update);
+  for (const id of ['gs-pt-sq', 'gs-pt-po']) $(id).addEventListener('change', update);
+  update();
+})();
+
+/* A 3D picture with its Reset view button */
+function Stage(id, yaw, pitch, draw) {
+  const s = Scene(id + '-cv', yaw, pitch);
+  s.fig = Fig(s.cv, () => draw(s));
+  const b = $(id + '-reset'); if (b) b.addEventListener('click', () => glide(s, s.home[0], s.home[1]));
+  return s;
+}
+
+/* ---------- 2. the cylinder ---------- */
+(function () {
+  const it = $('gs-cyl-t');
+  /* the sheet's top and bottom edges at every stop of the Roll slider (they reach as far as the sheet does) */
+  let stages = null;
+  const allStages = () => stages || (stages = Array.from({ length: 101 }, (_, k) => {
+    const P = []; for (let i = 0; i <= 48; i++) for (const v of [-PI / 2, PI / 2]) P.push(...G.cylinder(-PI + i * TAU / 48, v, k / 100)); return P;
+  }));
+  const inCell = (i) => i >= 36 && i < 40; // the shaded square: one square of the sheet, outlined so it can be told from its neighbours
+  const s = Stage('gs-cyl', -0.45, 0.3, (sc) => {
+    const t = +it.value / 100, L = Build(), fn = (u, v) => G.cylinder(u, v, t);
+    surface(L, fn, [-PI, PI, 48], [-PI / 2, PI / 2, 6], {
+      uLine: (i, j) => (i % 4 ? 0 : i === 0 || i === 48 ? 3 : j === 3 && (i === 36 || i === 40) ? 4 : 1),
+      vLine: (j, i) => (j === 0 || j === 6 ? 2 : (j === 3 || j === 4) && inCell(i) ? 4 : 1), cell: (i, j) => (j === 3 && inCell(i) ? 1 : 0),
+    });
+    const lab = []; for (let k = 0; k <= 12; k += 3) lab.push({ p: fn(-PI + k * PI / 6, PI / 2), text: String(k), dy: -11 });
+    /* the two side edges' labels are moved apart while they are close, and become one label only when the sheet is rolled
+       right up: before that, line 12 has not landed on line 0, even in a view where the two line up on screen */
+    lab[0].pair = lab[4]; if (t === 1) lab[0].joined = '0 = 12';
+    for (const k of [1, 2, 3]) lab[k].yield = 1; // seen from the side, a label on the far half gives way to one in front of it
+    L.T.push(lab[0], lab[4], ...nearFirst(sc, lab.slice(1, 4)));
+    render(sc, L, { same: allStages(), fixed: (W, H) => Math.min((W - 24) / TAU, (H - 60) / PI), padY: 26 });
+  });
+  function update() {
+    const p = +it.value;
+    setVal('gs-cyl-t', p === 0 ? 'flat' : p === 100 ? 'rolled up' : p + '%');
+    say('gs-cyl-say', p === 0 ? '<p>Flat: 12 squares across and 6 tall, each 1 by 1. The lines across the top are numbered 0 to 12.</p>'
+      : p < 100 ? '<p>Part rolled. The sheet is bent, but every square is still 1 by 1 measured along the surface.</p>'
+        : '<p>Rolled up. The 12 squares now go once round, so one square is 30° of turn, and line 12 has landed on line 0.</p><p>Every square is still 1 by 1.</p>');
+    touch(s.fig);
+  }
+  it.addEventListener('input', update); update();
+})();
+
+/* ---------- 3. the cone ---------- */
+(function () {
+  const it = $('gs-cone-t'), ig = $('gs-cone-gap');
+  /* the tip and the outer ring at every stop of the Close slider, kept for each size of wedge (the sheet reaches no
+     further than these) */
+  const stages = new Map();
+  const allStages = (gap, A, nt) => {
+    if (!stages.has(gap)) stages.set(gap, Array.from({ length: 101 }, (_, k) => { const P = [0, 0, 0]; for (let i = 0; i <= nt; i++) P.push(...G.cone(5, -A / 2 + i * A / nt, k / 100, gap)); return P; }));
+    return stages.get(gap);
+  };
+  const s = Stage('gs-cone', 0, 0.62, (sc) => {
+    const t = +it.value / 100, gap = +ig.value * D, A = TAU - gap, nt = Math.round(A / (7.5 * D)), L = Build();
+    surface(L, (th, rho) => G.cone(rho, th, t, gap), [-A / 2, A / 2, nt], [0, 5, 5], {
+      uLine: (i, j) => (i === 0 || i === nt ? 3 : i % 2 ? 0 : j === 3 && (i === nt - 8 || i === nt - 6) ? 4 : 1),
+      vLine: (j, i) => (j === 0 ? 0 : j === 5 || ((j === 3 || j === 4) && i >= nt - 8 && i < nt - 6) ? 4 : 1), cell: (i, j) => (j === 3 && i >= nt - 8 && i < nt - 6 ? 1 : 0),
+    });
+    render(sc, L, { same: allStages(gap, A, nt), fixed: (W, H) => Math.min((W - 20) / 10, (H - 20) / 7.4) });
+  });
+  function update() {
+    const p = +it.value, g = +ig.value, left = 360 - g;
+    setVal('gs-cone-t', p === 0 ? 'flat' : p === 100 ? 'closed' : p + '%'); setVal('gs-cone-gap', g + '°');
+    say('gs-cone-say', `<p>With a ${g}° wedge missing, ${left}° of each ring is left.</p>`
+      + `<p>The outer ring is 5 units from the centre along the sheet, flat or closed. Closed up, it is a full circle of radius <b>${tidy(5 * left / 360, 2)}</b> (5 × ${left} ÷ 360).</p>`
+      + `<p>One full turn round the closed cone is ${left}° on the flat sheet.</p>`);
+    touch(s.fig);
+  }
+  it.addEventListener('input', update); ig.addEventListener('input', update); update();
+})();
+
+/* ---------- 4. the sphere ---------- */
+(function () {
+  const it = $('gs-sph-t'), ir = $('gs-sph-ring');
+  const s = Stage('gs-sph', -0.5, 0.3, (sc) => {
+    const t = +it.value / 100, jr = 12 + Math.round(+ir.value / 7.5), L = Build(), mark = (i) => i === 38 || i === 39;
+    surface(L, (u, v) => G.sphere(u, v, t), [-PI, PI, 48], [-PI / 2, PI / 2, 24], {
+      uLine: (i) => (i % 2 ? 0 : i === 0 || i === 48 ? 2 : 1),
+      vLine: (j, i) => (j === jr ? (mark(i) ? 7 : 4) : j === 12 ? (mark(i) ? 6 : 5) : j % 2 ? 0 : j === 0 || j === 24 ? 2 : 1),
+    });
+    render(sc, L, {});
+  });
+  function update() {
+    const p = +it.value, a = +ir.value, t = p / 100, f = G.ringStep(a * D), ab = Math.abs(a);
+    setVal('gs-sph-t', p === 0 ? 'flat' : p === 100 ? 'a sphere' : p + '%');
+    setVal('gs-sph-ring', a === 0 ? 'the middle ring' : ab === 90 ? (a > 0 ? 'the top point' : 'the bottom point') : `${ab}° ${a > 0 ? 'up' : 'down'}`);
+    let h;
+    if (a === 0) h = '<p><b>The middle ring.</b> A step around is at its full length here: cos 0° = 1.</p>';
+    else if (ab === 90) h = `<p><b>The ${a > 0 ? 'top' : 'bottom'} point.</b> The ring has shrunk to a point, so a step around has no length at all: cos 90° = 0.</p>`;
+    else h = `<p><b>The ring ${ab}° ${a > 0 ? 'up' : 'down'}.</b> One step around is <b>${fx(f, 2)}</b> times as long as the same step on the middle ring, because cos ${ab}° = ${fx(f, 2)}.</p>`;
+    if (p === 0) h += '<p>That is on the finished sphere. On the flat sheet every step is the same length.</p>';
+    else if (p < 100 && a !== 0) h += `<p>That is on the finished sphere. At this stage of wrapping, the step is ${fx(Math.cos(t * a * D), 2)} times its length on the flat sheet.</p>`;
+    say('gs-sph-say', h);
+    touch(s.fig);
+  }
+  it.addEventListener('input', update); ir.addEventListener('input', update);
+  $('gs-sph-top').addEventListener('click', () => glide(s, s.yaw, PI / 2));
+  update();
+})();
+
+/* ---------- 5. counting the angles ---------- */
+(function () {
+  const sph = (u, v) => G.sphere(u, v, 1), U0 = PI; // the zero line is the one that starts in front
+  const s = Stage('gs-ang', 0.55, 0.38, (sc) => {
+    const ud = radio('gs-ang-ud'), ar = radio('gs-ang-ar'), dir = radio('gs-ang-dir'), L = Build();
+    const sf = surface(L, sph, [-PI, PI, 36], [-PI / 2, PI / 2, 18], { uLine: (i) => (i % 3 ? 0 : i === 0 || i === 36 ? 3 : 1), vLine: (j) => (j % 3 ? 0 : j === 9 ? 5 : 1), wrapU: true });
+    /* The angle around grows clockwise, seen from above, as u grows. sign turns that into the reader's choice. */
+    const sign = dir === 'cw' ? 1 : -1, around = [];
+    for (let k = 0; k < 12; k++) {
+      let a = k * 30; if (ar === 'half' && a > 180) a -= 360;
+      const u = U0 + sign * k * 30 * D, p = sph(u, 0); // just outside the middle ring, so they can be read from the side and from above
+      around.push({ p: [1.14 * p[0], 0, 1.14 * p[2]], n: p, up: 0.5, min: 0.1, dy: 12 * Math.cos(sc.pitch), text: (ar === 'half' && k === 6 ? '±' : '') + fx(a, 0) + '°', yield: 1 });
+    }
+    /* near the sphere's edge two around labels can land on the same spot: the zero line's label always stays, then the
+       nearer of any two */
+    L.T.push(around[0], ...nearFirst(sc, around.slice(1)));
+    L.T.push({ p: [0, 1, 0], n: [0, 1, 0], text: ud === 'mid' ? '90°' : '0°', box: 1, dy: -13 }, { p: [0, -1, 0], n: [0, -1, 0], text: ud === 'mid' ? '−90°' : '180°', box: 1, dy: 13 });
+    /* the up-and-down labels sit in a column on the half-way line nearest the viewer; one that would cover an around label
+       or the label of an end point is left out */
+    const uf = U0 + (Math.round(mod(sc.yaw + PI - U0, TAU) / (30 * D) - 0.5) + 0.5) * 30 * D;
+    for (let lat = -60; lat <= 60; lat += 30) { const p = sph(uf, (lat + (lat === 0 ? 9 : 0)) * D); L.T.push({ p, n: p, text: fx(ud === 'mid' ? lat : 90 - lat, 0) + '°', box: 1, yield: 1 }); }
+    /* an arrow round the top, from the zero line, in the direction the count runs */
+    const va = 66 * D, arc = []; for (let k = 0; k <= 16; k++) arc.push([U0 + sign * (4 + k * 3.5) * D, va]);
+    const tip = arc[16]; curve(L, sf, arc, 3);
+    curve(L, sf, [[tip[0] - sign * 9 * D, va + 5 * D], tip, [tip[0] - sign * 9 * D, va - 5 * D]], 3);
+    render(sc, L, { padY: 30, padX: 26 });
+  });
+  function update() {
+    const ud = radio('gs-ang-ud'), ar = radio('gs-ang-ar'), dir = radio('gs-ang-dir');
+    say('gs-ang-say', `<p><b>Up and down:</b> ${ud === 'mid' ? '90° at the top point, 0° on the middle ring and −90° at the bottom' : '0° at the top point, 90° on the middle ring and 180° at the bottom'}.</p>`
+      + `<p><b>Around:</b> ${ar === 'full' ? 'from 0° all the way round to 360°' : 'from the zero line, up to 180° one way and down to −180° the other'}, ${ar === 'full' ? 'counting' : 'positive'} ${dir === 'ccw' ? 'counter-clockwise' : 'clockwise'} seen from above.</p>`);
+    touch(s.fig);
+  }
+  ['gs-ang-ud', 'gs-ang-ar', 'gs-ang-dir'].forEach((n) => onRadio(n, update));
+  $('gs-ang-top').addEventListener('click', () => glide(s, s.yaw, PI / 2));
+  update();
+})();
+
+/* ---------- 6. laying it flat again ---------- */
+(function () {
+  const ih = $('gs-map-h'), svg = $('gs-map-svg'), RAD = 10 * D;
+  const circles = (h) => Array.from({ length: 8 }, (_, k) => G.smallCircle(-PI + k * PI / 4, h, RAD, 48));
+  /* the sphere is tipped toward the viewer while the ring is on its top half and away while it is on the bottom half,
+     so the circles can be seen without turning the picture up or down (a touch drag only turns it sideways) */
+  const TILT = 0.32;
+  let side = +ih.value < 0 ? -1 : 1;
+  const s = Stage('gs-map', PI + 0.45, TILT * side, (sc) => {
+    const L = Build(), sf = surface(L, (u, v) => G.sphere(u, v, 1), [-PI, PI, 36], [-PI / 2, PI / 2, 18], { uLine: (i) => (i % 3 ? 0 : 1), vLine: (j) => (j % 3 ? 0 : j === 9 ? 5 : 1), wrapU: true });
+    for (const c of circles(+ih.value * D)) curve(L, sf, c, 4);
+    render(sc, L, {});
+  });
+  const path = (pts, f) => pts.map((p, i) => { const q = f(p[0], p[1]); return (i ? 'L' : 'M') + q[0].toFixed(1) + ' ' + q[1].toFixed(1); }).join('');
+  const line = (f, a, b, n) => path(Array.from({ length: n + 1 }, (_, i) => [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]), f);
+  function drawMap() {
+    const kind = radio('gs-map-kind'), cs = circles(+ih.value * D);
+    let h = '', g = '', mid = '', cc = '';
+    if (kind === 'equi' || kind === 'merc') {
+      const k = 288 / TAU, top = kind === 'equi' ? PI / 2 : 80 * D, proj = kind === 'equi' ? G.equirectangular : G.mercator, yt = proj(0, top)[1];
+      const f = (lon, lat) => { const q = proj(lon, clamp(lat, -top, top)); return [160 + k * q[0], 120 - k * q[1]]; };
+      h += `<defs><clipPath id="gs-map-clip"><rect x="16" y="${(120 - k * yt).toFixed(1)}" width="288" height="${(2 * k * yt).toFixed(1)}"/></clipPath></defs><rect class="gs-paper" x="16" y="${(120 - k * yt).toFixed(1)}" width="288" height="${(2 * k * yt).toFixed(1)}"/>`;
+      for (let lon = -150; lon <= 150; lon += 30) g += line(f, [lon * D, -top], [lon * D, top], 1);
+      for (const lat of [-60, -30, 30, 60]) g += line(f, [-PI, lat * D], [PI, lat * D], 1);
+      mid = line(f, [-PI, 0], [PI, 0], 1);
+      for (const c of cs) for (const off of [-TAU, 0, TAU]) { // a circle that runs off one side edge comes back in at the other
+        if (c.every((p) => Math.abs(p[0] + off) > PI)) continue;
+        cc += path(c, (lon, lat) => f(lon + off, lat)) + 'Z';
+      }
+    } else if (kind === 'azim') {
+      const k = 108 / PI, f = (lon, lat) => { const q = G.azimuthalEquidistant(lon, lat); return [160 + k * q[0], 120 - k * q[1]]; };
+      h += '<circle class="gs-paper" cx="160" cy="120" r="108"/>';
+      for (let lon = -180; lon < 180; lon += 30) g += line(f, [lon * D, PI / 2], [lon * D, -PI / 2], 1);
+      for (const lat of [60, 30, -30, -60]) g += `M${160 + k * (90 - lat) * D} 120a${k * (90 - lat) * D} ${k * (90 - lat) * D} 0 1 0 ${-2 * k * (90 - lat) * D} 0a${k * (90 - lat) * D} ${k * (90 - lat) * D} 0 1 0 ${2 * k * (90 - lat) * D} 0`;
+      mid = `M${160 + k * PI / 2} 120a${k * PI / 2} ${k * PI / 2} 0 1 0 ${-k * PI} 0a${k * PI / 2} ${k * PI / 2} 0 1 0 ${k * PI} 0`;
+      for (const c of cs) cc += path(c, f) + 'Z';
+    } else {
+      const k = 106, to = (q) => [160 + k * q[0], 120 - k * q[1]], f = (lon, lat) => to(G.orthographic(lon, lat));
+      h += '<circle class="gs-paper" cx="160" cy="120" r="106"/>';
+      for (let lon = -60; lon <= 60; lon += 30) g += line(f, [lon * D, -PI / 2], [lon * D, PI / 2], 24);
+      for (const lat of [-60, -30, 30, 60]) g += line(f, [-PI / 2, lat * D], [PI / 2, lat * D], 1);
+      mid = line(f, [-PI / 2, 0], [PI / 2, 0], 1);
+      for (const c of cs) { // keep the part of each circle on the near half, and close it along the edge of the disc
+        const q = c.slice(0, -1).map((p) => G.orthographic(p[0], p[1])), n = q.length, vis = q.map((p) => p[2] >= 0);
+        if (vis.every((v) => v)) { cc += q.map((p, i) => (i ? 'L' : 'M') + to(p).map((v) => v.toFixed(1)).join(' ')).join('') + 'Z'; continue; }
+        if (!vis.some((v) => v)) continue;
+        let i0 = 0; while (!(vis[i0] && !vis[mod(i0 - 1, n)])) i0++;
+        const edge = (a, b) => { const w = a[2] / (a[2] - b[2]), x = a[0] + (b[0] - a[0]) * w, y = a[1] + (b[1] - a[1]) * w, l = Math.hypot(x, y) || 1; return [x / l, y / l]; };
+        const run = [edge(q[i0], q[mod(i0 - 1, n)])]; let i = i0;
+        while (vis[i]) { run.push(q[i]); i = mod(i + 1, n); }
+        const e1 = edge(q[mod(i - 1, n)], q[i]), a1 = Math.atan2(e1[1], e1[0]), a0 = Math.atan2(run[0][1], run[0][0]), da = mod(a0 - a1 + PI, TAU) - PI;
+        for (let j = 0; j <= 8; j++) run.push([Math.cos(a1 + da * j / 8), Math.sin(a1 + da * j / 8)]);
+        cc += run.map((p, j) => (j ? 'L' : 'M') + to(p).map((v) => v.toFixed(1)).join(' ')).join('') + 'Z';
+      }
+    }
+    svg.innerHTML = h + `<g${kind === 'equi' || kind === 'merc' ? ' clip-path="url(#gs-map-clip)"' : ''}><path class="gs-g" d="${g}"/><path class="gs-mid" d="${mid}"/><path class="gs-circ" d="${cc}"/></g>`;
+  }
+  const mapFig = Fig(svg, drawMap);
+  function update() {
+    const kind = radio('gs-map-kind'), a = +ih.value, ab = Math.abs(a), w = 1 / Math.cos(a * D);
+    const area = fx(w * w, 1) === '1.0' ? fx(w * w, 2) : fx(w * w, 1); // at 10° one decimal would say 1.0 times the area, beside "1.02 times too big each way"
+    if ((a < 0 ? -1 : 1) !== side) { side = -side; s.home[1] = TILT * side; glide(s, s.yaw, s.home[1]); }
+    setVal('gs-map-h', a === 0 ? 'on the middle ring' : `${ab}° ${a > 0 ? 'up' : 'down'}`);
+    const where = a === 0 ? 'On the middle ring' : `At ${ab}° ${a > 0 ? 'up' : 'down'}`;
+    const near = fx(w, 2) === '1.00'; // so close to the middle ring that the stretch rounds to nothing
+    let h;
+    if (kind === 'equi') h = '<p><b>Equirectangular.</b> The whole top edge of the rectangle is the single top point, and the whole bottom edge is the bottom point.</p>'
+      + (a === 0 ? '<p>On the middle ring the circles come out true.</p>' : near ? `<p>${where}, the circles come out very nearly true.</p>` : `<p>${where}, this map draws things <b>${fx(w, 2)}</b> times too wide, and at their true height. That is the stretch at the centre of each circle. The side of the circle further from the middle ring is stretched more.</p>`);
+    else if (kind === 'merc') h = '<p><b>Mercator.</b> The two end points would be infinitely far up and down, so this picture stops at 80°.</p>'
+      + (a === 0 ? '<p>On the middle ring the circles come out true.</p>' : near ? `<p>${where}, the circles come out very nearly true.</p>` : `<p>${where}, this map draws things <b>${fx(w, 2)}</b> times too big each way, so a small shape keeps its shape and covers about ${area} times the area it should. That is the stretch at the centre of each circle. The side of the circle further from the middle ring is stretched more.</p>`);
+    else if (kind === 'azim') { const d = (90 - a) * D, k = d / Math.sin(d); h = '<p><b>Azimuthal equidistant.</b> The top point is the centre, the heavy ring is the middle ring, and the outer edge is the bottom point.</p>'
+      + `<p>${where}, ${90 - a}° from the centre, each circle keeps its true size along the line to the centre and comes out about <b>${fx(k, 2)}</b> times too wide across it.</p>`; }
+    else h = '<p><b>Orthographic.</b> You are looking straight at the middle ring.</p>'
+      + (near ? `<p>${where}, the circle in the middle of the disc comes out nearly true. The ones nearer its edge are squashed thin, and the ones on the far side can’t be seen at all.</p>`
+        : `<p>${where}, you see every circle at a slant. The one in the middle of the picture keeps its width but is only <b>${fx(Math.cos(a * D), 2)}</b> times as tall as it is wide (cos ${ab}°). The ones nearer the edge are squashed more, and the ones on the far side can’t be seen at all.</p>`);
+    say('gs-map-say', h);
+    touch(s.fig); touch(mapFig);
+  }
+  ih.addEventListener('input', update); onRadio('gs-map-kind', update); update();
+})();
+
+/* ---------- 7. the torus ---------- */
+(function () {
+  const it = $('gs-tor-t'), R = 2, r = 1;
+  const s = Stage('gs-tor', -0.4, 0.3, (sc) => {
+    const t = +it.value / 100, L = Build();
+    surface(L, (u, v) => G.torus(u, v, t, R, r), [-PI, PI, 48], [-PI, PI, 24], {
+      uLine: (i) => (i % 2 ? 0 : i === 0 || i === 48 ? 2 : 1), vLine: (j) => (j % 2 ? 0 : j === 18 ? 7 : j === 6 ? 6 : j === 0 || j === 24 ? 2 : 1),
+    });
+    render(sc, L, {});
+  });
+  function update() {
+    const p = +it.value, b = G.torusStages(p / 100)[1], out = G.torusStep(PI / 2, b, R, r), inn = G.torusStep(-PI / 2, b, R, r);
+    setVal('gs-tor-t', p === 0 ? 'flat' : p < 50 ? `rolling the tube, ${p * 2}%` : p === 50 ? 'a tube' : p < 100 ? `bending the ring, ${p * 2 - 100}%` : 'a torus');
+    say('gs-tor-say', p <= 50 ? `<p>${p === 0 ? 'Flat.' : p < 50 ? 'Rolling the tube.' : 'A tube.'} Nothing is stretched: the two marked lines are both 24 squares long, as they were on the sheet.</p>`
+      : `<p>${p < 100 ? 'Bending the ring.' : 'A torus.'} The outer line is now <b>${fx(out, 2)}</b> times its length on the sheet, and the inner line <b>${fx(inn, 2)}</b> times. The line half way between them keeps its length.</p>`
+        + (p === 100 ? '<p>So the way round the outside is three times as long as the way round the inside, though both were drawn the same length.</p>' : ''));
+    touch(s.fig);
+  }
+  it.addEventListener('input', update); update();
+})();
+
+/* ---------- 8. a straight line on the sheet ---------- */
+(function () {
+  const iv = $('gs-try-v0'), ik = $('gs-try-k'), svg = $('gs-try-svg'), DEN = 20, MAX = 20, GAP = PI / 2, A = TAU - GAP;
+  const KINDS = {
+    cyl: { U: [-PI, PI, 48], V: [-PI / 2, PI / 2, 6], fn: (u, v) => G.cylinder(u, v, 1), o: { uLine: (i) => (i % 4 ? 0 : 1), vLine: (j) => (j === 0 || j === 6 ? 2 : 1), wrapU: true }, view: [-0.5, 0.3],
+      nrm: (u) => [Math.sin(u), 0, -Math.cos(u)], cap: 'The chart: once round the tube across, height up the side.', rows: 6 },
+    cone: { U: [-A / 2, A / 2, 36], V: [0, 5, 5], fn: (th, rho) => G.cone(rho, th, 1, GAP), o: { uLine: (i) => (i % 3 ? 0 : 1), vLine: (j) => (j === 0 ? 0 : j === 5 ? 2 : 1), wrapU: true }, view: [-0.5, 0.5],
+      nrm: (th) => { const a = TAU / A * th; return [Math.sin(a), 0.6, -Math.cos(a)]; }, cap: 'The chart: once round the cone across, distance from the tip up.', rows: 5 },
+    sph: { U: [-PI, PI, 48], V: [-PI / 2, PI / 2, 24], fn: (u, v) => G.sphere(u, v, 1), o: { uLine: (i) => (i % 2 ? 0 : 1), vLine: (j) => (j % 2 ? 0 : j === 12 ? 5 : 1), wrapU: true }, view: [-0.5, 0.3],
+      nrm: (u, v) => G.sphere(u, v, 1), cap: 'The chart: once round across, and from the bottom point up to the top point.', rows: 12 },
+    tor: { U: [-PI, PI, 48], V: [-PI, PI, 24], fn: (u, v) => G.torus(u, v, 1, 2, 1), o: { uLine: (i) => (i % 2 ? 0 : 1), vLine: (j) => (j % 2 ? 0 : 1), wrapU: true, wrapV: true }, view: [-0.35, 0.3],
+      nrm: (u, v) => [Math.sin(v) * Math.sin(u), Math.sin(v) * Math.cos(u), -Math.cos(v)], cap: 'The chart: once round the ring across, once round the tube up.', rows: 12 },
+  };
+  const now = () => { const kind = radio('gs-try-kind'), v0 = +iv.value / 100, k = +ik.value; return { kind, v0, k, ln: G.chartLine(v0, k, DEN, kind === 'tor', MAX) }; };
+  const s = Stage('gs-try', KINDS.cyl.view[0], KINDS.cyl.view[1], (sc) => {
+    const { kind, v0, k, ln } = now(), K = KINDS[kind], L = Build(), sf = surface(L, K.fn, K.U, K.V, K.o);
+    const at = (Ut, Vt) => [K.U[0] + (K.U[1] - K.U[0]) * Ut, K.V[0] + (K.V[1] - K.V[0]) * Vt];
+    if (ln.turns > 0) {
+      const n = Math.max(2, Math.ceil(ln.turns * 72)), pts = [];
+      for (let i = 0; i <= n; i++) { const Ut = ln.turns * i / n; pts.push(at(Ut, v0 + k / DEN * Ut)); }
+      curve(L, sf, pts, 3);
+    }
+    const st = at(0, v0); L.T.push({ p: K.fn(st[0], st[1]), n: K.nrm(st[0], st[1]), dot: 1 });
+    render(sc, L, {});
+  });
+  function drawChart() {
+    const { kind, v0, k, ln } = now(), K = KINDS[kind], x = (u) => 16 + 288 * u, y = (v) => 172 - 156 * v;
+    let g = ''; for (let i = 1; i < 12; i++) g += `M${x(i / 12)} ${y(0)}V${y(1)}`; for (let j = 1; j < K.rows; j++) g += `M${x(0)} ${y(j / K.rows).toFixed(1)}H${x(1)}`;
+    let d = ''; for (const p of G.chartPieces(v0, k, DEN, kind === 'tor', ln.turns)) d += `M${x(p[0]).toFixed(1)} ${y(p[1]).toFixed(1)}L${x(p[2]).toFixed(1)} ${y(p[3]).toFixed(1)}`;
+    svg.innerHTML = `<rect class="gs-paper" x="16" y="16" width="288" height="156"/><path class="gs-g" d="${g}"/><path class="gs-line" d="${d}"/><circle class="gs-dot" cx="${x(0)}" cy="${y(v0).toFixed(1)}" r="5"/>`
+      + '<text x="16" y="190">0°</text><text x="160" y="190" text-anchor="middle">around</text><text x="304" y="190" text-anchor="end">360°</text>';
+  }
+  const chartFig = Fig(svg, drawChart);
+  const times = (x) => { const v = tidy(x, 2); return v === '1' ? 'once' : v === '2' ? 'twice' : v + ' times'; };
+  function update() {
+    const { kind, v0, k, ln } = now(), K = KINDS[kind], up = k > 0;
+    setVal('gs-try-v0', v0 === 0 ? 'the bottom edge' : v0 === 1 ? 'the top edge' : Math.round(v0 * 100) + '% of the way up');
+    setVal('gs-try-k', k === 0 ? 'level' : `${up ? 'up' : 'down'} ${Math.abs(k) * 5}% of the chart`);
+    if ($('gs-try-cap').textContent !== K.cap) $('gs-try-cap').textContent = K.cap;
+    let h;
+    if (ln.end === 'none') h = `<p>The line starts on the ${up ? 'top' : 'bottom'} edge of the chart and heads straight off it, so there is nothing to draw. Move the start, or turn the climb the other way.</p>`;
+    else if (kind === 'cyl') h = k === 0 ? '<p><b>A ring.</b> A level line goes once round the tube and joins up.</p>'
+      : `<p><b>A helix</b>, like the thread of a screw. It ${up ? 'climbs' : 'drops'} by the same amount on every turn, and it goes round ${times(ln.turns)} before it ${ln.end === 'limit' ? 'reaches 20 turns, where this picture stops' : `leaves the ${up ? 'top' : 'bottom'}`}.</p>`;
+    else if (kind === 'cone') h = k === 0 ? (v0 === 0 ? '<p>A level line along the bottom of the chart is the tip of the cone: a single point.</p>' : '<p><b>A ring.</b> A level line stays the same distance from the tip.</p>')
+      : `<p><b>A spiral.</b> On every turn it is the same amount ${up ? 'further from' : 'closer to'} the tip. It goes round ${times(ln.turns)} before it ${ln.end === 'limit' ? 'reaches 20 turns, where this picture stops' : up ? 'reaches the rim' : 'reaches the tip'}.</p>`;
+    else if (kind === 'sph') h = k === 0 ? (v0 === 0 || v0 === 1 ? `<p>A level line along the ${v0 ? 'top' : 'bottom'} of the chart is the ${v0 ? 'top' : 'bottom'} point of the sphere: a single point.</p>` : '<p><b>A ring.</b> A level line is one of the sphere’s rings.</p>')
+      : `<p><b>A curve that winds toward the ${up ? 'top' : 'bottom'} point.</b> It ${up ? 'climbs' : 'drops'} by the same angle on every turn. The rings are shortest near the two end points, so the turns are tightest there. It goes round ${times(ln.turns)} before it ${ln.end === 'limit' ? 'reaches 20 turns, where this picture stops' : `reaches the ${up ? 'top' : 'bottom'} point`}.</p>`;
+    else h = k === 0 ? '<p><b>A ring.</b> A level line goes once round the doughnut and joins up.</p>'
+      : `<p><b>A winding path.</b> It goes ${times(ln.turns)} round the ring and ${times(ln.loops)} round the tube, then joins up with its own start.</p>`;
+    say('gs-try-say', h);
+    touch(s.fig); touch(chartFig);
+  }
+  iv.addEventListener('input', update); ik.addEventListener('input', update);
+  onRadio('gs-try-kind', () => { const K = KINDS[radio('gs-try-kind')]; stop(s); s.home = K.view.slice(); s.yaw = K.view[0]; s.pitch = K.view[1]; update(); });
+  update();
+})();
+
+started = true;
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => figs.forEach(touch));
+})();
+// The Grids penguin: the same drawing, script and CSS in every Grids page. Pressed, it says its next line for that page.
+(function(){
+  var LINES = {
+    line: [
+      'Penguins walk in single file. A line is all the grid we need.',
+      'On a logarithmic line, the step from 1 to 10 is as long as the step from 10 to 100.',
+      'A slide rule multiplies by adding lengths. I add lengths by waddling.',
+      'Go a full turn round a circle and you are back where you started. I do this in the huddle all night.',
+      'Move the zero and every number changes. The fish stays where it is.'
+    ],
+    plane: [
+      'In a huddle we shuffle round the middle. A distance from the centre and an angle: that is a polar grid, with a warm penguin at the pole.',
+      'At the centre of a polar grid the distance is 0 and the angle can be anything.',
+      'Add a full turn to a polar angle and you are at the same point. One place, many names.',
+      'The line x = 1 is r = 1 / cos θ on a polar grid. Same line, longer name.',
+      'Some grids count their angle counter-clockwise from the right, some clockwise from the top. Check before you trust a number.'
+    ],
+    space: [
+      'I cannot fly, so two numbers do for most of my day. Underwater I need all three.',
+      'Cylindrical coordinates are a polar grid with a height added.',
+      'In spherical coordinates, two of the three numbers are angles.',
+      'Hold one coordinate still and you get a surface. Hold two and you get a line. Hold all three and you have found me.',
+      'Books disagree about which spherical angle is called θ and which φ. Read the small print.'
+    ],
+    surface: [
+      'I am not upside down. You are.',
+      'Roll a sheet of paper into a tube and no distance on it changes. Try that with a ball and the paper creases.',
+      'On a sphere, the ring 60° up is half as long as the middle ring.',
+      'Every flat map of a sphere stretches something. The mapmaker only chooses what.',
+      'A torus has a grid with no awkward points at all. I would have nowhere to live.'
+    ],
+    globe: [
+      'At the south pole every direction is north. Asking for my longitude there is not a fair question.',
+      'Latitude counts from the equator. Count from a pole instead and the equator is 90, not 0.',
+      'Longitude needs a zero line, and somebody had to pick one.',
+      'Count east, and west can be a minus sign, a letter W, or an angle past 180. Same place every time.',
+      'This page does what you set up. Set it up wrong and it will be wrong very precisely.'
+    ]
+  };
+  var wrap = document.querySelector('.pen-wrap'), btn = document.getElementById('pen-btn'), says = document.getElementById('pen-says');
+  if (!wrap || !btn || !says) return;
+  var here = wrap.querySelector('.pen-course a[data-pg="' + wrap.getAttribute('data-pen') + '"]');
+  if (here) here.setAttribute('aria-current', 'page');
+  var lines = LINES[wrap.getAttribute('data-pen')] || [], i = 0;
+  if (!lines.length) return;
+  says.textContent = lines[0];
+  says.setAttribute('aria-live', 'polite');
+  // every line is also laid out unseen in the same spot, so the spot is as tall as the tallest and nothing moves when the line changes
+  lines.forEach(function(t){
+    var room = document.createElement('span');
+    room.className = 'pen-says pen-room'; room.setAttribute('aria-hidden', 'true'); room.textContent = t;
+    says.parentNode.appendChild(room);
+  });
+  btn.addEventListener('click', function(){
+    i = (i + 1) % lines.length;
+    says.textContent = lines[i];
+    btn.classList.remove('pen-go'); void btn.getBoundingClientRect(); btn.classList.add('pen-go');
+  });
+})();
+</script>
+</body>
+</html>

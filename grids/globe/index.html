@@ -1,0 +1,1730 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Grids on a Globe · Tools of the Trade</title>
+<meta name="description" content="Set up two ways of writing a position on a globe, choosing for each where the angles start, which way they grow and how they are written, then turn a position from one into the other with the working shown.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231D4D30'/%3E%3Cpath d='M16 4l4.5 12L16 28l-4.5-12z' fill='%23F4F2E8'/%3E%3Cpath d='M16 4l4.5 12h-9z' fill='%23E8BE66'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+/* ---------- tokens (Tools of the Trade house palette: forest green + brass) ---------- */
+:root{
+  color-scheme:light dark;
+  --page:880px;
+  --ground:#F2F3EC; --surface:#FFFFFF; --surface-2:#EAEDE3; --surface-3:#DFE3D6;
+  --ink:#172019; --ink-2:#434C41; --muted:#646C60;
+  --line:#D0D6C8; --line-strong:#848E7D;
+  --accent:#1D6A3D; --accent-ink:#FFFFFF; --accent-soft:#E2F0E6;
+  --brass:#86590A;
+  --error:#B42318; --error-soft:#FCE9E7;
+  --warn:#8A5F0C; --warn-soft:#FBF0D3;
+  --good:#1D6A3D; --good-soft:#E2F0E6;
+  --focus:#1F5FBF;
+  --band:#1D4D30; --band-ink:#F4F2E8; --band-ink-2:#C9D8CA; --band-hl:#E8BE66; --band-line:rgba(232,190,102,.36);
+  --shadow:0 1px 2px rgba(23,32,25,.06), 0 6px 18px -8px rgba(23,32,25,.2);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --ground:#111613; --surface:#192019; --surface-2:#212922; --surface-3:#2A332B;
+    --ink:#E7ECE3; --ink-2:#C0C8BB; --muted:#929C8C;
+    --line:#2C362E; --line-strong:#667361;
+    --accent:#6FC78E; --accent-ink:#0E1A12; --accent-soft:#1C3324;
+    --brass:#DDB05A;
+    --error:#FF8C82; --error-soft:#3D201D;
+    --warn:#E3B04B; --warn-soft:#3A3016;
+    --good:#6FC78E; --good-soft:#1C3324;
+    --focus:#7FB0FF;
+    --band:#16281D; --band-line:rgba(232,190,102,.26);
+    --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 24px -10px rgba(0,0,0,.6);
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --ground:#111613; --surface:#192019; --surface-2:#212922; --surface-3:#2A332B;
+  --ink:#E7ECE3; --ink-2:#C0C8BB; --muted:#929C8C;
+  --line:#2C362E; --line-strong:#667361;
+  --accent:#6FC78E; --accent-ink:#0E1A12; --accent-soft:#1C3324;
+  --brass:#DDB05A;
+  --error:#FF8C82; --error-soft:#3D201D;
+  --warn:#E3B04B; --warn-soft:#3A3016;
+  --good:#6FC78E; --good-soft:#1C3324;
+  --focus:#7FB0FF;
+  --band:#16281D; --band-line:rgba(232,190,102,.26);
+  --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 24px -10px rgba(0,0,0,.6);
+}
+:root[data-theme="light"]{color-scheme:light}
+
+/* ---------- base ---------- */
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;padding:0}
+html{accent-color:var(--accent)}
+body{
+  background:var(--ground); color:var(--ink);
+  font-family:"Barlow",system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;
+  font-size:16px; line-height:1.5; -webkit-font-smoothing:antialiased;
+}
+button,input,textarea,select{font:inherit;color:inherit}
+::placeholder{color:var(--muted);opacity:1} /* browsers default to a pale grey that fails 4.5:1 */
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+::selection{background:var(--accent-soft);color:var(--ink)}
+.mono,.num{font-family:"IBM Plex Mono","SFMono-Regular",Menlo,Consolas,monospace}
+.wrap{max-width:var(--page);margin:0 auto;padding:24px 16px 64px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+a{color:var(--accent)}
+
+/* ---------- masthead (shared by every tool) ---------- */
+.band{position:relative;overflow:hidden;isolation:isolate;background:var(--band);color:var(--band-ink);--focus:var(--band-hl)}
+.band .topo{position:absolute;inset:0;width:100%;height:100%;z-index:-1;fill:none;stroke:var(--band-line);stroke-width:1}
+.band .topo .ix{stroke-width:2}
+.band-in{max-width:var(--page);margin:0 auto;padding:14px 16px 30px}
+.suite{
+  display:flex;align-items:center;justify-content:space-between;gap:6px 14px;flex-wrap:wrap;margin-bottom:26px;
+  font-family:"Barlow Condensed","Barlow",sans-serif;font-weight:600;font-size:14px;letter-spacing:.12em;text-transform:uppercase;
+}
+.suite .crumbs{display:inline-flex;align-items:center;gap:9px;flex-wrap:wrap}
+.suite a{color:inherit;text-decoration:none;display:inline-flex;align-items:center;gap:9px}
+.suite a:hover span{text-decoration:underline;text-underline-offset:3px}
+.suite .sep{color:var(--band-hl)}
+.suite .by{color:var(--band-ink-2)}
+.mark{width:22px;height:22px;flex:none}
+.top{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.brand h1{
+  font-family:"Barlow Condensed","Barlow",sans-serif;font-weight:700;font-size:48px;line-height:.95;
+  letter-spacing:.01em;text-transform:uppercase;margin:0;text-wrap:balance;
+}
+.brand h1 .hl{color:var(--band-hl)}
+.brand p{margin:10px 0 0;color:var(--band-ink-2);max-width:60ch}
+.top-actions{display:flex;gap:8px;flex-wrap:wrap}
+.band .btn.quiet{color:var(--band-ink);border-color:rgba(244,242,232,.35)}
+.band .btn.quiet:hover{background:rgba(244,242,232,.12);color:var(--band-ink)}
+
+/* ---------- buttons ---------- */
+.btn{
+  display:inline-flex;align-items:center;gap:6px;
+  border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);
+  border-radius:6px;padding:7px 12px;cursor:pointer;line-height:1.1;
+  font-family:"Barlow Condensed","Barlow",sans-serif;font-weight:600;font-size:15px;letter-spacing:.04em;text-transform:uppercase;
+}
+.btn:hover{background:var(--surface-2)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.primary:hover{filter:brightness(1.06)}
+.btn.quiet{border-color:transparent;background:transparent;color:var(--ink-2)}
+.btn.quiet:hover{background:var(--surface-2);color:var(--ink)}
+.btn.small{padding:4px 8px;font-size:13px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+
+/* ---------- panels & steps ---------- */
+.panel{
+  background:var(--surface);border:1px solid var(--line);border-radius:10px;
+  box-shadow:var(--shadow);padding:18px 18px 20px;margin-top:18px;
+}
+.panel h2 var{font-family:"IBM Plex Mono",monospace;font-style:normal;text-transform:none;font-size:.82em;font-weight:600;letter-spacing:0}
+.panel-head{display:flex;align-items:baseline;gap:12px;margin-bottom:6px;flex-wrap:wrap}
+.step{
+  font-family:"Barlow Condensed","Barlow",sans-serif;font-weight:700;font-size:13px;letter-spacing:.12em;
+  color:var(--brass);text-transform:uppercase;
+}
+.panel h2{
+  font-family:"Barlow Condensed","Barlow",sans-serif;font-weight:600;font-size:26px;line-height:1.05;margin:0;
+  text-transform:uppercase;letter-spacing:.02em;
+}
+.lead{color:var(--ink-2);margin:0 0 14px;max-width:68ch}
+.lead var,.explain var,.math var{font-family:"IBM Plex Mono",monospace;font-style:normal;font-weight:600;color:var(--ink)}
+.panel.waiting .wait{display:block}
+.wait{display:none;color:var(--muted);font-size:15px;border:1px dashed var(--line-strong);border-radius:8px;padding:10px 12px;margin:4px 0 0}
+.panel.waiting .body{display:none}
+
+/* ---------- input fields ---------- */
+.field{border-top:1px solid var(--line);padding:14px 0 4px}
+.field:first-of-type{border-top:0;padding-top:4px}
+.field-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.sym{font-family:"IBM Plex Mono",monospace;font-weight:600;font-size:20px;color:var(--accent);min-width:1.4em}
+.field-head label,.field-head .name{font-weight:600}
+.tag{
+  font-family:"Barlow Condensed","Barlow",sans-serif;font-weight:600;font-size:12px;letter-spacing:.1em;text-transform:uppercase;
+  border:1px solid var(--line-strong);border-radius:999px;padding:1px 8px;color:var(--ink-2)
+}
+.tag.private{border-color:var(--brass);color:var(--brass)}
+.digits{margin-left:auto;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+textarea.numin{
+  width:100%;border:1px solid var(--line-strong);border-radius:6px;background:var(--surface);padding:9px 11px;
+  font-family:"IBM Plex Mono",monospace;font-size:15px;line-height:1.45;resize:vertical;min-height:44px;
+  word-break:break-all;
+}
+textarea.numin:hover{border-color:var(--accent)}
+.help{color:var(--muted);font-size:14px;margin:6px 0 0;max-width:72ch}
+ul.checks{list-style:none;margin:8px 0 6px;padding:0;display:flex;flex-direction:column;gap:6px}
+ul.checks:empty{display:none}
+ul.checks li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;align-items:start;font-size:15px;padding:7px 10px;border-radius:7px;background:var(--surface-2)}
+ul.checks li .ic{
+  width:20px;height:20px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;
+  font-size:12px;font-weight:700;line-height:1;margin-top:1px;font-family:"Barlow",sans-serif;
+}
+ul.checks li.ok .ic{background:var(--good);color:var(--accent-ink)}
+ul.checks li.info .ic{background:var(--surface-3);color:var(--ink-2)}
+ul.checks li.warn{background:var(--warn-soft)}
+ul.checks li.warn .ic{background:var(--warn);color:var(--surface)}
+ul.checks li.bad{background:var(--error-soft)}
+ul.checks li.bad .ic{background:var(--error);color:var(--surface)}
+ul.checks li b{font-weight:600}
+details.more{margin-top:10px}
+details.more > summary{cursor:pointer;color:var(--accent);font-weight:500;font-size:15px}
+details.more[open] > summary{margin-bottom:8px}
+
+/* ---------- computed values ---------- */
+.val{border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:8px;background:var(--surface-2);padding:10px 12px;margin:10px 0}
+.val .vh{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:4px}
+.val .vh .formula{color:var(--ink-2);font-size:15px}
+.val .vh .digits{margin-left:auto}
+.val output{display:block;font-family:"IBM Plex Mono",monospace;font-size:16px;word-break:break-all;line-height:1.45}
+.val .vfoot{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px}
+.val.big output{font-size:20px}
+.math{font-family:"IBM Plex Mono",monospace;font-size:14px;background:var(--surface-2);border-radius:6px;padding:8px 10px;overflow-x:auto;white-space:pre;margin:8px 0}
+.explain{color:var(--ink-2);font-size:15px;max-width:70ch}
+.explain p{margin:8px 0}
+.prog[hidden]{display:none}
+.prog{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0}
+.prog progress{flex:1;min-width:160px;height:10px}
+.prog .status{font-size:14px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+
+/* ---------- tables ---------- */
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{text-align:left;font-family:"Barlow Condensed",sans-serif;font-weight:600;letter-spacing:.08em;text-transform:uppercase;font-size:13px;color:var(--muted);padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:top;font-variant-numeric:tabular-nums}
+td.num{font-family:"IBM Plex Mono",monospace;font-size:13px;word-break:break-all}
+tr:last-child td{border-bottom:0}
+
+/* ---------- message reader ---------- */
+.conv-opts{display:flex;gap:10px 16px;flex-wrap:wrap;align-items:end;margin:6px 0 10px}
+.conv-opts label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);min-width:0;max-width:100%} /* lets a long select shrink to the card */
+.conv-opts label.inline{flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:15px}
+.conv-opts select{border:1px solid var(--line-strong);border-radius:6px;background:var(--surface);padding:6px 8px;font-size:15px;color:var(--ink);max-width:100%}
+.conv-opts input[type=checkbox]{width:17px;height:17px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{display:inline-flex;flex-direction:column;align-items:center;border:1px solid var(--line);border-radius:6px;overflow:hidden;min-width:38px;background:var(--surface)}
+.chip .d{font-family:"IBM Plex Mono",monospace;font-size:12.5px;color:var(--muted);padding:2px 6px;background:var(--surface-2);width:100%;text-align:center}
+.chip .t{font-family:"IBM Plex Mono",monospace;font-size:17px;font-weight:600;padding:2px 6px}
+.chip.odd{border-style:dashed}
+.chip.odd .t{color:var(--muted)}
+.chip.pad .d{color:var(--brass)}
+.reading{font-family:"IBM Plex Mono",monospace;font-size:22px;letter-spacing:.04em;word-break:break-all;border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:8px;background:var(--surface-2);padding:12px 14px}
+
+/* ---------- explainer ---------- */
+details.howto{background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);margin-top:18px}
+details.howto > summary{
+  cursor:pointer;list-style:none;padding:14px 18px;display:flex;align-items:center;gap:10px;
+  font-family:"Barlow Condensed","Barlow",sans-serif;font-weight:600;font-size:20px;letter-spacing:.04em;text-transform:uppercase;
+}
+details.howto > summary::-webkit-details-marker{display:none}
+details.howto > summary::before{content:"";border:6px solid transparent;border-left:8px solid var(--accent);transition:transform .15s}
+details.howto[open] > summary::before{transform:rotate(90deg) translateX(3px)}
+details.howto > summary .meta{margin-left:auto;font-family:"Barlow",sans-serif;font-weight:400;font-size:14px;color:var(--muted);text-transform:none;letter-spacing:0}
+.howto-body{padding:0 18px 18px;color:var(--ink-2)}
+.howto-body ol{padding-left:22px;margin:8px 0}
+.howto-body li{margin:6px 0}
+.howto-body h3{font-family:"Barlow Condensed",sans-serif;font-weight:600;font-size:18px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink);margin:18px 0 6px}
+@media (prefers-reduced-motion:reduce){details.howto > summary::before{transition:none}}
+
+footer{margin-top:28px;color:var(--muted);font-size:13px;display:flex;gap:14px;flex-wrap:wrap;justify-content:space-between}
+footer a{color:inherit}
+.toast{
+  position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);opacity:0;
+  background:var(--ink);color:var(--ground);padding:8px 14px;border-radius:6px;font-size:14px;pointer-events:none;
+  transition:opacity .15s,transform .15s;
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+@media (max-width:520px){ .brand h1{font-size:42px} .panel{padding:16px 14px 18px} }
+
+/* ---------- modular arithmetic primer ---------- */
+.toc ol{margin:6px 0 0;padding-left:22px;columns:2;column-gap:28px}
+.toc li{margin:3px 0;break-inside:avoid}
+@media (max-width:560px){.toc ol{columns:1}}
+.panel h3{font-family:"Barlow Condensed",sans-serif;font-weight:600;font-size:19px;letter-spacing:.06em;text-transform:uppercase;margin:18px 0 6px}
+.explain ul.facts{padding-left:20px;margin:8px 0}
+.explain ul.facts li{margin:5px 0}
+.play{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:18px;align-items:center;margin-top:10px}
+@media (max-width:620px){.play{grid-template-columns:minmax(0,1fr)}}
+.clock-wrap{max-width:260px;margin:0 auto;width:100%}
+#clock-svg{width:100%;height:auto;display:block}
+#clock-svg .face{fill:var(--surface-2);stroke:var(--line-strong);stroke-width:1.5}
+#clock-svg .tick{stroke:var(--line-strong);stroke-width:2}
+#clock-svg .lbl{font:600 13px "IBM Plex Mono",monospace;fill:var(--ink-2)}
+#clock-svg .lbl.sm{font-size:11px}
+#clock-svg .lbl.on{fill:var(--accent);font-size:15px}
+#clock-svg .lbl.sm.on{font-size:12.5px}
+#clock-svg .hand{stroke:var(--accent);stroke-width:4;stroke-linecap:round}
+#clock-svg .hand.from{stroke:var(--line-strong);stroke-width:2;stroke-dasharray:3 3}
+#clock-svg .hub{fill:var(--accent)}
+#clock-svg .arc{fill:none;stroke:var(--brass);stroke-width:3;stroke-linecap:round;opacity:.85}
+.play-controls{display:flex;flex-direction:column;gap:10px}
+.play-controls label,.calc label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--muted)}
+.calc{display:flex;gap:10px 16px;flex-wrap:wrap;align-items:flex-end;margin:12px 0 6px}
+.calc label{flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:15px}
+.calc label{max-width:100%;min-width:0}.calc select{min-width:0;max-width:100%} /* lets a long select shrink to the card on a narrow phone */
+.calc var,.play var{font-family:"IBM Plex Mono",monospace;font-style:normal;font-weight:600}
+input[type=number],input[type=text],select{border:1px solid var(--line-strong);border-radius:6px;background:var(--surface);padding:7px 9px;font-size:15px;color:var(--ink);max-width:100%}
+input[type=text]{font-family:"IBM Plex Mono",monospace;min-width:0;width:12em}
+input[type=number]{width:6.5em;font-family:"IBM Plex Mono",monospace}
+.play-controls input{width:7em}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.say{color:var(--ink-2);margin:4px 0 0}
+.say var,.out var{font-family:"IBM Plex Mono",monospace;font-style:normal;font-weight:600}
+.out{color:var(--ink-2)}
+.out p{margin:8px 0}
+.out p,.out var{overflow-wrap:anywhere} /* long numbers wrap instead of widening the page */
+.out .num,.say .num{font-family:"IBM Plex Mono",monospace;word-break:break-all}
+.out .big,.q .big{font-family:"Barlow Condensed",sans-serif;font-size:26px;color:var(--ink)}
+.one-chip{display:inline-block;background:var(--accent);color:var(--accent-ink);border-radius:4px;padding:0 6px;font-family:"IBM Plex Mono",monospace;font-weight:600}
+table.tt{width:auto;border-collapse:collapse;font-family:"IBM Plex Mono",monospace;font-size:13px;margin:8px 0}
+table.tt th,table.tt td{text-align:center;padding:4px 7px;border:1px solid var(--line);min-width:28px}
+table.tt th{background:var(--surface-2);color:var(--ink-2);font-family:"IBM Plex Mono",monospace;letter-spacing:0;text-transform:none;font-size:13px}
+table.tt td.one{background:var(--accent);color:var(--accent-ink);font-weight:600}
+table.tt tr.noinv td,table.tt tr.noinv th{opacity:.45}
+.chip.one{border-color:var(--accent)}
+.chip.one .t{color:var(--accent)}
+table.tk{width:auto;border-collapse:collapse;font-family:"IBM Plex Mono",monospace;font-size:12.5px;margin:8px 0}
+table.tk th{text-align:right;padding:3px 8px;font-size:12px;letter-spacing:.06em;white-space:nowrap}
+table.tk td{text-align:center;padding:3px 5px;border:1px solid var(--line);min-width:26px;color:var(--muted)}
+table.tk td.m{color:var(--ink);font-weight:600;background:var(--surface-2)}
+table.tk td.hit{background:var(--accent);color:var(--accent-ink);font-weight:600}
+.dd-dates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}
+@media (max-width:560px){.dd-dates{grid-template-columns:minmax(0,1fr)}}
+.dd-dates div{border:1px solid var(--line);border-left:4px solid var(--brass);border-radius:8px;padding:8px 12px;background:var(--surface-2);display:flex;flex-direction:column;gap:2px}
+.dd-dates b{font-family:"IBM Plex Mono",monospace;color:var(--ink)}
+.dd-dates span{font-size:14px;color:var(--ink-2)}
+ol.ddsteps{padding-left:22px;color:var(--ink-2)}
+ol.ddsteps li{margin:6px 0}
+.math{white-space:pre-wrap;word-break:normal;overflow-wrap:anywhere}
+.panel h3 .t-a,.panel h3 .t-y,.panel h3 .t-d{text-transform:none;letter-spacing:0;font-family:"IBM Plex Mono",monospace;font-size:.9em}
+.practice{border:1px solid var(--line);border-radius:10px;padding:14px;background:var(--surface-2)}
+.practice .q{margin-bottom:10px}
+.dows{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-bottom:10px}
+@media (max-width:420px){.dows{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.dows .btn{justify-content:center;padding:9px 4px}
+.dows .btn.right{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);opacity:1}
+.dows .btn.wrong{background:var(--error-soft);border-color:var(--error);color:var(--error);opacity:1}
+.pr-say{min-height:1.5em;color:var(--ink-2);margin-bottom:8px}
+.streak{margin-left:auto;color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums}
+/* doomsday formulas: one colour per term, defined for both themes */
+:root{--t-month:#7B3F8C}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--t-month:#D9A7E8}}
+:root[data-theme="dark"]{--t-month:#D9A7E8}
+.t-a{color:var(--brass);font-weight:600}
+.t-y{color:var(--accent);font-weight:600}
+.t-d{color:var(--t-month);font-weight:600}
+var.t-a,var.t-y,var.t-d{font-family:"IBM Plex Mono",monospace;font-style:normal}
+.fbox{border:1px solid var(--line);border-left:4px solid var(--brass);border-radius:10px;background:var(--surface-2);padding:12px 14px;margin:12px 0 4px}
+.fline{font-family:"IBM Plex Mono",monospace;font-size:19px;line-height:1.5;color:var(--ink);margin:6px 0 8px;overflow-wrap:anywhere}
+.fline.small{font-size:15px;margin:0 0 6px}
+.legend{list-style:none;margin:0 0 6px;padding:0;display:flex;flex-direction:column;gap:4px;font-size:15px;color:var(--ink-2)}
+.legend .t-a,.legend .t-y,.legend .t-d{font-family:"IBM Plex Mono",monospace;margin-right:6px}
+table.ftab{width:auto;border-collapse:collapse;font-size:14px;margin:8px 0}
+table.ftab th,table.ftab td{border:1px solid var(--line);padding:5px 9px;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
+table.ftab th{background:var(--surface-2);font-family:"Barlow Condensed",sans-serif;letter-spacing:.06em;text-transform:none;font-size:14px;color:var(--ink-2)}
+table.ftab td:last-child{text-align:left}
+.ystrip{display:flex;align-items:center;gap:4px;margin:10px 0;width:max-content}
+.yc{display:flex;flex-direction:column;align-items:center;border:1px solid var(--line);border-radius:6px;padding:4px 7px;background:var(--surface);font-size:13px;color:var(--ink-2);min-width:46px}
+.yc b{font-family:"IBM Plex Mono",monospace;font-size:12.5px;color:var(--ink)}
+.yc.lp{border-color:var(--brass)}
+.yj{display:flex;flex-direction:column;align-items:center;font-family:"IBM Plex Mono",monospace;font-size:12px;color:var(--accent);font-weight:600}
+.yj.two{color:var(--brass)}
+.yj small{font-family:"Barlow",sans-serif;font-weight:400;font-size:10.5px}
+.chain{display:flex;flex-wrap:wrap;align-items:center;gap:6px 4px;margin:10px 0}
+.chain .dt{font-family:"IBM Plex Mono",monospace;font-weight:600;color:var(--t-month);border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:3px 7px}
+.chain .gap{font-size:11.5px;line-height:1.15;color:var(--muted);text-align:center;padding:0 2px}
+.chain .gap::after{content:"→";display:block;color:var(--line-strong);font-size:14px}
+.dd-work{display:grid;grid-template-columns:minmax(0,230px) minmax(0,1fr);gap:16px;align-items:start;margin-top:6px}
+@media (max-width:620px){.dd-work{grid-template-columns:minmax(0,1fr)}}
+.wheel-wrap{max-width:230px;width:100%;margin:0 auto}
+#dd-wheel{width:100%;height:auto;display:block}
+#dd-wheel .face{fill:var(--surface-2);stroke:var(--line-strong);stroke-width:1.5}
+#dd-wheel .dw{fill:var(--surface);stroke:var(--line-strong);stroke-width:1.5}
+#dd-wheel .dw.anc{stroke:var(--brass);stroke-width:3}
+#dd-wheel .dw.dd{stroke:var(--accent);stroke-width:3}
+#dd-wheel .dw.ans{fill:var(--accent);stroke:var(--accent)}
+#dd-wheel .wl{font:600 11px "IBM Plex Mono",monospace;fill:var(--ink-2)}
+#dd-wheel .wl.on{fill:var(--accent-ink)}
+#dd-wheel path.a1{fill:none;stroke:var(--brass);stroke-width:3;stroke-linecap:round}
+#dd-wheel path.a2{fill:none;stroke:var(--accent);stroke-width:3;stroke-linecap:round}
+#dd-wheel text.al{font:700 12px "IBM Plex Mono",monospace}
+#dd-wheel text.al.a1{fill:var(--brass)}
+#dd-wheel text.al.a2{fill:var(--accent)}
+#dd-wheel .wc{font:600 16px "Barlow Condensed",sans-serif;fill:var(--ink)}
+#dd-wheel .wc2{font:600 13px "IBM Plex Mono",monospace;fill:var(--muted)}
+.dd-right{min-width:0}
+.try{border:1px dashed var(--line-strong);border-radius:10px;padding:10px 14px;margin:14px 0 2px;background:var(--surface)}
+.try ol{margin:6px 0 0;padding-left:22px;display:flex;flex-direction:column;gap:8px}
+.try li{color:var(--ink-2)}
+.try li > span{display:block}
+.try details{margin-top:3px}
+.try summary{cursor:pointer;color:var(--accent);font-size:14px;font-weight:500}
+.try details p{margin:4px 0 0;color:var(--ink)}
+.try var,.explain var{font-family:"IBM Plex Mono",monospace;font-style:normal;font-weight:600}
+table tr.hit td{background:var(--accent-soft);font-weight:600}
+table.ftab tr.none td{color:var(--muted)}
+#iv-table,#fp-table{font-size:13.5px}
+
+.defbox{border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:10px;background:var(--surface-2);padding:6px 12px 4px;margin:8px 0}
+.defs{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 18px;align-items:baseline;padding:8px 0}
+.defs .dl{font-family:"IBM Plex Mono",monospace;font-size:15px;color:var(--ink);overflow-wrap:anywhere}
+.defs .dl .ind{display:inline-block;width:3.6em;text-align:right;padding-right:.5em;color:var(--accent);font-weight:600}
+.defs .dn{font-size:14px;color:var(--muted)}
+@media (max-width:620px){.defs{grid-template-columns:minmax(0,1fr);gap:0}.defs .dn{margin:0 0 8px 3.6em}.defs .dl .ind{width:auto;padding-right:.4em}}
+.defbox .math{background:transparent;padding:6px 0;margin:4px 0}
+.leapbox{border:1px solid var(--line);border-left:4px solid var(--t-month);border-radius:10px;background:var(--surface-2);padding:12px 14px;margin:14px 0}
+.leapbox p{margin:8px 0}
+.leapbox table.ftab th[scope=row]{text-align:left;white-space:nowrap}
+.leapbox table.ftab td{text-align:left}
+
+@media (prefers-reduced-motion:no-preference){#clock-svg .hand{transition:none}}
+
+/* ---------- tools: Coordinate Formulas, Eldritch Index ---------- */
+textarea.txt{font-family:"Barlow",system-ui,sans-serif;font-size:15.5px;word-break:normal}
+label.inline{display:inline-flex;align-items:center;gap:8px;font-size:15px;color:var(--ink);margin-top:8px}
+label.inline.small{font-size:14px;color:var(--ink-2)}
+label.inline input[type=checkbox]{width:17px;height:17px}
+.lbl{font-weight:600;display:block;margin-bottom:6px}
+input.coordin{width:100%;max-width:26em;border:1px solid var(--line-strong);border-radius:6px;background:var(--surface);padding:8px 10px;font-family:"IBM Plex Mono",monospace;font-size:15px;color:var(--ink)}
+input.coordin.short{width:10em}
+ol.readas{margin:6px 0 0;padding-left:24px;font-family:"IBM Plex Mono",monospace;font-size:14px;color:var(--ink)}
+ol.readas li{margin:3px 0}
+ol.readas li.bad{color:var(--error)}
+.why{font-family:"Barlow",sans-serif;font-size:13px;color:var(--error)}
+.nm{display:inline-block;background:var(--accent-soft);color:var(--ink);border-radius:5px;padding:0 5px;font-family:"Barlow",sans-serif;font-weight:600}
+.vars{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.var{display:flex;flex-direction:column;gap:5px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--surface-2)}
+.var input{border:1px solid var(--line-strong);border-radius:6px;background:var(--surface);padding:7px 9px;font-family:"IBM Plex Mono",monospace;font-size:15px;color:var(--ink);width:100%}
+.fxrows{display:flex;flex-direction:column;gap:8px;margin:6px 0 12px}
+.fxrow{display:grid;grid-template-columns:2em minmax(0,1fr) auto auto;gap:6px 12px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--surface)}
+.fxrow .ln{color:var(--muted);font-variant-numeric:tabular-nums}
+.fxrow .fx{font-family:"IBM Plex Mono",monospace;font-size:14px;overflow-wrap:anywhere;line-height:1.7}
+.fxrow .res{font-family:"IBM Plex Mono",monospace;font-size:15px;white-space:nowrap}
+.fxrow select{border:1px solid var(--line-strong);border-radius:6px;background:var(--surface);padding:4px 6px;font-size:14px;color:var(--ink);max-width:100%}
+@media (max-width:620px){.fxrow{grid-template-columns:2em minmax(0,1fr)}.fxrow .res,.fxrow .slot{grid-column:2}}
+.muted{color:var(--muted);font-size:13px}
+.reading.coord span{white-space:nowrap}
+.ftab select{border:1px solid var(--line-strong);border-radius:6px;background:var(--surface);padding:4px 6px;font-size:14px;color:var(--ink)}
+.omen{max-width:var(--page);margin:0 0 4px;padding:10px 14px;border-left:3px solid var(--brass);font-style:italic;color:var(--ink-2);font-size:15px}
+.sanity{margin-left:auto;font-family:"IBM Plex Mono",monospace;font-size:12.5px;color:var(--brass);border:1px solid var(--brass);border-radius:999px;padding:1px 9px}
+.page{border-top:1px solid var(--line);padding:12px 0 4px}
+.page:first-child{border-top:0;padding-top:4px}
+.page .pname{flex:1;min-width:8em;border:1px solid var(--line-strong);border-radius:6px;background:var(--surface);padding:5px 8px;font-size:15px;color:var(--ink);font-family:"Barlow",system-ui,sans-serif}
+.nw{font-size:12.5px;color:var(--muted)}
+.pgsmall{font-size:12.5px;color:var(--muted)}
+table.nums{table-layout:fixed}
+table.nums th:first-child,table.nums td:first-child{width:6.5em}
+.page textarea{margin-top:6px}
+.stir{border:1px solid var(--line);border-left:4px solid var(--line-strong);border-radius:8px;padding:10px 12px;margin:10px 0;background:var(--surface)}
+.stir.s2{border-left-color:var(--brass)}
+.stir.s3{border-left-color:var(--brass);background:var(--surface-2);box-shadow:0 0 0 1px var(--brass) inset}
+.stir p{margin:6px 0 0;color:var(--ink);line-height:1.55;overflow-wrap:anywhere}
+.stir-head{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline;font-size:13.5px}
+.stir-head .pg{font-weight:600;color:var(--ink)}
+.stir-head .verdict{font-style:italic;color:var(--brass)}
+.stir-head .found{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.tchip{font-size:12px;border:1px solid var(--line-strong);border-radius:999px;padding:0 7px;color:var(--ink-2)}
+mark.hit{background:var(--accent-soft);color:var(--ink);border-radius:3px;padding:0 2px;font-weight:600}
+mark.glimmer{box-shadow:0 0 0 1px var(--brass),0 0 10px var(--brass);animation:glimmer 2.4s ease-in-out infinite}
+@keyframes glimmer{50%{box-shadow:0 0 0 1px var(--brass),0 0 2px var(--brass)}}
+@media (prefers-reduced-motion:reduce){mark.glimmer{animation:none}}
+mark.num{background:transparent;color:var(--ink);border-bottom:2px solid var(--brass);font-weight:600}
+mark.num.w{border-bottom-style:dashed}
+.wait-msg{color:var(--muted);font-style:italic}
+table.nums td{vertical-align:top}
+table.nums td:last-child{overflow-wrap:anywhere;white-space:normal}
+
+/* ---------- Grids on a Globe ---------- */
+/* one choice: a legend, its options side by side, and a sentence saying what the chosen one means */
+.gg-grid h3{margin:20px 0 0}
+.gg-grid h3:first-child{margin-top:6px}
+.gg-choice{border:0;padding:0;margin:12px 0 0;min-width:0}
+.gg-choice[hidden]{display:none}
+.gg-choice legend{font-weight:600;padding:0;margin:0 0 6px;max-width:100%;overflow-wrap:anywhere}
+.gg-opts{display:flex;flex-wrap:wrap;gap:6px 8px}
+.gg-opt{display:inline-flex;align-items:center;gap:8px;min-height:40px;min-width:0;max-width:100%;padding:6px 12px 6px 10px;border:1px solid var(--line-strong);border-radius:6px;background:var(--surface);cursor:pointer;font-size:15px;line-height:1.25}
+.gg-opt input{width:18px;height:18px;margin:0;flex:none}
+.gg-opt span{min-width:0;overflow-wrap:anywhere}
+.gg-opt:hover{background:var(--surface-2)}
+.gg-opt:has(input:checked){border-color:var(--accent);background:var(--accent-soft);box-shadow:0 0 0 1px var(--accent)}
+.gg-opt:has(input:focus-visible){outline:2px solid var(--focus);outline-offset:2px}
+.gg-opt input:focus-visible{outline:none}
+.gg-choice .help{margin-top:6px;overflow-wrap:anywhere}
+.gg-names{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px}
+@media (max-width:480px){.gg-names{grid-template-columns:minmax(0,1fr)}}
+.gg-f{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--ink-2);min-width:0}
+.gg-f input[type=text]{width:100%;font-family:"Barlow",system-ui,sans-serif}
+.gg-zero{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:8px;font-size:15px}
+.gg-zero[hidden]{display:none}
+.gg-zero input[type=text]{width:7.5em}
+.gg-grid [aria-invalid="true"],#gg-pos[aria-invalid="true"]{border-color:var(--error);box-shadow:0 0 0 1px var(--error)}
+.gg-err{color:var(--error);font-size:14px;margin:6px 0 0;max-width:72ch}
+.gg-err:empty{display:none}
+/* the grid as set, in words, and a sample */
+.gg-sum{border:1px solid var(--line);border-left:4px solid var(--brass);border-radius:8px;background:var(--surface-2);padding:10px 12px;margin-top:18px;overflow-wrap:anywhere}
+.gg-sum p{margin:4px 0 0;color:var(--ink)}
+.gg-sum .gg-sample{color:var(--ink-2);font-size:15px}
+.gg-sum b{font-family:"IBM Plex Mono",monospace;font-weight:600;color:var(--ink)}
+
+/* swap, start over, and the small question before anything of the reader's is replaced */
+.gg-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:18px}
+.gg-ask{border:1px solid var(--brass);border-left:4px solid var(--brass);border-radius:8px;background:var(--surface);padding:10px 12px;margin-top:12px}
+.gg-ask[hidden]{display:none}
+.gg-ask p{margin:0 0 8px}
+.gg-ask .gg-ask-btns{display:flex;flex-wrap:wrap;gap:8px}
+
+/* the position and the result */
+#gg-pos{max-width:30em}
+#gg-pos-help{overflow-wrap:anywhere}
+#gg-pos-msg li{overflow-wrap:anywhere}
+.gg-out output{font-size:22px;font-weight:500;word-break:normal;overflow-wrap:anywhere;min-height:1.45em}
+.gg-out output:empty{display:none}
+.gg-wait{margin:0;color:var(--muted);font-size:15px}
+.gg-wait:empty{display:none}
+.gg-out .btn{border-color:var(--ink-2)} /* the button sits on the tinted box, where the usual border is under 3:1 */
+.gg-copied{font-size:14px;color:var(--ink-2)}
+#gg-s3 h3{margin-top:22px}
+ol.gg-work{list-style:none;margin:6px 0 0;padding:0;counter-reset:ggstep}
+ol.gg-work li{counter-increment:ggstep;display:grid;grid-template-columns:30px minmax(0,1fr);gap:0 10px;padding:10px 0 8px;border-top:1px solid var(--line)}
+ol.gg-work li::before{content:counter(ggstep);grid-row:1 / span 3;width:26px;height:26px;border-radius:50%;border:1px solid var(--line-strong);display:flex;align-items:center;justify-content:center;font:600 13px "IBM Plex Mono",monospace;color:var(--ink-2);background:var(--surface-2)}
+ol.gg-work li > *{grid-column:2;min-width:0}
+ol.gg-work .gg-say{margin:1px 0 0;color:var(--ink);overflow-wrap:anywhere}
+ol.gg-work .math{margin:6px 0 0}
+@media (max-width:420px){ol.gg-work li{grid-template-columns:26px minmax(0,1fr);gap:0 8px}ol.gg-work li::before{width:24px;height:24px;font-size:12px}}
+
+/* the ball */
+.gg-switch{margin-top:0}
+.gg-fig{margin:14px 0 0}
+.gg-globe{display:block;width:100%;max-width:440px;margin:0 auto;border-radius:12px;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none}
+.gg-globe.gg-dragging{cursor:grabbing}
+.gg-globe:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+#gg-svg{display:block;width:100%;height:auto;overflow:visible}
+#gg-svg .gg-ball{fill:var(--surface-2);stroke:var(--line-strong);stroke-width:1.2}
+.gg-ln{fill:none;stroke:var(--muted);stroke-width:1}
+.gg-ln.gg-eq{stroke:var(--ink-2);stroke-width:1.8}
+.gg-ln.gg-zl{stroke:var(--ink);stroke-width:3}
+.gg-ln.gg-pm{stroke:var(--ink);stroke-width:1.6;stroke-dasharray:1.6 3.2}
+.gg-ln.gg-ang{stroke:var(--accent);stroke-width:3.4}
+.gg-far .gg-ln{stroke-dasharray:3 3;opacity:.38;stroke-width:1}
+/* the far-side lines that carry meaning keep 3:1 against the ball in both themes; dashes and a thinner stroke are what say "far side" */
+.gg-far .gg-ln.gg-eq{opacity:.72}
+.gg-far .gg-ln.gg-zl{stroke-width:2;opacity:.6}
+.gg-far .gg-ln.gg-pm{stroke-dasharray:1.6 3.2;opacity:.6}
+.gg-far .gg-ln.gg-ang{stroke-width:2.4;opacity:.8}
+/* numbers on the ball: around numbers bold, up-and-down numbers lighter and in brass, so they differ by weight as well as colour */
+.gg-t{font:12px "IBM Plex Mono",monospace;fill:var(--brass);paint-order:stroke;stroke:var(--surface-2);stroke-width:3.5px;stroke-linejoin:round}
+.gg-t.gg-la{font-weight:600;fill:var(--ink)}
+.gg-t.gg-out-rim,.gg-sw .gg-t{stroke:none}
+.gg-t.gg-pole{font:italic 11px "Barlow",system-ui,sans-serif;fill:var(--ink-2)}
+.gg-poledot{fill:var(--ink-2)}
+.gg-pt{fill:var(--accent);stroke:var(--surface);stroke-width:2}
+.gg-pt.gg-pt-far{fill:none;stroke:var(--accent);stroke-width:2;stroke-dasharray:3 2}
+.gg-head{fill:var(--accent)}
+.gg-views{display:flex;flex-wrap:wrap;gap:6px 8px;justify-content:center;margin-top:10px}
+.gg-legend{list-style:none;display:flex;flex-wrap:wrap;gap:6px 18px;padding:0;margin:12px 0 0;font-size:14px;color:var(--ink-2)}
+.gg-legend li{display:flex;align-items:center;gap:7px;min-width:0;max-width:100%}
+.gg-legend li > span{min-width:0;overflow-wrap:anywhere}
+.gg-sw{width:34px;height:12px;flex:none;overflow:visible}
+.gg-sw-pt{width:14px}
+.gg-sw .gg-pt{stroke-width:1.5}
+.gg-fig figcaption{margin-top:10px}
+.gg-desc{margin:0;color:var(--ink-2);font-size:15px;max-width:72ch;overflow-wrap:anywhere}
+.howto-body ul.facts{padding-left:20px;margin:8px 0}
+.howto-body ul.facts li{margin:5px 0}
+
+/* ---------- the Grids penguin: the same drawing, script and CSS in every Grids page ---------- */
+:root{--pen-body:#1F2C33;--pen-edge:#1F2C33;--pen-belly:#FFFFFF;--pen-belly-edge:#848E7D;--pen-beak:#C4631A;--pen-foot:#E08A6A;--pen-foot-edge:#8F4A30;--pen-ball:#E9EEE4}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--pen-body:#2B3A42;--pen-edge:#A9BBC2;--pen-belly:#EEF2F3;--pen-belly-edge:#EEF2F3;--pen-beak:#F0A04B;--pen-foot:#F0A58A;--pen-foot-edge:#F0A58A;--pen-ball:#222B24}}
+:root[data-theme="dark"]{--pen-body:#2B3A42;--pen-edge:#A9BBC2;--pen-belly:#EEF2F3;--pen-belly-edge:#EEF2F3;--pen-beak:#F0A04B;--pen-foot:#F0A58A;--pen-foot-edge:#F0A58A;--pen-ball:#222B24}
+.pen-wrap{display:grid;grid-template-columns:minmax(0,104px) minmax(0,1fr);gap:14px;align-items:center;margin:14px 0 4px}
+.pen-btn{appearance:none;border:1px solid transparent;background:transparent;padding:4px;border-radius:12px;cursor:pointer;width:104px;max-width:100%;display:block;-webkit-tap-highlight-color:transparent;line-height:0}
+.pen-btn:hover{background:var(--surface-2)}
+.pen-btn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.pen-btn svg{width:100%;height:auto;display:block;overflow:hidden}
+.pen-talk{display:grid;align-items:center;min-width:0}
+.pen-says{grid-area:1/1;min-width:0;font-size:16px;line-height:1.45;color:var(--ink);font-style:italic;margin:0;overflow-wrap:anywhere}
+.pen-room{visibility:hidden}
+.pen-prop{display:none}
+.pen-wrap[data-pen="line"] .pen-p-line,.pen-wrap[data-pen="plane"] .pen-p-plane,.pen-wrap[data-pen="space"] .pen-p-space,
+.pen-wrap[data-pen="surface"] .pen-p-ball,.pen-wrap[data-pen="globe"] .pen-p-ball,.pen-wrap[data-pen="globe"] .pen-p-sign{display:inline}
+.pen-wrap[data-pen="surface"] .pen-btn svg{transform:rotate(180deg)}
+.pen-ln{fill:none;stroke:var(--line-strong);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.pen-thin{stroke-width:1}
+.pen-tx{font:italic 500 11px "Barlow",sans-serif;fill:var(--brass);text-anchor:middle}
+.pen-n{font:600 10px "Barlow",sans-serif;fill:var(--ink)}
+.pen-ball{fill:var(--pen-ball);stroke:var(--line-strong);stroke-width:1.5}
+.pen-board{fill:var(--surface);stroke:var(--line-strong);stroke-width:1.2;stroke-linejoin:round}
+.pen-body{fill:var(--pen-body);stroke:var(--pen-edge);stroke-width:1.2;stroke-linejoin:round}
+.pen-belly{fill:var(--pen-belly);stroke:var(--pen-belly-edge);stroke-width:.8}
+.pen-ring{fill:var(--pen-belly)}
+.pen-eye{fill:#10181C}
+.pen-beak{fill:var(--pen-beak);stroke:var(--pen-foot-edge);stroke-width:.8;stroke-linejoin:round}
+.pen-foot{fill:var(--pen-foot);stroke:var(--pen-foot-edge);stroke-width:1}
+.pen-flip,.pen-bird{transform-box:fill-box}
+.pen-flip-l{transform-origin:100% 0}
+.pen-flip-r{transform-origin:0 0}
+.pen-bird{transform-origin:50% 100%}
+@media (prefers-reduced-motion:no-preference){
+  .pen-btn.pen-go .pen-flip-l{animation:pen-flap-l .7s ease-in-out}
+  .pen-btn.pen-go .pen-flip-r{animation:pen-flap-r .7s ease-in-out}
+  .pen-btn.pen-go .pen-bird{animation:pen-hop .7s ease-in-out}
+}
+@keyframes pen-flap-l{25%,75%{transform:rotate(38deg)}50%{transform:rotate(8deg)}}
+@keyframes pen-flap-r{25%,75%{transform:rotate(-38deg)}50%{transform:rotate(-8deg)}}
+@keyframes pen-hop{30%{transform:translateY(-5px)}60%{transform:translateY(0) scaleY(.97)}}
+.pen-course{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 8px;margin:2px 0 0;font-size:14px}
+.pen-course a{display:inline-flex;align-items:baseline;gap:6px;padding:5px 10px;border:1px solid var(--line-strong);border-radius:999px;color:var(--ink-2);text-decoration:none;background:var(--surface)}
+.pen-course a b{font-family:"IBM Plex Mono",monospace;font-weight:500;font-size:12px;color:var(--brass)}
+.pen-course a:hover{border-color:var(--accent);color:var(--ink)}
+.pen-course a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.pen-course a[aria-current="page"]{border-color:var(--accent);background:var(--accent-soft);color:var(--ink);font-weight:600}
+@media (max-width:360px){.pen-wrap{grid-template-columns:minmax(0,84px) minmax(0,1fr);gap:10px}.pen-btn{width:84px}.pen-says{font-size:15px}}
+</style>
+</head>
+<body>
+<header class="band">
+  <svg class="topo" viewBox="0 0 1200 260" preserveAspectRatio="xMaxYMid slice" aria-hidden="true" focusable="false"><path d="M970 60C971 63 970 67 968 69C966 72 962 74 959 76C956 78 953 79 950 81C947 82 944 84 941 85C937 86 934 86 930 86C926 86 923 85 920 83C917 82 914 81 911 80C908 78 905 77 903 75C901 73 899 70 898 68C897 65 897 63 897 60C896 57 895 55 895 52C895 49 895 45 897 42C899 39 902 37 906 35C909 34 915 34 919 34C923 35 927 36 930 36C933 37 936 38 939 39C942 39 945 40 948 42C951 43 953 45 955 46C958 48 961 50 964 52C966 54 969 57 970 60ZM1011 60C1012 66 1010 73 1007 78C1003 84 995 88 989 92C983 96 977 98 970 101C964 104 958 108 952 109C945 111 937 112 930 112C923 111 916 109 910 106C903 104 897 102 892 99C886 96 880 93 876 89C871 85 868 80 866 75C864 71 864 65 863 60C862 55 860 49 860 43C860 37 860 30 863 24C867 19 874 13 882 11C889 8 900 9 908 9C916 9 923 12 930 13C937 14 943 15 949 17C955 19 960 21 966 24C971 26 975 29 981 33C986 36 993 39 998 44C1003 48 1009 54 1011 60ZM1052 60C1054 69 1052 80 1046 88C1040 96 1028 102 1019 108C1010 113 1000 117 990 122C981 126 972 131 962 134C952 136 940 137 930 137C920 136 909 132 900 129C890 126 881 123 873 118C864 114 854 110 848 104C841 98 836 91 833 83C830 76 830 68 829 60C828 52 825 44 825 35C825 26 824 14 830 6C835 -2 847 -10 858 -14C869 -17 885 -17 897 -16C909 -15 920 -12 930 -10C940 -8 949 -7 958 -4C967 -1 975 2 983 6C991 10 998 14 1006 19C1014 24 1024 29 1032 35C1040 42 1050 51 1052 60ZM1094 60C1097 72 1093 87 1086 97C1078 108 1061 116 1049 124C1036 131 1023 136 1011 142C998 148 986 155 973 158C959 161 944 162 930 161C916 160 903 155 890 151C877 147 865 143 854 138C842 133 828 127 819 120C810 112 804 101 800 91C796 81 797 71 795 60C793 49 789 38 789 26C790 14 789 -1 796 -12C804 -23 819 -33 834 -38C849 -43 870 -41 886 -41C902 -40 916 -36 930 -33C944 -31 956 -29 967 -25C979 -22 990 -17 1000 -12C1011 -6 1019 -1 1030 6C1041 12 1056 18 1066 27C1077 36 1091 48 1094 60ZM1181 60C1186 78 1178 101 1166 117C1154 133 1128 145 1108 156C1089 167 1070 175 1051 183C1032 191 1014 201 994 205C974 209 950 210 930 208C910 206 891 199 872 193C852 188 834 184 815 177C797 170 775 162 761 151C747 139 738 123 733 108C727 92 728 76 726 60C723 44 717 27 717 9C718 -9 717 -33 728 -49C740 -64 764 -79 787 -86C810 -93 841 -90 865 -89C889 -88 910 -82 930 -79C950 -75 969 -73 986 -68C1003 -62 1019 -54 1034 -46C1050 -39 1063 -30 1080 -20C1097 -11 1120 -3 1137 10C1154 24 1176 42 1181 60ZM1225 60C1231 81 1221 108 1207 127C1192 145 1161 159 1138 172C1115 185 1093 194 1071 203C1048 213 1027 224 1004 229C981 233 954 233 930 231C906 228 885 220 863 214C840 208 818 204 796 197C774 189 747 180 731 167C715 154 705 134 698 116C691 98 694 79 691 60C688 41 680 21 681 0C682 -21 681 -49 694 -67C708 -85 737 -102 764 -109C790 -117 827 -114 854 -112C882 -111 907 -106 930 -102C953 -98 975 -95 995 -89C1016 -83 1033 -73 1051 -64C1069 -54 1084 -45 1104 -34C1124 -23 1152 -14 1173 2C1193 17 1219 39 1225 60ZM1270 60C1277 84 1265 115 1248 137C1231 158 1194 174 1168 188C1142 203 1116 213 1090 224C1065 234 1041 247 1014 252C987 256 957 255 930 252C903 250 879 240 854 234C828 228 802 225 776 217C751 208 719 199 701 183C682 168 670 145 663 124C655 104 659 82 656 60C652 38 643 15 644 -9C645 -33 644 -64 661 -85C677 -106 710 -124 741 -133C772 -141 813 -137 844 -135C876 -134 903 -128 930 -124C957 -120 982 -117 1005 -110C1028 -103 1047 -91 1068 -81C1089 -70 1105 -59 1128 -47C1152 -35 1185 -25 1209 -7C1233 11 1264 36 1270 60ZM1316 60C1323 87 1309 122 1289 146C1269 170 1227 188 1198 204C1168 220 1139 232 1110 244C1081 255 1054 269 1024 274C994 279 960 277 930 274C900 270 874 260 845 254C816 247 786 246 757 237C727 228 691 218 669 200C648 183 635 156 627 133C619 109 623 85 620 60C616 35 606 9 607 -18C608 -45 608 -80 627 -103C645 -126 684 -146 719 -155C754 -164 799 -159 835 -158C870 -156 900 -151 930 -147C960 -142 988 -139 1014 -131C1040 -123 1062 -110 1085 -98C1108 -86 1126 -74 1153 -60C1180 -46 1219 -36 1246 -16C1273 4 1309 33 1316 60ZM1410 60C1418 93 1397 137 1372 166C1346 196 1294 216 1257 236C1220 255 1185 270 1150 284C1114 298 1080 313 1043 318C1007 323 966 318 930 314C894 309 864 298 828 292C793 286 754 287 716 278C679 268 632 256 605 235C578 214 564 180 554 150C545 121 551 91 547 60C543 29 530 -3 532 -36C534 -69 536 -112 560 -139C584 -167 633 -189 676 -199C719 -209 773 -202 816 -201C858 -200 894 -196 930 -191C966 -187 1001 -184 1033 -174C1064 -164 1090 -146 1118 -131C1146 -117 1168 -103 1202 -87C1236 -70 1288 -59 1322 -34C1357 -10 1401 27 1410 60ZM290 330C290 333 289 336 287 339C285 341 281 344 278 345C275 347 272 348 269 349C266 350 263 351 260 352C256 352 253 352 250 352C247 352 244 352 240 352C237 352 232 353 228 352C224 351 219 350 216 348C213 346 212 342 211 339C211 336 213 333 214 330C215 327 216 325 218 322C219 320 221 317 223 315C225 314 228 312 231 311C234 309 237 308 240 307C243 306 246 305 250 305C254 304 258 304 261 305C265 305 268 307 271 309C273 311 275 313 278 315C280 317 283 319 285 322C287 324 290 327 290 330ZM330 330C331 336 328 343 324 348C320 353 312 357 306 360C300 364 294 366 288 368C281 370 275 372 269 373C263 374 256 374 250 374C244 375 238 375 230 375C223 375 214 376 206 375C198 373 188 371 182 367C176 362 173 355 172 349C171 343 175 336 177 330C180 324 183 319 186 315C189 310 192 305 196 301C201 297 207 294 212 291C218 289 224 287 230 285C237 283 243 281 250 279C257 278 265 278 272 279C279 280 286 284 292 288C297 291 301 296 306 300C310 304 316 308 320 313C324 318 329 324 330 330ZM370 330C371 339 366 349 360 357C354 364 343 370 334 375C325 380 315 384 306 387C297 391 288 394 279 395C269 397 260 396 250 396C240 397 232 397 221 397C210 397 196 399 184 397C172 395 156 392 147 385C139 379 134 367 133 358C132 349 138 339 141 330C145 321 149 314 154 307C159 300 163 293 170 287C177 281 186 277 194 273C202 269 211 266 221 263C230 260 239 256 250 254C261 252 273 251 284 253C294 255 304 261 313 266C321 271 327 278 334 285C341 291 350 297 356 305C362 312 369 321 370 330ZM410 330C411 342 404 355 396 365C388 375 372 383 361 390C349 396 337 402 325 406C313 411 301 415 288 417C276 419 263 418 250 418C237 419 226 419 211 419C196 419 178 423 162 420C145 418 124 413 112 404C101 395 95 380 94 368C92 355 100 341 105 330C110 319 116 309 122 299C129 290 135 280 144 273C153 266 165 260 176 255C188 250 199 246 211 242C224 237 236 231 250 228C264 226 282 223 296 226C310 229 323 237 334 244C345 251 353 261 362 270C372 278 384 286 391 296C399 306 409 318 410 330ZM489 330C489 347 478 367 465 382C452 396 430 407 413 418C396 428 380 437 362 444C344 451 326 458 307 461C289 464 269 462 250 462C231 463 214 463 191 464C169 465 141 471 116 467C90 464 58 456 41 443C24 429 16 405 14 387C13 368 25 347 33 330C40 313 49 298 59 284C69 270 79 256 93 246C107 235 126 228 142 220C159 213 175 207 193 200C211 193 229 181 250 176C271 171 298 167 320 171C341 175 362 188 378 199C395 210 406 225 420 238C434 252 452 263 464 279C475 294 489 313 489 330Z"/><path class="ix" d="M1137 60C1141 75 1136 94 1126 107C1116 120 1094 131 1078 140C1063 149 1046 156 1031 163C1015 170 1000 178 983 182C967 185 947 186 930 185C913 183 897 177 881 172C865 168 850 164 835 157C819 151 802 145 791 135C779 125 772 112 767 99C762 87 763 74 761 60C758 46 753 33 754 18C754 2 753 -17 762 -30C772 -44 791 -56 810 -62C829 -68 855 -66 875 -65C895 -64 913 -59 930 -56C947 -53 962 -51 977 -47C991 -42 1004 -36 1017 -29C1031 -23 1041 -15 1055 -7C1069 1 1088 8 1101 19C1115 30 1133 45 1137 60ZM1363 60C1370 90 1353 130 1330 156C1308 183 1261 202 1227 220C1194 238 1162 251 1130 264C1098 277 1067 291 1034 296C1000 301 963 298 930 294C897 290 869 279 837 273C804 267 770 266 737 257C704 248 662 237 637 217C613 198 600 168 591 142C582 115 587 88 584 60C580 32 568 3 569 -27C571 -57 572 -96 593 -121C614 -146 659 -168 697 -177C736 -187 786 -181 825 -180C864 -178 897 -173 930 -169C963 -164 995 -162 1023 -153C1052 -143 1076 -128 1101 -115C1127 -101 1147 -88 1178 -73C1208 -58 1253 -47 1284 -25C1315 -3 1355 30 1363 60ZM450 330C450 344 441 361 431 374C420 386 402 395 387 404C372 412 358 419 343 425C328 431 313 436 298 439C282 441 266 440 250 440C234 441 220 441 201 441C183 442 159 446 139 443C118 440 91 434 77 423C63 412 55 393 54 377C53 362 63 344 69 330C75 316 82 303 90 292C99 280 107 268 118 259C130 250 145 244 159 237C173 231 187 227 202 221C217 215 232 206 250 202C268 199 290 196 308 199C325 202 342 213 356 222C370 231 379 243 391 254C403 265 418 275 427 287C437 300 449 316 450 330Z"/></svg>
+  <div class="band-in">
+    <nav class="suite" aria-label="Tools of the Trade">
+      <span class="crumbs">
+        <a href="../../"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><circle cx="16" cy="16" r="14.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M16 4.5l4.2 11.5L16 27.5 11.8 16z" fill="currentColor" opacity=".55"/><path d="M16 4.5l4.2 11.5h-8.4z" fill="var(--band-hl)"/></svg><span>Tools of the Trade</span></a>
+        <span class="sep" aria-hidden="true">/</span>
+        <a href="../"><span>Grids</span></a>
+      </span>
+      <span class="by">AdequateFootwear</span>
+    </nav>
+    <div class="top">
+      <div class="brand">
+        <h1>Grids on a <span class="hl">Globe</span></h1>
+        <p>A position on a globe is two angles, and people count them in different ways. Describe the grid you have and the grid you want, choice by choice, and this turns a position from one into the other and shows the working.</p>
+      </div>
+      <div class="top-actions"><button class="btn quiet" id="btn-example" type="button">Try an example</button></div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="gg-ask" id="gg-ask-top" hidden></div>
+  <p class="sr" id="gg-status" role="status"></p>
+
+  <div class="pen-wrap" data-pen="globe">
+  <button type="button" class="pen-btn" id="pen-btn" aria-describedby="pen-says">
+    <svg viewBox="0 0 140 150" role="img" aria-labelledby="pen-t">
+      <title id="pen-t">A small penguin. Press it and it says something about grids.</title>
+      <g class="pen-props" aria-hidden="true">
+        <g class="pen-prop pen-p-line">
+          <path class="pen-ln" d="M4 134H136"/>
+          <path class="pen-ln" d="M14 129v10M28 131v6M42 131v6M56 131v6M70 129v10M84 131v6M98 131v6M112 131v6M126 129v10"/>
+        </g>
+        <g class="pen-prop pen-p-plane">
+          <ellipse class="pen-ln" cx="70" cy="133" rx="22" ry="4.5"/>
+          <ellipse class="pen-ln" cx="70" cy="133" rx="44" ry="9"/>
+          <ellipse class="pen-ln" cx="70" cy="133" rx="65" ry="13.5"/>
+          <path class="pen-ln pen-thin" d="M5 133H135M13.7 126.3L126.3 139.7M13.7 139.7L126.3 126.3M37.5 121.3L102.5 144.7M37.5 144.7L102.5 121.3M70 119.5V146.5"/>
+        </g>
+        <g class="pen-prop pen-p-space">
+          <path class="pen-ln" d="M70 133V5M70 133L134 146M70 133L6 146"/>
+          <path class="pen-ln" d="M66 11L70 4L74 11M126.5 141L134 146L125.5 148M13.5 141L6 146L14.5 148"/>
+          <text class="pen-tx" x="79" y="12">z</text><text class="pen-tx" x="124" y="136">y</text><text class="pen-tx" x="10" y="136">x</text>
+        </g>
+        <g class="pen-prop pen-p-ball">
+          <circle class="pen-ball" cx="70" cy="232" r="102"/>
+          <ellipse class="pen-ln pen-thin" cx="70" cy="137" rx="37" ry="4"/>
+          <path class="pen-ln pen-thin" d="M70 130V150M70 130Q50 135 28 150M70 130Q90 135 112 150"/>
+        </g>
+        <g class="pen-prop pen-p-sign">
+          <path class="pen-ln" d="M125 142V84"/>
+          <path class="pen-board" d="M115 86h14l6 6.5l-6 6.5h-14z"/>
+          <path class="pen-board" d="M136 103h-14l-6 6.5l6 6.5h14z"/>
+          <text class="pen-tx pen-n" x="123.5" y="96">N</text><text class="pen-tx pen-n" x="127.5" y="113">N</text>
+        </g>
+      </g>
+      <g class="pen-bird" aria-hidden="true">
+        <ellipse class="pen-foot" cx="59" cy="131" rx="10" ry="4"/>
+        <ellipse class="pen-foot" cx="81" cy="131" rx="10" ry="4"/>
+        <path class="pen-body pen-flip pen-flip-l" d="M44 66C31 76 26 92 29 108C37 100 43 90 47 78Z"/>
+        <path class="pen-body pen-flip pen-flip-r" d="M96 66C109 76 114 92 111 108C103 100 97 90 93 78Z"/>
+        <path class="pen-body" d="M70 16C86 16 94 28 94 42C94 50 92 55 98 66C104 80 104 98 100 110C96 124 84 130 70 130C56 130 44 124 40 110C36 98 36 80 42 66C48 55 46 50 46 42C46 28 54 16 70 16Z"/>
+        <path class="pen-belly" d="M70 58C82 58 92 70 94 88C96 106 88 125 70 125C52 125 44 106 46 88C48 70 58 58 70 58Z"/>
+        <circle class="pen-ring" cx="60.5" cy="38" r="5.6"/><circle class="pen-ring" cx="79.5" cy="38" r="5.6"/>
+        <circle class="pen-eye" cx="61.2" cy="38.4" r="2.7"/><circle class="pen-eye" cx="78.8" cy="38.4" r="2.7"/>
+        <path class="pen-beak" d="M63.5 45.5Q70 42 76.5 45.5Q70 55 63.5 45.5Z"/>
+      </g>
+    </svg>
+  </button>
+  <div class="pen-talk"><p class="pen-says" id="pen-says"></p></div>
+  <nav class="pen-course" aria-label="The Grids pages, in order">
+    <a href="../line/" data-pg="line"><b>1</b> Line</a>
+    <a href="../plane/" data-pg="plane"><b>2</b> Plane</a>
+    <a href="../space/" data-pg="space"><b>3</b> Space</a>
+    <a href="../curved-surfaces/" data-pg="surface"><b>4</b> Curved surfaces</a>
+    <a href="../globe/" data-pg="globe"><b>5</b> Globe</a>
+  </nav>
+</div>
+
+  <section class="panel" id="gg-s1" aria-labelledby="gg-h1">
+    <div class="panel-head"><span class="step">Step 1</span><h2 id="gg-h1">The grid you have</h2></div>
+    <p class="lead">Describe how the position you have is counted and written. This is <b>grid A</b>. It starts as ordinary latitude and longitude, and each choice below changes one thing about it.</p>
+    <div class="gg-grid" id="gg-a"></div>
+  </section>
+
+  <section class="panel" id="gg-s2" aria-labelledby="gg-h2">
+    <div class="panel-head"><span class="step">Step 2</span><h2 id="gg-h2">The grid you want</h2></div>
+    <p class="lead">Describe the grid you want the position written in. This is <b>grid B</b>. The choices are the same as in Step 1, and it also starts as ordinary latitude and longitude.</p>
+    <div class="gg-grid" id="gg-b"></div>
+  </section>
+
+  <div class="gg-tools">
+    <button class="btn" id="gg-swap" type="button">Swap the two grids</button>
+    <button class="btn quiet" id="gg-reset" type="button">Start over</button>
+  </div>
+  <div class="gg-ask" id="gg-ask-tools" hidden></div>
+
+  <section class="panel" id="gg-s3" aria-labelledby="gg-h3">
+    <div class="panel-head"><span class="step">Step 3</span><h2 id="gg-h3">A position</h2></div>
+    <p class="lead">Type a position the way grid A writes it. The page reads it with the settings in Step 1, writes the same position with the settings in Step 2, and shows each step it took.</p>
+    <div class="field">
+      <label for="gg-pos" class="lbl">A position in grid A</label>
+      <input type="text" class="coordin" id="gg-pos" maxlength="120" spellcheck="false" autocomplete="off" autocapitalize="none" autocorrect="off" enterkeyhint="done" aria-describedby="gg-pos-help">
+      <p class="help" id="gg-pos-help"></p>
+      <ul class="checks" id="gg-pos-msg" aria-live="polite"></ul>
+    </div>
+    <div class="val big gg-out" id="gg-outbox">
+      <div class="vh"><span class="step">The same position in grid B</span></div>
+      <output id="gg-out" for="gg-pos"></output>
+      <p class="gg-wait" id="gg-wait"></p>
+      <div class="vfoot"><button class="btn small" id="gg-copy" type="button">Copy</button><span class="gg-copied" id="gg-copied" role="status"></span></div>
+    </div>
+    <p class="help" id="gg-round"></p>
+    <h3 id="gg-work-h">The working</h3>
+    <p class="help" id="gg-work-none">The steps appear here once there is a position to work on.</p>
+    <ol class="gg-work" id="gg-work" aria-labelledby="gg-work-h"></ol>
+  </section>
+
+  <section class="panel" id="gg-s4" aria-labelledby="gg-h4">
+    <div class="panel-head"><span class="step">Step 4</span><h2 id="gg-h4">See it</h2></div>
+    <p class="lead">A ball with a grid line every 30 degrees and your position marked on it. Choose whose numbers label the lines, and turn the ball to look from above a pole: from there you can watch which way each grid’s around number grows.</p>
+    <fieldset class="gg-choice gg-switch">
+      <legend>Label the lines with</legend>
+      <div class="gg-opts">
+        <label class="gg-opt"><input type="radio" name="gg-labels" value="a" checked> grid A’s numbers</label>
+        <label class="gg-opt"><input type="radio" name="gg-labels" value="b"> grid B’s numbers</label>
+      </div>
+    </fieldset>
+    <figure class="gg-fig">
+      <div class="gg-globe" id="gg-globe" tabindex="0" role="application" aria-roledescription="ball you can turn" aria-label="The globe" aria-describedby="gg-desc gg-keys">
+        <svg id="gg-svg" viewBox="-138 -128 276 256" aria-hidden="true" focusable="false"></svg>
+      </div>
+      <div class="gg-views" role="group" aria-label="Look at the ball">
+        <button class="btn small" id="gg-view-n" type="button">From above the north pole</button>
+        <button class="btn small" id="gg-view-side" type="button">From the side</button>
+        <button class="btn small" id="gg-view-s" type="button">From above the south pole</button>
+        <button class="btn small" id="gg-view-pos" type="button">Face the position</button>
+      </div>
+      <ul class="gg-legend" id="gg-legend"></ul>
+      <figcaption>
+        <p class="gg-desc" id="gg-desc" aria-live="polite"></p>
+        <p class="help" id="gg-keys">Drag the ball to turn it, or select it and use the arrow keys (hold Shift for small steps). It is a plain ball: there are no coastlines and no map on it, only the grid.</p>
+      </figcaption>
+    </figure>
+  </section>
+
+  <details class="howto">
+    <summary>How this works</summary>
+    <div class="howto-body explain">
+      <h3>Two angles</h3>
+      <p>Any point on a ball can be pinned down with two angles. One says how far up or down the point is, between the two poles. The other says how far around it is, measured along the equator from a starting line. Lines where the up-and-down angle stays the same are circles that never meet. Lines where the around angle stays the same run from pole to pole, and are called meridians.</p>
+
+      <h3>Three places to count up and down from</h3>
+      <ul class="facts">
+        <li><b>From the equator.</b> 0 on the equator and 90 at each pole. One side is positive and the other negative, or the two sides are told apart by the letters N and S.</li>
+        <li><b>From the north pole.</b> 0 at the north pole, 90 on the equator and 180 at the south pole.</li>
+        <li><b>From the south pole.</b> 0 at the south pole, 90 on the equator and 180 at the north pole.</li>
+      </ul>
+      <p>These measure the same half circle from different ends. A number counted from the north pole and the degrees north of the equator always add up to 90. A number counted from the south pole is always 90 more than the degrees north of the equator.</p>
+
+      <h3>Three choices for the around angle</h3>
+      <ul class="facts">
+        <li><b>Where zero is.</b> Any meridian can be the zero line. The prime meridian is the one that ordinary longitude counts from.</li>
+        <li><b>Which way it grows.</b> East or west. Seen from above the north pole, east is counter-clockwise. Seen from above the south pole, it is clockwise.</li>
+        <li><b>How a full circle is written.</b> All the way round, from 0 up to 360, or half a turn each way, with a sign or a letter for the two halves. A full turn is 360 degrees, so 190 one way and 170 the other way end on the same line.</li>
+      </ul>
+
+      <h3>Changing from one grid to the other</h3>
+      <p>Each of the two numbers is a mark on a line, and two grids put their marks in different places. Getting from one to the other is the idea from the first page of this course, <a href="../line/#gl-s6">Grids on a Line</a>, in its part on zero, direction and unit: move the zero, flip the direction, change the range.</p>
+      <p>This page does that in two halves. It first turns your position into one fixed pair of numbers: degrees north of the equator, and degrees east of the prime meridian. Then it turns that pair into the grid you want. The around number needs one more step because it goes round in a circle: adding or taking away 360 gives another name for the same line, so the last step picks the name that fits the grid’s range.</p>
+      <p>At a pole all the meridians meet, so the around number can be anything there. This page writes 0.</p>
+      <p>For why the grid on a globe looks the way it does, with circles that shrink toward the poles, see <a href="../curved-surfaces/">Grids on Curved Surfaces</a>.</p>
+
+      <h3>What this page does not do</h3>
+      <ul class="facts">
+        <li>It has <b>no map</b>. The ball in Step 4 carries only grid lines.</li>
+        <li>It has <b>no height</b>. A position here is a point on the surface.</li>
+        <li>It treats the globe as a <b>perfect ball</b>, so only the two angles matter. Mapping that allows for a slightly flattened shape is a different job, and this page does not do it.</li>
+        <li>It <b>does not check your settings</b> against anything. It does exactly what you set up, and it cannot tell whether that matches where your numbers came from.</li>
+        <li>Results are <b>rounded</b> to 5 decimal places of a degree, 3 decimal places of a minute, or 1 decimal place of a second, depending on how grid B writes angles.</li>
+      </ul>
+      <p>Nothing you type leaves this device. Your two grids and your position are kept only in this browser.</p>
+    </div>
+  </details>
+
+  <footer>
+    <span>Grids on a Globe · <a href="../">all grids tools</a> · <a href="../../">all AdequateFootwear tools</a></span>
+    <span class="mono">it does what you set up</span>
+  </footer>
+</main>
+
+<script>
+(function(){
+  'use strict';
+  /* ---------- Grids on a Globe: the pure parts (no page access), tested on their own by globetest.js ---------- */
+/* A grid on a globe is described by a plain object, one property per choice the reader makes:
+     nameV, nameA   the reader's names for the up-and-down number and the around number (up to 16 characters)
+     vFrom          'equator' | 'north' | 'south'   where the up-and-down number is counted from
+     vPos           'north' | 'south'               from the equator: which side is positive
+     vWrite         'sign' | 'letters'              from the equator: written with a sign, or with N and S
+     aZeroAt        'prime' | 'offset'              the around number's zero line: the prime meridian, or another line
+     aZero          degrees east of the prime meridian of that other line (negative is west); used when aZeroAt is 'offset'
+     aDir           'east' | 'west'                 which way the around number grows
+     aRange         'full' | 'signed' | 'letters'   0 up to 360, or half a turn each way with a sign, or with E and W
+     first          'v' | 'a'                       which number is written first
+     style          'd' | 'dm' | 'dms'              decimal degrees; degrees and minutes; degrees, minutes and seconds
+   A position in a grid is { v, a }: the two numbers, signed. With letters, the sign is positive on the positive side
+   (v) or in the growing direction (a). The canonical position is { lat, lon }: degrees north of the equator from
+   −90 to 90, and degrees east of the prime meridian, more than −180 and at most 180 (0 at a pole).
+   Nothing here knows about any real place, and nothing here picks a setting for the reader. */
+const GGLOBE = (() => {
+  const OPTIONS = {
+    vFrom: ['equator', 'north', 'south'], vPos: ['north', 'south'], vWrite: ['sign', 'letters'],
+    aZeroAt: ['prime', 'offset'], aDir: ['east', 'west'], aRange: ['full', 'signed', 'letters'],
+    first: ['v', 'a'], style: ['d', 'dm', 'dms'] };
+  const DEFAULTS = { nameV: 'Latitude', nameA: 'Longitude', vFrom: 'equator', vPos: 'north', vWrite: 'sign',
+    aZeroAt: 'prime', aZero: 0, aDir: 'east', aRange: 'signed', first: 'v', style: 'd' };
+  const NAME_MAX = 16, ZERO_MAX = 360, TEXT_MAX = 120;
+  // how each style is rounded: `per` is how many of its smallest written unit make one degree
+  const STYLES = {
+    d: { parts: 1, per: 100000, words: 'decimal degrees', round: '5 decimal places of a degree' },
+    dm: { parts: 2, per: 60000, words: 'degrees and decimal minutes', round: '3 decimal places of a minute' },
+    dms: { parts: 3, per: 36000, words: 'degrees, minutes and seconds', round: '1 decimal place of a second' } };
+  const UNIT_WORD = ['', 'degrees', 'minutes', 'seconds'], MARK = ['', '°', "'", '"'];
+
+  /* ---------- small number helpers ---------- */
+  // Every angle is kept on a very fine fixed grid, so 40.1 + 139.9 is exactly 180 and a test like "is it past 180" means
+  // what it says. One degree is 360 thousand million steps: a number that divides by 60 and by 3600, so a typed minute or
+  // second (to 8 decimal places) lands on the grid exactly, as a typed decimal degree does (to 10), and a number half-way
+  // between two written values is known to be half-way when it is rounded.
+  const FINE = 3.6e11;
+  const snap = (x) => Math.round(x * FINE) / FINE + 0;
+  const wrap180 = (x) => snap(x - 360 * Math.ceil((x - 180) / 360));   // more than −180, at most 180
+  const wrap360 = (x) => snap(x - 360 * Math.floor(x / 360));          // 0 up to, not including, 360
+  // a number for the working: up to 7 decimal places, no trailing zeros, a true minus sign, never −0
+  function num(x) {
+    let s = (Math.round(x * 1e7) / 1e7).toFixed(7).replace(/\.?0+$/, '');
+    if (s === '-0') s = '0';
+    return s.replace('-', '−');
+  }
+  const par = (x) => (x < 0 && num(x) !== '0' ? `(${num(x)})` : num(x));
+  // a number with its unit, for a sentence: "1 degree", but "2 degrees", "0.5 degrees" and "0 degrees"
+  const unit = (x, word) => { const s = num(x); return `${s} ${word}${s === '1' ? '' : 's'}`; };
+  const deg = (x) => unit(x, 'degree');
+  const pad = (n, w) => String(n).padStart(w, '0');
+
+  /* ---------- a grid's settings ---------- */
+  const cleanName = (s, fallback) => (typeof s === 'string' ? Array.from(s.replace(/[\u0000-\u001F\u007F]/g, ' ')).slice(0, NAME_MAX).join('') : fallback);
+  // The problems with a settings object, in plain words; an empty list means it can be used as it is.
+  function validate(c) {
+    const bad = [];
+    if (!c || typeof c !== 'object' || Array.isArray(c)) return ['The grid’s settings are missing.'];
+    for (const k of ['nameV', 'nameA']) {
+      if (typeof c[k] !== 'string') bad.push(`The name “${k}” is missing.`);
+      else if (Array.from(c[k]).length > NAME_MAX) bad.push(`A name can be up to ${NAME_MAX} characters.`);
+    }
+    for (const k of Object.keys(OPTIONS)) if (!OPTIONS[k].includes(c[k])) bad.push(`The choice “${k}” must be one of: ${OPTIONS[k].join(', ')}.`);
+    if (typeof c.aZero !== 'number' || !Number.isFinite(c.aZero)) bad.push('The zero line needs a number of degrees.');
+    else if (Math.abs(c.aZero) > ZERO_MAX) bad.push(`The zero line must be from −${ZERO_MAX} to ${ZERO_MAX} degrees east of the prime meridian.`);
+    return bad;
+  }
+  // A usable settings object from anything at all: each property is kept if it is valid, and put back to ordinary latitude and longitude if not.
+  function clean(c) {
+    const o = Object.assign({}, DEFAULTS), s = c && typeof c === 'object' ? c : {};
+    o.nameV = cleanName(s.nameV, DEFAULTS.nameV); o.nameA = cleanName(s.nameA, DEFAULTS.nameA);
+    for (const k of Object.keys(OPTIONS)) if (OPTIONS[k].includes(s[k])) o[k] = s[k];
+    if (typeof s.aZero === 'number' && Number.isFinite(s.aZero) && Math.abs(s.aZero) <= ZERO_MAX) o.aZero = snap(s.aZero);
+    return o;
+  }
+  // The zero-line box: one number of degrees, read by the same rules as a number in a position (one sign, digits, one decimal point).
+  function readZero(text) {
+    const t = String(text == null ? '' : text).trim().replace(/\u2212/g, '-'), no = (error) => ({ ok: false, error });
+    if (!t) return no('Type how many degrees east of the prime meridian the zero line is. A negative number means west.');
+    if (t.includes(',')) return no('A comma can’t be read here. Write decimals with a point (4.5, not 4,5).');
+    if (!/^[+-]?(\d+\.?\d*|\.\d+)$/.test(t)) return no('This can’t be read as a number. Write it with digits and a decimal point, such as 40 or -112.5.');
+    const n = Number(t);
+    if (!Number.isFinite(n) || Math.abs(n) > ZERO_MAX) return no(`The zero line must be from −${ZERO_MAX} to ${ZERO_MAX} degrees east of the prime meridian.`);
+    return { ok: true, value: snap(n) };
+  }
+  const same = (a, b) => { const x = clean(a), y = clean(b); return Object.keys(DEFAULTS).every((k) => x[k] === y[k]); };
+  const vName = (c) => c.nameV.trim() || 'Up-and-down number';
+  const aName = (c) => c.nameA.trim() || 'Around number';
+  const zeroOf = (c) => (c.aZeroAt === 'offset' ? c.aZero : 0);
+  // Is the grid's zero line the prime meridian? A line a full turn east or west of it is the same line.
+  const onPrime = (c) => wrap180(zeroOf(c)) === 0;
+  const zeroWords = (z) => (z === 0 ? 'the prime meridian' : `a line ${deg(Math.abs(z))} ${z > 0 ? 'east' : 'west'} of the prime meridian`);
+  const kindAt = (c, i) => ((c.first === 'v') === (i === 0) ? 'v' : 'a');
+
+  // What one of a grid's two numbers allows, in words and in limits.
+  function kindInfo(kind, c) {
+    if (kind === 'v') {
+      const name = vName(c);
+      if (c.vFrom !== 'equator') return { kind, name, letters: '', pos: '', signed: false, max: 180,
+        range: `Counted from the ${c.vFrom} pole, ${name} runs from 0 to 180.`, noLetter: `This grid counts ${name} from the ${c.vFrom} pole, so it has no N or S` };
+      if (c.vWrite === 'letters') return { kind, name, letters: 'NS', pos: c.vPos === 'south' ? 'S' : 'N', neg: c.vPos === 'south' ? 'N' : 'S', signed: true, max: 90,
+        range: `Counted from the equator and written with N or S, ${name} runs from 0 to 90.` };
+      return { kind, name, letters: '', pos: '', signed: true, max: 90,
+        range: `Counted from the equator, ${name} runs from −90 to 90.`, noLetter: `This grid writes ${name} with a sign, not with N or S` };
+    }
+    const name = aName(c);
+    if (c.aRange === 'full') return { kind, name, letters: '', pos: '', signed: false, max: 360,
+      range: `Written all the way round, ${name} runs from 0 to 360.`, noLetter: `This grid writes ${name} all the way round, so it has no E or W` };
+    if (c.aRange === 'letters') return { kind, name, letters: 'EW', pos: c.aDir === 'west' ? 'W' : 'E', neg: c.aDir === 'west' ? 'E' : 'W', signed: true, max: 180,
+      range: `Written half a turn each way with E or W, ${name} runs from 0 to 180.` };
+    return { kind, name, letters: '', pos: '', signed: true, max: 180,
+      range: `Written half a turn each way, ${name} runs from −180 to 180.`, noLetter: `This grid writes ${name} with a sign, not with E or W` };
+  }
+
+  // The grid as set, in one short paragraph of plain words. With zeroUnset, the grid counts from another line whose
+  // number can't be read yet, so no line is named: the number in the settings is not one the reader has given.
+  function describe(conv, zeroUnset) {
+    const c = clean(conv), z = zeroOf(c);
+    const v = c.vFrom !== 'equator' ? `counted from the ${c.vFrom} pole, 0 to 180`
+      : c.vWrite === 'letters' ? 'counted from the equator, written with N or S, 0 to 90 each way'
+        : `counted from the equator, ${c.vPos} positive, −90 to 90`;
+    const a = `${c.aDir}ward from ${zeroUnset ? 'a zero line that is not set yet' : zeroWords(z)}, ` + (c.aRange === 'full' ? '0 up to 360'
+      : c.aRange === 'signed' ? 'half a turn each way with a sign, −180 to 180'
+        : `half a turn each way with E or W${zeroUnset || z !== 0 ? ' of the zero line' : ''}, 0 to 180 each way`);
+    const st = STYLES[c.style].words;
+    return `${vName(c)}: ${v}. ${aName(c)}: ${a}. ${c.first === 'v' ? vName(c) : aName(c)} is written first. ${st.charAt(0).toUpperCase() + st.slice(1)}.`;
+  }
+
+  /* ---------- between a grid's two numbers and the canonical pair ---------- */
+  function toCanonical(p, conv) {
+    const c = clean(conv);
+    const lat = snap(c.vFrom === 'north' ? 90 - p.v : c.vFrom === 'south' ? p.v - 90 : c.vPos === 'south' ? -p.v : p.v);
+    if (Math.abs(lat) === 90) return { lat, lon: 0 };   // at a pole every around line meets, so the around number is free
+    return { lat, lon: wrap180(zeroOf(c) + (c.aDir === 'west' ? -p.a : p.a)) };
+  }
+  function fromCanonical(q, conv) {
+    const c = clean(conv);
+    const v = snap(c.vFrom === 'north' ? 90 - q.lat : c.vFrom === 'south' ? q.lat + 90 : c.vPos === 'south' ? -q.lat : q.lat);
+    if (Math.abs(q.lat) === 90) return { v, a: 0 };
+    const d = q.lon - zeroOf(c), t = c.aDir === 'west' ? -d : d;
+    return { v, a: c.aRange === 'full' ? wrap360(t) : wrap180(t) };
+  }
+
+  /* ---------- reading a typed position ---------- */
+  function tokens(raw) {
+    const s = raw.replace(/[\u00BA\u02DA]/g, '°').replace(/[\u2032\u2019\u2018]/g, "'").replace(/[\u2033\u201D\u201C]/g, '"').replace(/''/g, '"').replace(/\u2212/g, '-');
+    const out = [], re = /\s+|([NSEW])|([+-])|(\d+\.\d*|\.\d+|\d+)|([°'"])|([,;])|([\s\S])/giu;
+    let m, sp = false;   // sp: was there white space just before this token?
+    const put = (t) => { t.sp = sp; sp = false; out.push(t); };
+    while ((m = re.exec(s))) {
+      if (m[1]) put({ t: 'letter', l: m[1].toUpperCase() });
+      else if (m[2]) put({ t: 'sign', s: m[2] });
+      else if (m[3]) {
+        // a point straight after a number is a second decimal point in one run of digits, not the start of another number
+        if (s[re.lastIndex] === '.') return { points: s.slice(m.index).match(/^[\d.]+/)[0] };
+        put({ t: 'num', text: m[3], value: Number(m[3]), dot: m[3].includes('.') });
+      } else if (m[4]) put({ t: 'mark', u: MARK.indexOf(m[4]) });
+      else if (m[5]) put({ t: 'sep' });
+      else if (m[6]) return { bad: m[6] };
+      else sp = true;
+    }
+    return { list: out };
+  }
+  const fail = (code, error) => ({ ok: false, code, error });
+  const ORD = ['first', 'second'];
+
+  // parse(text, convention) → { ok: true, v, a, fields, notes } or { ok: false, code, error }.
+  // Lenient about marks, spaces and a comma between the two numbers; strict about the grid's order, letters, style and ranges.
+  function parse(text, conv) {
+    const c = clean(conv), st = STYLES[c.style];
+    const raw = String(text == null ? '' : text);
+    if (!raw.trim()) return fail('empty', '');
+    if (raw.length > TEXT_MAX) return fail('long', 'This is too long to be a position. A position is two numbers.');
+    if (/\d,\d/.test(raw)) return fail('comma', 'A comma between two digits can be read two ways. Write decimals with a point (12.5, not 12,5), and put a space after a comma that separates the two numbers.');
+    const tk = tokens(raw);
+    if (tk.points) return fail('points', `“${tk.points}” has more than one decimal point. A number takes one at most. Put a space between numbers that are separate.`);
+    if (tk.bad) return fail('char', `I can’t read “${tk.bad}” here. Use digits, a decimal point, a minus sign, the marks ° ' " and the letters N, S, E and W.`);
+    const list = tk.list, letterCount = list.filter((t) => t.t === 'letter').length;
+    if (letterCount > 2) return fail('letters-many', `There are ${letterCount} letters here. A position has at most two, one for each number.`);
+
+    // 1. split what was typed into numbers: each may have a sign, a letter before or after, and up to three parts
+    const fresh = () => ({ sign: '', letter: '', letterAfter: false, tail: '', nums: [] });
+    const fields = []; let cur = fresh();
+    const close = () => { fields.push(cur); cur = fresh(); };
+    for (let i = 0; i < list.length; i++) {
+      const t = list[i];
+      if (t.t === 'sep') {
+        if (cur.nums.length) close();
+        else if (cur.sign || cur.letter) return fail('stray', 'There is a sign or a letter with no number after it.');
+      } else if (t.t === 'sign') {
+        if (cur.nums.length) close();
+        if (cur.sign) return fail('sign-double', 'There are two signs in a row. A number takes one sign at most.');
+        cur.sign = t.s;
+      } else if (t.t === 'letter') {
+        if (!cur.nums.length) {
+          if (cur.letter) return fail('letter-double', 'There are two letters in a row. A number takes one letter at most.');
+          cur.letter = t.l;
+        } else if (cur.letter) {
+          // these digits already have a letter in front. With a number still to come, this letter is in front of that one;
+          // with none, it comes after the last of these digits (N 12.5 45.25 E)
+          if (list.slice(i + 1).some((x) => x.t === 'num')) { close(); cur.letter = t.l; } else cur.tail = t.l;
+        } else {
+          // A letter after some digits is that number's letter, and is never moved to another number to make it fit.
+          // It goes with the next number only when a space sets it apart from these digits and none sets it apart from
+          // the next ones (45 N12). With a space on both sides (45 N 12) it is written against neither, and goes to the
+          // one of the two that this grid writes with such a letter.
+          const next = list[i + 1], more = list.slice(i + 1).some((x) => x.t === 'num');
+          const suits = ('NS'.includes(t.l) ? 'v' : 'a') === kindAt(c, Math.min(fields.length, 1));
+          const mine = !more || letterCount === 2 || next.t === 'sep' || !t.sp || (next.sp && suits);
+          if (mine) { cur.letter = t.l; cur.letterAfter = true; close(); } else { close(); cur.letter = t.l; }
+        }
+      } else if (t.t === 'mark') {
+        return fail('mark-stray', `There is a ${MARK[t.u]} mark with no number in front of it.`);
+      } else {
+        const n = { text: t.text, value: t.value, dot: t.dot, mark: 0 };
+        if (list[i + 1] && list[i + 1].t === 'mark') { n.mark = list[i + 1].u; i++; }
+        if (n.mark) {
+          let lastMarked = -1;
+          cur.nums.forEach((x, k) => { if (x.mark) lastMarked = k; });
+          if (lastMarked >= 0 && cur.nums[lastMarked].mark >= n.mark) {
+            // a mark that doesn't go deeper starts the next number; unmarked parts just before it (its degrees, say) go with it
+            const take = Math.min(cur.nums.length - 1 - lastMarked, n.mark - 1);
+            const moved = take ? cur.nums.splice(cur.nums.length - take, take) : [];
+            close(); cur.nums = moved;
+          }
+        }
+        cur.nums.push(n);
+      }
+    }
+    if (cur.nums.length) close();
+    else if (cur.sign || cur.letter) return fail('stray', 'There is a sign or a letter with no number after it.');
+
+    // with no marks, no comma and no sign or letter in between, the parts are shared out by the grid's style
+    if (fields.length === 1 && fields[0].nums.every((n) => !n.mark)) {
+      const f = fields[0], n = f.nums.length;
+      if (n === 2 || (n === 2 * st.parts && n > 2)) {
+        const two = fresh(); two.nums = f.nums.splice(n / 2);
+        if (f.tail) { two.letter = f.tail; two.letterAfter = true; f.tail = ''; }
+        else if (f.letterAfter) { two.letter = f.letter; two.letterAfter = true; f.letter = ''; f.letterAfter = false; }
+        fields.push(two);
+      } else if (n > 2) {
+        // marks or a comma can only help when the parts could be shared out between two numbers of this style
+        const head = `This grid writes angles as ${st.words}: ${st.parts === 1 ? '1 part' : `${st.parts} parts`} for each number, ${2 * st.parts} in all. This has ${n} parts`;
+        return fail('count', n < 2 * st.parts ? `${head}, and I can’t tell where the first number ends. Add the marks ° ' " or put a comma between the two numbers.` : `${head}, which is too many for two numbers.`);
+      }
+    }
+    const order = `${kindInfo(kindAt(c, 0), c).name}, then ${kindInfo(kindAt(c, 1), c).name}`;
+    if (fields.length === 1) return fail('one', `There is only one number here. A position in this grid is two: ${order}.`);
+    if (fields.length > 2) return fail('many', `I found ${fields.length} numbers here. A position in this grid is two: ${order}.`);
+
+    // 2. check each number against the grid as set
+    const notes = [], out = [];
+    for (let i = 0; i < 2; i++) {
+      const f = fields[i], kind = kindAt(c, i), info = kindInfo(kind, c), ord = ORD[i];
+      const parts = [0, 0, 0], texts = ['', '', '']; let u = 0, deepest = 0;
+      for (const n of f.nums) {
+        if (n.mark) {
+          if (n.mark <= u) return fail('mark-order', `The marks in the ${ord} number are out of order. Degrees (°) come first, then minutes ('), then seconds (").`);
+          u = n.mark;
+        } else u += 1;
+        if (u > 3) return fail('parts', `The ${ord} number has too many parts. A number has at most three: degrees, minutes and seconds.`);
+        parts[u - 1] = n.value; texts[u - 1] = n.text; deepest = u;
+      }
+      if (deepest > st.parts) return fail('finer', `This grid writes angles as ${st.words}, but the ${ord} number has ${UNIT_WORD[deepest]}.`);
+      const early = f.nums.slice(0, -1).find((n) => n.dot);
+      if (early) return fail('frac', `Only the last part of a number can have a decimal point. In the ${ord} number, ${early.text} comes before another part.`);
+      if (texts[1] !== '' && parts[1] >= 60) return fail('minutes', `Minutes run from 0 up to 60, and 60 itself is the next degree. The ${ord} number has ${texts[1]} minutes.`);
+      if (texts[2] !== '' && parts[2] >= 60) return fail('seconds', `Seconds run from 0 up to 60, and 60 itself is the next minute. The ${ord} number has ${texts[2]} seconds.`);
+      if (f.tail) return fail('letter-both', `The ${ord} number has a letter in front of it and another after it. A number takes one letter at most.`);
+      if (f.letter) {
+        if (!info.letters) return fail('letter-unused', `${info.noLetter}. The ${ord} number has the letter ${f.letter}.`);
+        if (!info.letters.includes(f.letter)) return fail('letter-wrong', `This grid writes ${info.name} ${ord}, and ${info.name} takes ${info.letters[0]} or ${info.letters[1]}. The ${ord} number has the letter ${f.letter}.`);
+        if (f.sign) return fail('letter-sign', `The ${ord} number has both a sign and a letter. With a letter, leave the sign out.`);
+      } else if (info.letters) {
+        return fail('letter-missing', `This grid writes ${info.name} with ${info.letters[0]} or ${info.letters[1]}, and the ${ord} number has no letter.`);
+      }
+      const mag = snap(parts[0] + parts[1] / 60 + parts[2] / 3600);
+      const minus = f.sign === '-' || (f.letter && f.letter !== info.pos);
+      let shown = texts.map((x, k) => (x === '' ? '' : x + MARK[k + 1])).filter(Boolean).join(' ');
+      shown = f.letter ? (f.letterAfter ? `${shown} ${f.letter}` : `${f.letter} ${shown}`) : (f.sign === '-' ? '−' : '') + shown;
+      const said = (f.sign === '-' ? '−' : '') + num(mag) + (f.letter ? ` ${f.letter}` : '');
+      if (mag > info.max || (f.sign === '-' && mag > 0 && !info.signed)) return fail(`range-${kind}`, `${info.range} This has ${said}.`);
+      const value = minus && mag > 0 ? -mag : mag;
+      if (f.sign === '-' && mag === 0) notes.push({ code: 'neg-zero', kind, text: `${info.name} was typed as −0. That is the same as 0.` });
+      if (kind === 'a' && c.aRange === 'full' && mag === 360) notes.push({ code: 'full-turn', kind, text: `${info.name} is 360, a full turn. That is the same line as 0.` });
+      if (kind === 'a' && c.aRange !== 'full' && value === -180) notes.push({ code: 'half-turn', kind, text: f.letter ? `${info.name} is 180 ${f.letter}. Half a turn either way reaches the same line, so it is the same as 180 ${info.pos}.` : `${info.name} is −180. Half a turn either way reaches the same line, so it is the same as 180.` });
+      out.push({ kind, name: info.name, value, mag, parts, texts, deepest, letter: f.letter, sign: f.sign, shown });
+    }
+    const fv = out.find((o) => o.kind === 'v'), fa = out.find((o) => o.kind === 'a');
+    return { ok: true, v: fv.value, a: fa.value, fields: out, notes };
+  }
+
+  /* ---------- writing a position ---------- */
+  // One number in a grid's style. Rounding is done in whole units of the smallest written part, so 59.9996 minutes
+  // becomes the next degree and not "60.000", and a number that rounds onto the wrap is wrapped.
+  function formatOne(value, kind, conv) {
+    const c = clean(conv), st = STYLES[c.style], info = kindInfo(kind, c);
+    const fine = Math.round(Math.abs(value) * FINE);                      // a whole number of the finest steps
+    // round to the style's smallest written unit in whole steps, so exactly half-way always goes up (away from 0)
+    const unit = FINE / st.per, over = fine % unit;
+    let total = (fine - over) / unit + (2 * over >= unit ? 1 : 0), neg = value < 0 && total > 0;
+    const lostSign = value < 0 && total === 0;
+    let wrapped = '';
+    if (kind === 'a' && c.aRange === 'full' && total >= 360 * st.per) { total -= 360 * st.per; wrapped = 'full'; }
+    if (kind === 'a' && c.aRange !== 'full' && neg && total === 180 * st.per) { neg = false; wrapped = 'half'; }
+    const deg = Math.floor(total / st.per), rem = total % st.per;
+    // the parts before rounding, worked in whole numbers so 47.3 degrees is 18 minutes and not 17.999…
+    const d0 = Math.floor(fine / FINE), mIn = (fine - d0 * FINE) * 60, m0 = Math.floor(mIn / FINE), sIn = (mIn - m0 * FINE) * 60;
+    const before = { deg: d0, minutes: mIn / FINE, wholeMin: m0, seconds: sIn / FINE, left: (fine - d0 * FINE) / FINE, leftMin: (mIn - m0 * FINE) / FINE };
+    let body, carried = '';
+    if (c.style === 'd') body = `${deg}.${pad(rem, 5)}°`;
+    else if (c.style === 'dm') {
+      body = `${deg}° ${pad(Math.floor(rem / 1000), 2)}.${pad(rem % 1000, 3)}'`;
+      if (!wrapped && deg > d0) carried = 'minutes';
+    } else {
+      const mm = Math.floor(rem / 600), ss = rem % 600;
+      body = `${deg}° ${pad(mm, 2)}' ${pad(Math.floor(ss / 10), 2)}.${ss % 10}"`;
+      if (!wrapped && (deg > d0 || mm > m0)) carried = deg > d0 && m0 === 59 ? 'both' : 'seconds';
+    }
+    const letter = info.letters ? (neg ? info.neg : info.pos) : '';
+    const text = letter ? `${letter} ${body}` : (neg ? '-' : '') + body;
+    return { text, body, letter, neg, deg, total, per: st.per, wrapped, carried, lostSign, before };
+  }
+  // format(position, convention): the two numbers in the grid's order and style, with a comma between them.
+  function format(p, conv) {
+    const c = clean(conv), v = formatOne(p.v, 'v', c).text, a = formatOne(p.a, 'a', c).text;
+    return c.first === 'v' ? `${v}, ${a}` : `${a}, ${v}`;
+  }
+  // The position a written result stands for, after rounding (used to show that a round trip comes back).
+  const resolution = (conv) => 1 / STYLES[clean(conv).style].per;
+
+  /* ---------- the working, as data ---------- */
+  const latWords = (lat) => (lat === 90 ? 'the north pole' : lat === -90 ? 'the south pole' : lat === 0 ? 'on the equator' : `${deg(Math.abs(lat))} ${lat > 0 ? 'north' : 'south'} of the equator`);
+  const lonWords = (lon) => (lon === 0 ? 'on the prime meridian' : lon === 180 ? 'half a turn from the prime meridian' : `${deg(Math.abs(lon))} ${lon > 0 ? 'east' : 'west'} of the prime meridian`);
+
+  // working(text, A, B) → { ok, steps, result, a, canonical, b, pole } or { ok: false, code, error }.
+  // Each step is { part, text, math }: part is 'read', 'updown', 'around' or 'write'; math is the sum for that step, or ''.
+  function working(text, convA, convB) {
+    const A = clean(convA), B = clean(convB), P = parse(text, A);
+    if (!P.ok) return P;
+    const steps = [], push = (part, txt, math) => steps.push({ part, text: txt, math: math || '' });
+    // adding or taking away whole turns to get from one number to another name for the same line
+    const turn = (from, to) => { const k = Math.round((to - from) / 360), n = Math.abs(k); return { say: `${k > 0 ? 'add' : 'take away'} ${n === 1 ? 'a full turn, 360' : `${n} full turns, ${360 * n}`}`, math: `${num(from)} ${k > 0 ? '+' : '−'} ${360 * n} = ${num(to)}` }; };
+    const Av = vName(A), Aa = aName(A), Bv = vName(B), Ba = aName(B);
+    const fv = P.fields.find((f) => f.kind === 'v'), fa = P.fields.find((f) => f.kind === 'a');
+
+    // read
+    push('read', `Grid A writes ${P.fields[0].name} first, then ${P.fields[1].name}. So ${P.fields[0].name} is ${P.fields[0].shown} and ${P.fields[1].name} is ${P.fields[1].shown}.`);
+    for (const f of P.fields) {
+      if (f.deepest < 2) continue;
+      const bits = [f.texts[0] || '0']; if (f.texts[1] !== '') bits.push(`${f.texts[1]} ÷ 60`); if (f.texts[2] !== '') bits.push(`${f.texts[2]} ÷ 3600`);
+      push('read', `Turn ${f.name} into degrees alone. A degree is 60 minutes${f.deepest > 2 ? ', and a minute is 60 seconds, so a degree is 3600 seconds' : ''}.`, `${bits.join(' + ')} = ${num(f.mag)}`);
+    }
+    for (const n of P.notes) push('read', n.text);
+
+    // up and down: A's number → degrees north of the equator
+    const q = toCanonical(P, A);
+    let lat = q.lat;
+    if (A.vFrom === 'north') push('updown', `Grid A counts ${Av} from the north pole. The north pole is 90 degrees north of the equator, and the number grows going away from it. So take the number from 90 to get degrees north of the equator.`, `90 − ${par(P.v)} = ${num(lat)}`);
+    else if (A.vFrom === 'south') push('updown', `Grid A counts ${Av} from the south pole. The south pole is 90 degrees south of the equator, and the number grows going north from it. So take 90 from the number to get degrees north of the equator.`, `${num(P.v)} − 90 = ${num(lat)}`);
+    else if (A.vWrite === 'letters') push('updown', fv.letter === 'N' ? `Grid A writes ${Av} with N or S. N means north of the equator, so the number is already degrees north of the equator.` : `Grid A writes ${Av} with N or S. S means south of the equator. Counted as degrees north, that is the number with a minus sign.`, `${num(fv.mag)} ${fv.letter} → ${num(lat)}`);
+    else if (A.vPos === 'north') push('updown', `Grid A counts ${Av} from the equator with north positive, so the number is already degrees north of the equator.`, num(lat));
+    else push('updown', `Grid A counts ${Av} from the equator with south positive. Degrees north of the equator is the same number with its sign flipped.`, `−(${num(P.v)}) = ${num(lat)}`);
+    steps[steps.length - 1].text += ` That is ${latWords(lat)}.`;
+
+    // up and down: degrees north → B's number
+    const b = fromCanonical(q, B), wv = formatOne(b.v, 'v', B);
+    if (B.vFrom === 'north') push('updown', `Grid B counts ${Bv} from the north pole, so take the degrees north from 90.`, `90 − ${par(lat)} = ${num(b.v)}`);
+    else if (B.vFrom === 'south') push('updown', `Grid B counts ${Bv} from the south pole, which is 90 degrees south of the equator, so add 90 to the degrees north.`, `${num(lat)} + 90 = ${num(b.v)}`);
+    else if (B.vWrite === 'letters') push('updown', lat === 0 ? `Grid B writes ${Bv} with N or S. On the equator the number is 0. Grid B counts ${B.vPos} as its positive side, so 0 gets the letter ${wv.letter}.` : `Grid B writes ${Bv} with N or S. ${lat > 0 ? 'North' : 'South'} of the equator gets the letter ${lat > 0 ? 'N' : 'S'}, and the number is written without a sign.`, `${num(lat)} → ${num(Math.abs(lat))} ${lat === 0 ? wv.letter : lat > 0 ? 'N' : 'S'}`);
+    else if (B.vPos === 'north') push('updown', `Grid B counts ${Bv} from the equator with north positive, so the number stays as it is.`, num(b.v));
+    else push('updown', `Grid B counts ${Bv} from the equator with south positive, so flip the sign.`, `−(${num(lat)}) = ${num(b.v)}`);
+
+    // around
+    const pole = Math.abs(lat) === 90 ? (lat > 0 ? 'north' : 'south') : '';
+    if (pole) {
+      push('around', `This position is the ${pole} pole. Every around line meets at a pole, so any ${Aa} names the same point there. The ${Aa} that was typed is not used, and grid B gets 0 for ${Ba}${B.aRange === 'letters' ? `, written with ${formatOne(0, 'a', B).letter}, the letter for the way it grows` : ''}.`, `${Ba} = 0`);
+    } else {
+      const zA = zeroOf(A), zB = zeroOf(B);
+      // A's number → degrees east of A's zero line
+      const eA = snap(A.aDir === 'west' ? -P.a : P.a);
+      if (A.aRange === 'letters') push('around', `Grid A writes ${Aa} with E or W${zA !== 0 ? ' of its zero line' : ''}. ${fa.letter === 'E' ? `E means east of ${zA !== 0 ? 'the zero line' : 'the prime meridian'}, so the number is already degrees east of it.` : `W means west of ${zA !== 0 ? 'the zero line' : 'the prime meridian'}. Counted as degrees east, that is the number with a minus sign.`}`, `${num(fa.mag)} ${fa.letter} → ${num(eA)}`);
+      else if (A.aDir === 'east') push('around', `Grid A’s ${Aa} grows toward the east, so the number is already degrees east of grid A’s zero line.`, num(eA));
+      else push('around', `Grid A’s ${Aa} grows toward the west, so ${num(P.a)} means ${deg(P.a)} west of grid A’s zero line. Counted as degrees east, flip the sign.`, `−(${num(P.a)}) = ${num(eA)}`);
+      // move to the prime meridian
+      const sum = snap(eA + zA);
+      if (zA === 0) push('around', 'Grid A’s zero line is the prime meridian, so that is also degrees east of the prime meridian. Nothing to move.', num(sum));
+      else push('around', `Grid A’s zero line is ${deg(Math.abs(zA))} ${zA > 0 ? 'east' : 'west'} of the prime meridian. To count from the prime meridian instead, ${zA > 0 ? 'add that' : 'take that away'}.`, `${num(eA)} ${zA > 0 ? '+' : '−'} ${num(Math.abs(zA))} = ${num(sum)}`);
+      // bring within half a turn
+      const lon = q.lon;
+      if (sum > 180 || sum < -180) { const w = turn(sum, lon); push('around', `${num(sum)} is more than half a turn (180 degrees) from the prime meridian. A full turn comes back to the same line, so ${w.say}.`, w.math); }
+      else if (sum === -180) push('around', '−180 is half a turn from the prime meridian, and so is 180. They are the same line. Call it 180.', '−180 → 180');
+      steps[steps.length - 1].text += ` That is ${lonWords(lon)}.`;
+      // to B: move the zero, flip, wrap
+      const dB = snap(lon - zB);
+      if (zB === 0) push('around', 'Grid B’s zero line is the prime meridian, so there is nothing to move.', num(dB));
+      else push('around', `Grid B’s zero line is ${deg(Math.abs(zB))} ${zB > 0 ? 'east' : 'west'} of the prime meridian. To count from that line instead, ${zB > 0 ? 'take that away' : 'add that'}.`, `${num(lon)} ${zB > 0 ? '−' : '+'} ${num(Math.abs(zB))} = ${num(dB)}`);
+      const tB = snap(B.aDir === 'west' ? -dB : dB);
+      if (B.aDir === 'east') push('around', `Grid B’s ${Ba} grows toward the east, so the number stays as it is.`, num(tB));
+      else push('around', `Grid B’s ${Ba} grows toward the west, so flip the sign.`, `−(${num(dB)}) = ${num(tB)}`);
+      if (B.aRange === 'full') {
+        if (tB < 0) push('around', `Grid B writes ${Ba} all the way round, from 0 up to 360. ${num(tB)} is below 0, so ${turn(tB, b.a).say}.`, turn(tB, b.a).math);
+        else if (tB >= 360) push('around', `Grid B writes ${Ba} all the way round, from 0 up to 360. ${num(tB)} is a full turn or more, so ${turn(tB, b.a).say}.`, turn(tB, b.a).math);
+        else push('around', `Grid B writes ${Ba} all the way round, from 0 up to 360. ${num(tB)} is already in that range.`, num(b.a));
+      } else {
+        const how = B.aRange === 'letters' ? `half a turn each way, with E or W${zB !== 0 ? ' of its zero line' : ''}` : 'half a turn each way, from −180 to 180';
+        if (tB > 180) push('around', `Grid B writes ${Ba} ${how}. ${num(tB)} is more than half a turn, so ${turn(tB, b.a).say}.`, turn(tB, b.a).math);
+        else if (tB < -180) push('around', `Grid B writes ${Ba} ${how}. ${num(tB)} is more than half a turn the other way, so ${turn(tB, b.a).say}.`, turn(tB, b.a).math);
+        else if (tB === -180) push('around', `Grid B writes ${Ba} ${how}. −180 and 180 are the same line, half a turn from the zero line. It is written as 180.`, '−180 → 180');
+        else if (tB === 180) push('around', `Grid B writes ${Ba} ${how}. 180 is the half-turn line, which −180 would also name. It is written as 180.`, '180');
+        else push('around', `Grid B writes ${Ba} ${how}. ${num(tB)} is already in that range.`, num(b.a));
+        if (B.aRange === 'letters') {
+          // the letter comes from the number itself, before it is rounded: rounding belongs to the Write steps
+          const ib = kindInfo('a', B), L = b.a < 0 ? ib.neg : ib.pos;
+          push('around', b.a === 0 || b.a === 180 ? `With letters, ${num(b.a)} could take either one. Grid B’s ${Ba} grows toward the ${B.aDir}, so it gets ${L}.` : `With letters, the sign becomes a letter: ${L} for ${L === 'E' ? 'east' : 'west'} of ${zB !== 0 ? 'the zero line' : 'the prime meridian'}.`, `${num(b.a)} → ${num(Math.abs(b.a))} ${L}`);
+        }
+      }
+    }
+
+    // write
+    const wa = formatOne(b.a, 'a', B), st = STYLES[B.style];
+    const writeOne = (name, value, w) => {
+      const m = Math.abs(value), x = w.before;
+      let t, math = '';
+      if (B.style === 'd') t = `Grid B writes angles as decimal degrees. ${name} is rounded to 5 decimal places.`;
+      else if (B.style === 'dm') { t = `Grid B writes angles as degrees and decimal minutes. For ${name}, keep the ${unit(x.deg, 'whole degree')} and turn what is left over into minutes, 60 to a degree. The minutes are rounded to 3 decimal places.`; math = `${num(m)} = ${x.deg}° and ${num(x.left)} × 60 = ${num(x.minutes)}'`; }
+      else { t = `Grid B writes angles as degrees, minutes and seconds. For ${name}, keep the ${unit(x.deg, 'whole degree')} and turn what is left over into minutes, 60 to a degree. Then keep the ${unit(x.wholeMin, 'whole minute')} and turn what is left over into seconds, 60 to a minute. The seconds are rounded to 1 decimal place.`; math = `${num(m)} = ${x.deg}° and ${num(x.left)} × 60 = ${num(x.minutes)}', then ${x.wholeMin}' and ${num(x.leftMin)} × 60 = ${num(x.seconds)}"`; }
+      if (w.carried === 'minutes') t += ' Here the minutes round to 60.000, and 60 minutes make one more degree. So the degrees go up by one and the minutes are 00.000.';
+      if (w.carried === 'seconds') t += ' Here the seconds round to 60.0, and 60 seconds make one more minute. So the minutes go up by one and the seconds are 00.0.';
+      if (w.carried === 'both') t += ' Here the seconds round to 60.0, which makes one more minute, and that makes 60 minutes, which is one more degree. So the degrees go up by one and the minutes and seconds are 0.';
+      if (w.wrapped === 'full') t += ' After rounding this is 360, a full turn, so it is written as 0.';
+      if (w.wrapped === 'half') t += w.letter ? ` After rounding this is half a turn, which either letter could name. It takes ${w.letter}.` : ' After rounding this is −180, the same line as 180, so it is written as 180.';
+      if (w.lostSign) t += w.letter ? ` After rounding this is 0, and 0 takes the letter ${w.letter}.` : ' After rounding this is 0, and 0 is written without a minus sign.';
+      push('write', t, math ? `${math} → ${w.text}` : w.text);
+    };
+    const pair = B.first === 'v' ? [[Bv, b.v, wv], [Ba, b.a, wa]] : [[Ba, b.a, wa], [Bv, b.v, wv]];
+    pair.forEach((x) => writeOne(x[0], x[1], x[2]));
+    const result = `${pair[0][2].text}, ${pair[1][2].text}`;
+    push('write', `Grid B writes ${pair[0][0]} first, then ${pair[1][0]}.`, result);
+    return { ok: true, steps, result, a: { v: P.v, a: P.a }, canonical: q, b, pole, rounding: st.round };
+  }
+
+  /* ---------- the picture: turn the ball and flatten it ---------- */
+  const RAD = Math.PI / 180;
+  // A view looks straight at the point (lat0, lon0) from far away, with north up the screen where it can be.
+  function view(lat0, lon0) {
+    const la = Math.max(-90, Math.min(90, lat0));
+    const s = la === 90 ? 1 : la === -90 ? -1 : Math.sin(la * RAD), k = Math.abs(la) === 90 ? 0 : Math.cos(la * RAD);
+    return { lat0: la, lon0: wrap180(lon0), s, k };
+  }
+  // A point of the unit ball as [right, up, toward the eye]. It is on the near side when the third number is positive.
+  function project(lat, lon, vw) {
+    const cp = Math.abs(lat) === 90 ? 0 : Math.cos(lat * RAD), sp = lat === 90 ? 1 : lat === -90 ? -1 : Math.sin(lat * RAD), d = (lon - vw.lon0) * RAD;
+    return [cp * Math.sin(d), vw.k * sp - vw.s * cp * Math.cos(d), vw.s * sp + vw.k * cp * Math.cos(d)];
+  }
+  // A line given as [lat, lon] points, cut into its near-side and far-side runs of [right, up] points; cuts land on the rim.
+  function trace(points, vw) {
+    const near = [], far = []; let run = null, side = 0, prev = null;
+    const start = (sd, p0) => { run = p0 ? [p0] : []; (sd > 0 ? near : far).push(run); side = sd; };
+    for (const pt of points) {
+      const p = project(pt[0], pt[1], vw), sd = p[2] >= 0 ? 1 : -1;
+      if (!run) start(sd);
+      else if (sd !== side) {
+        const t = prev[2] / (prev[2] - p[2]); let x = prev[0] + (p[0] - prev[0]) * t, y = prev[1] + (p[1] - prev[1]) * t;
+        const r = Math.hypot(x, y) || 1; x /= r; y /= r;
+        run.push([x, y]); start(sd, [x, y]);
+      }
+      run.push([p[0], p[1]]); prev = p;
+    }
+    return { near: near.filter((r) => r.length > 1), far: far.filter((r) => r.length > 1) };
+  }
+  // From this many degrees north or south, a view is drawn looking down on a pole: the around numbers go on the rim, all the way round.
+  const POLAR = 70;
+  // Which way east runs on screen in a view: counter-clockwise around the north pole, clockwise around the south pole, else to the right.
+  const eastLooks = (vw) => (vw.lat0 >= POLAR ? 'ccw' : vw.lat0 <= -POLAR ? 'cw' : 'right');
+
+  return { OPTIONS, DEFAULTS, NAME_MAX, ZERO_MAX, TEXT_MAX, STYLES, snap, wrap180, wrap360, num, deg, validate, clean, readZero, same, vName, aName, zeroOf, onPrime, kindAt, kindInfo, describe,
+    toCanonical, fromCanonical, parse, formatOne, format, resolution, working, view, project, trace, POLAR, eastLooks };
+})();
+  const G = GGLOBE;
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+  const setText = (el, t) => { if (el.textContent !== t) el.textContent = t; };   // a live region is only rewritten when its words change
+  const LS = 'aft.grids.globe';
+  const KEYS = ['a', 'b'], LETTER = { a: 'A', b: 'B' }, STEP = { a: 'Step 1', b: 'Step 2' };
+  // A plainly artificial pair, to show how the page works: it is not meant to look like any grid in use.
+  const EXAMPLE = {
+    a: { nameV: 'Rise', nameA: 'Sweep', vFrom: 'south', vPos: 'north', vWrite: 'sign', aZeroAt: 'offset', aZero: 40, aDir: 'west', aRange: 'full', first: 'v', style: 'd' },
+    b: G.clean(null), pos: '117.25 305.5' };
+  const SAMPLE = { lat: 30.5, lon: 50.25 };   // the point each grid's sample is written for
+
+  /* ---------- what is kept ---------- */
+  const st = { a: G.clean(null), b: G.clean(null), pos: '', labels: 'a' };
+  const zbad = { a: '', b: '' };   // what is wrong with a grid's zero-line box, if anything
+  const ZERO_LEN = 24;             // the most characters the zero-line box takes
+  // A zero-line box that can't be read keeps its own text, through a swap and between visits, so a number the reader
+  // erased is not put back for them. zkept is that text for each grid as it was saved, or null.
+  const zkept = { a: null, b: null };
+  const zeroText = (k) => (zbad[k] ? $(`#gg-${k}-aZero`).value.slice(0, ZERO_LEN) : null);
+  // A grid on another line whose box can't be read has no zero line yet. Nothing may show one for it: the number still
+  // in its settings is only what the box last held that could be read, not a number the reader has given.
+  const zeroUnset = (k) => st[k].aZeroAt === 'offset' && !!zbad[k];
+  try {
+    const s = JSON.parse(localStorage.getItem(LS) || 'null');
+    if (s && typeof s === 'object') {   // each part is checked on its own; anything unreadable falls back to ordinary latitude and longitude
+      st.a = G.clean(s.a); st.b = G.clean(s.b);
+      if (typeof s.pos === 'string') st.pos = s.pos.slice(0, G.TEXT_MAX);
+      if (s.labels === 'b') st.labels = 'b';
+      if (s.zero && typeof s.zero === 'object') for (const k of KEYS) if (typeof s.zero[k] === 'string') zkept[k] = s.zero[k].slice(0, ZERO_LEN);
+    }
+  } catch (e) {}
+  let saveT = 0;
+  const saveNow = () => {
+    clearTimeout(saveT);
+    const zero = {}; for (const k of KEYS) { const t = zeroText(k); if (t !== null) zero[k] = t; }
+    try { localStorage.setItem(LS, JSON.stringify({ v: 1, a: st.a, b: st.b, pos: st.pos, labels: st.labels, zero })); } catch (e) {}
+  };
+  const save = () => { clearTimeout(saveT); saveT = setTimeout(saveNow, 300); };
+  window.addEventListener('pagehide', saveNow);
+
+  /* ---------- one set of choices, built once and used for both grids ---------- */
+  const CHOICES = [
+    { head: 'The up-and-down number' },
+    { key: 'vFrom', legend: '<span data-nm="v"></span> is counted from', opts: [['equator', 'the equator'], ['north', 'the north pole'], ['south', 'the south pole']] },
+    { key: 'vPos', legend: 'Its positive side is', opts: [['north', 'north of the equator'], ['south', 'south of the equator']], when: (c) => c.vFrom === 'equator' },
+    { key: 'vWrite', legend: 'It is written with', opts: [['sign', 'a sign'], ['letters', 'the letters N and S']], when: (c) => c.vFrom === 'equator' },
+    { head: 'The around number' },
+    { key: 'aZeroAt', legend: 'The zero line of <span data-nm="a"></span> is', opts: [['prime', 'the prime meridian'], ['offset', 'another line']], zero: true },
+    { key: 'aDir', legend: 'It grows toward', opts: [['east', 'the east'], ['west', 'the west']] },
+    { key: 'aRange', legend: 'It is written', opts: [['full', 'all the way round, 0 up to 360'], ['signed', 'half a turn each way, with a sign'], ['letters', 'half a turn each way, with the letters E and W']] },
+    { head: 'Writing it down' },
+    { key: 'first', legend: 'Written first', opts: [['v', '<span data-nm="v"></span>'], ['a', '<span data-nm="a"></span>']] },
+    { key: 'style', legend: 'Angles are written as', opts: [['d', 'decimal degrees'], ['dm', 'degrees and decimal minutes'], ['dms', 'degrees, minutes and seconds']] }];
+  function gridHTML(k) {
+    const id = (x) => `gg-${k}-${x}`;
+    let h = `<h3>Names</h3>
+      <fieldset class="gg-choice"><legend>Names for the two numbers</legend>
+        <div class="gg-names">
+          <label class="gg-f">The up-and-down number<input type="text" id="${id('nameV')}" data-name="nameV" maxlength="${G.NAME_MAX}" autocomplete="off" spellcheck="false" enterkeyhint="done"></label>
+          <label class="gg-f">The around number<input type="text" id="${id('nameA')}" data-name="nameA" maxlength="${G.NAME_MAX}" autocomplete="off" spellcheck="false" enterkeyhint="done"></label>
+        </div>
+        <p class="help">Up to ${G.NAME_MAX} characters each. The names are used in the labels and the working, and change nothing else.</p>
+      </fieldset>`;
+    for (const ch of CHOICES) {
+      if (ch.head) { h += `<h3>${ch.head}</h3>`; continue; }
+      h += `<fieldset class="gg-choice" data-choice="${ch.key}" aria-describedby="${id(ch.key + '-help')}"><legend>${ch.legend}</legend><div class="gg-opts">`;
+      for (const [v, t] of ch.opts) h += `<label class="gg-opt"><input type="radio" name="${id(ch.key)}" value="${v}"><span>${t}</span></label>`;
+      h += '</div>';
+      if (ch.zero) h += `<div class="gg-zero" id="${id('zero')}"><label for="${id('aZero')}">Degrees east of the prime meridian</label><input type="text" id="${id('aZero')}" maxlength="${ZERO_LEN}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-describedby="${id('aZeroAt-help')} ${id('aZero-err')}"></div><p class="gg-err" id="${id('aZero-err')}" aria-live="polite"></p>`;
+      h += `<p class="help" id="${id(ch.key + '-help')}"></p></fieldset>`;
+    }
+    h += `<div class="gg-sum"><span class="step">Grid ${LETTER[k]} as set</span><p id="${id('sum')}"></p><p class="gg-sample" id="${id('sample-p')}">Sample: the point 30.5 degrees north of the equator and 50.25 degrees east of the prime meridian is written <b id="${id('sample')}"></b> in this grid.</p></div>`;
+    return h;
+  }
+  // One plain sentence for each choice, saying what the chosen setting means.
+  function helpFor(key, c, unset) {
+    const v = G.vName(c), a = G.aName(c), z = G.zeroOf(c);
+    switch (key) {
+      case 'vFrom': return c.vFrom === 'equator' ? `${v} is 0 on the equator and grows toward the poles, reaching 90 at a pole.`
+        : c.vFrom === 'north' ? `${v} is 0 at the north pole and grows going away from it: 90 on the equator and 180 at the south pole.`
+          : `${v} is 0 at the south pole and grows going away from it: 90 on the equator and 180 at the north pole.`;
+      case 'vPos': return c.vWrite === 'letters' ? `With letters, the letter says which side a point is on, so this only decides the letter that 0 gets: ${c.vPos === 'north' ? 'N' : 'S'}.`
+        : `${c.vPos === 'north' ? 'North' : 'South'} of the equator is positive and ${c.vPos === 'north' ? 'south' : 'north'} of it is negative.`;
+      case 'vWrite': return c.vWrite === 'sign' ? 'The negative side is written with a minus sign, and the positive side with no sign.' : 'The number is written without a sign, with N for north of the equator or S for south of it.';
+      case 'aZeroAt': return c.aZeroAt === 'prime' ? `${a} is 0 on the prime meridian, the line that ordinary longitude counts from.`
+        : `${a} is 0 on a line of your choosing. Say how many degrees east of the prime meridian that line is. A negative number means west.`
+          + (!unset && z !== 0 && G.onPrime(c) ?` ${G.num(Math.abs(z))} degrees is a full turn, so this line is the prime meridian.` : '');
+      case 'aDir': return `${a} grows going ${c.aDir}. Seen from above the north pole, that is ${c.aDir === 'east' ? 'counter-clockwise' : 'clockwise'}.`;
+      case 'aRange': return c.aRange === 'full' ? `${a} runs from 0 up to 360, all the way round, and never needs a sign.`
+        : c.aRange === 'signed' ? `${a} runs half a turn each way: up to 180 the way it grows, and down to −180 the other way.`
+          : (unset ? `${a} runs from 0 to 180 each way, with E for east of the zero line and W for west of it.`
+            : G.onPrime(c) ? `${a} runs from 0 to 180 each way, with E for east of the prime meridian and W for west of it.`
+            : `${a} runs from 0 to 180 each way. The zero line is not the prime meridian, so here E and W mean east or west of the zero line, not of the prime meridian.`)
+            + ` 0 and 180 could take either letter, and get ${c.aDir === 'east' ? 'E' : 'W'}, the one for the way it grows.`;
+      case 'first': return `A position in this grid is written as ${c.first === 'v' ? v : a}, then ${c.first === 'v' ? a : v}.`;
+      default: return c.style === 'd' ? 'One number with a decimal part, such as 12.50000°.' : c.style === 'dm' ? 'Whole degrees, then minutes with a decimal part, such as 12° 30.000\'. A degree is 60 minutes.'
+        : 'Whole degrees, whole minutes, then seconds, such as 12° 30\' 00.0". A degree is 60 minutes and a minute is 60 seconds.';
+    }
+  }
+  const sampleIn = (c) => G.format(G.fromCanonical(SAMPLE, c), c);
+  // Put a grid's settings into its controls (on load, and after the example, a swap or starting over).
+  // A number as plain digits for a box: never an exponent, never the browser's own formatting.
+  const plain = (x) => { const t = x.toFixed(10).replace(/\.?0+$/, ''); return t === '-0' ? '0' : t; };
+  function fill(k, zero) {
+    const root = $(`#gg-${k}`), c = st[k];
+    $$('input[data-name]', root).forEach((el) => { el.value = c[el.dataset.name]; });
+    for (const ch of CHOICES) if (ch.key) $$(`input[name="gg-${k}-${ch.key}"]`, root).forEach((el) => { el.checked = el.value === c[ch.key]; });
+    zbad[k] = '';
+    if (typeof zero === 'string') { $(`#gg-${k}-aZero`).value = zero; readZero(k); }   // text that came with the grid is read again, and says so if it still can't be
+    else $(`#gg-${k}-aZero`).value = plain(c.aZero);
+    words(k);
+  }
+  // Everything in a grid's panel that is words: names in labels, the sentence under each choice, what is shown or hidden, the summary and the sample.
+  function words(k) {
+    const root = $(`#gg-${k}`), c = st[k], unset = zeroUnset(k);
+    $$('[data-nm]', root).forEach((el) => setText(el, el.dataset.nm === 'v' ? G.vName(c) : G.aName(c)));
+    for (const ch of CHOICES) {
+      if (!ch.key) continue;
+      const fs = $(`[data-choice="${ch.key}"]`, root);
+      fs.hidden = !!ch.when && !ch.when(c);
+      setText($(`#gg-${k}-${ch.key}-help`), helpFor(ch.key, c, unset));
+    }
+    const off = c.aZeroAt === 'offset', zin = $(`#gg-${k}-aZero`);
+    $(`#gg-${k}-zero`).hidden = !off;
+    const bad = off ? zbad[k] : '';
+    setText($(`#gg-${k}-aZero-err`), bad);
+    zin.setAttribute('aria-invalid', String(!!bad));
+    // without a zero line there is no sample to write, here or as the example under the position box
+    setText($(`#gg-${k}-sum`), G.describe(c, unset));
+    setText($(`#gg-${k}-sample`), unset ? '' : sampleIn(c));
+    $(`#gg-${k}-sample-p`).hidden = unset;
+    if (k === 'a') {
+      const order = c.first === 'v' ? [G.vName(c), G.aName(c)] : [G.aName(c), G.vName(c)];
+      setText($('#gg-pos-help'), `Write ${order[0]}, then ${order[1]}, the way grid A is set.${unset ? '' : ` For example: ${sampleIn(c)}.`} The marks ° ' " can be left out.`);
+      $('#gg-pos').placeholder = unset ? '' : sampleIn(c);
+    }
+  }
+  function readZero(k) {
+    const r = G.readZero($(`#gg-${k}-aZero`).value);
+    zbad[k] = r.ok ? '' : r.error;
+    if (r.ok) st[k].aZero = r.value;
+  }
+  for (const k of KEYS) {
+    const root = $(`#gg-${k}`);
+    root.innerHTML = gridHTML(k);
+    root.addEventListener('change', (e) => {
+      const el = e.target;
+      if (el.type !== 'radio' || !el.checked) return;
+      const key = el.name.slice(`gg-${k}-`.length);
+      if (!G.OPTIONS[key] || !G.OPTIONS[key].includes(el.value)) return;
+      st[k][key] = el.value;
+      if (key === 'aZeroAt' && el.value === 'offset') readZero(k);
+      words(k); compute(); save();
+    });
+    root.addEventListener('input', (e) => {
+      const el = e.target;
+      if (el.dataset.name) st[k][el.dataset.name] = G.clean({ [el.dataset.name]: el.value })[el.dataset.name];
+      else if (el.id === `gg-${k}-aZero`) readZero(k);
+      else return;
+      words(k); later(); save();
+    });
+  }
+
+  /* ---------- the position, the result and the working ---------- */
+  const li = (lvl, t) => `<li class="${lvl}"><span class="ic" aria-hidden="true">${{ ok:'✓', info:'i', bad:'✕' }[lvl]}</span><span><span class="sr">${{ ok:'Done', info:'Note', bad:'Problem' }[lvl]}: </span>${esc(t)}</span></li>`;
+  const PART = { read: 'Read', updown: 'Up and down', around: 'Around', write: 'Write' };
+  let timer = 0, last = null, msgKey = '', workKey = '';
+  const later = () => { clearTimeout(timer); timer = setTimeout(compute, 150); };
+  function compute() {
+    clearTimeout(timer);
+    const pin = $('#gg-pos'), msg = $('#gg-pos-msg'), out = $('#gg-out');
+    const blocked = KEYS.filter((k) => st[k].aZeroAt === 'offset' && zbad[k]).map((k) => `Grid ${LETTER[k]}’s zero line needs a number of degrees first, in ${STEP[k]}.`);
+    const blank = !st.pos.trim();
+    const w = blocked.length || blank ? null : G.working(st.pos, st.a, st.b);
+    let m = '', wait = '';
+    if (blocked.length) { wait = blocked.join(' '); pin.removeAttribute('aria-invalid'); }
+    else if (blank) { wait = 'Type a position above to see it written in grid B.'; pin.removeAttribute('aria-invalid'); }
+    else if (!w.ok) { m = li('bad', w.error); wait = 'Nothing to show until the position above can be read.'; pin.setAttribute('aria-invalid', 'true'); }
+    else {
+      const a = G.parse(st.pos, st.a);
+      m = li('info', `Read as ${a.fields[0].name} ${a.fields[0].shown} and ${a.fields[1].name} ${a.fields[1].shown}.`);
+      pin.setAttribute('aria-invalid', 'false');
+    }
+    if (m !== msgKey) { msgKey = m; msg.innerHTML = m; }
+    last = w && w.ok ? w : null;
+    setText(out, last ? last.result : '');
+    setText($('#gg-wait'), wait);
+    $('#gg-copy').disabled = !last;
+    setText($('#gg-round'), last ? `Grid B writes ${G.STYLES[st.b.style].words}, so each number is rounded to ${last.rounding}.` : '');
+    const wk = last ? last.steps.map((s) => `<li><span class="step">${PART[s.part]}</span><p class="gg-say">${esc(s.text)}</p>${s.math ? `<p class="math">${esc(s.math)}</p>` : ''}</li>`).join('') : '';
+    if (wk !== workKey) { workKey = wk; $('#gg-work').innerHTML = wk; }
+    $('#gg-work-none').hidden = !!last;
+    $('#gg-view-pos').disabled = !last;
+    drawGlobe(); describeSoon();
+  }
+  $('#gg-pos').addEventListener('input', (e) => { st.pos = e.target.value; later(); save(); });
+  let copyT = 0;
+  $('#gg-copy').addEventListener('click', () => {
+    if (!last) return;
+    const t = last.result, done = (ok) => { setText($('#gg-copied'), ok ? 'Copied.' : 'Copying didn’t work here. Select the result and copy it by hand.'); clearTimeout(copyT); copyT = setTimeout(() => setText($('#gg-copied'), ''), 4000); };
+    const byHand = () => { // for browsers without the clipboard interface, or a page opened from a file
+      const ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+      document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) {} ta.remove(); $('#gg-copy').focus(); done(ok);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(() => done(true), byHand); else byHand();
+  });
+
+  /* ---------- the example, a swap, and starting over ---------- */
+  const say = (t) => { const el = $('#gg-status'); el.textContent = ''; setTimeout(() => { el.textContent = t; }, 30); };
+  const pristine = () => G.same(st.a, G.DEFAULTS) && G.same(st.b, G.DEFAULTS) && !st.pos.trim();
+  const isExample = () => G.same(st.a, EXAMPLE.a) && G.same(st.b, EXAMPLE.b) && st.pos === EXAMPLE.pos;
+  function setAll(a, b, pos, zero) {
+    st.a = G.clean(a); st.b = G.clean(b); st.pos = pos;
+    $('#gg-pos').value = pos;
+    KEYS.forEach((k) => fill(k, zero ? zero[k] : null)); compute(); saveNow();
+  }
+  // A small question in the page, asked before anything the reader set is replaced.
+  // The button that keeps things comes first and takes the focus, as on Grids on a Plane and Grids in Space;
+  // the one that replaces them is second, so Tab reaches it and a second Enter never throws work away.
+  function ask(box, question, yes, no, opener, then) {
+    $$('.gg-ask').forEach((b) => { b.hidden = true; b.innerHTML = ''; });
+    box.innerHTML = `<p id="${box.id}-q">${esc(question)}</p><div class="gg-ask-btns"><button class="btn small" type="button" data-no>${esc(no)}</button><button class="btn small primary" type="button" data-yes>${esc(yes)}</button></div>`;
+    box.setAttribute('role', 'group'); box.setAttribute('aria-labelledby', `${box.id}-q`);
+    box.hidden = false;
+    const close = (did) => { box.hidden = true; box.innerHTML = ''; opener.focus(); if (did) then(); };
+    $('[data-yes]', box).addEventListener('click', () => close(true));
+    $('[data-no]', box).addEventListener('click', () => close(false));
+    box.onkeydown = (e) => { if (e.key === 'Escape') { e.preventDefault(); close(false); } };
+    $('[data-no]', box).focus();
+  }
+  const loadExample = () => { setAll(EXAMPLE.a, EXAMPLE.b, EXAMPLE.pos); facePosition(false); say('The example is loaded. Grid A is a made-up grid, and grid B is ordinary latitude and longitude.'); };
+  $('#btn-example').addEventListener('click', (e) => {
+    if (pristine() || isExample()) loadExample();
+    else ask($('#gg-ask-top'), 'The example replaces the grid settings in Steps 1 and 2 and the position in Step 3.', 'Replace them with the example', 'Keep mine', e.currentTarget, loadExample);
+  });
+  $('#gg-reset').addEventListener('click', (e) => {
+    const reset = () => { setAll(null, null, ''); say('Both grids are back to ordinary latitude and longitude, and the position is cleared.'); };
+    if (pristine()) { say('Both grids are already ordinary latitude and longitude, and there is no position.'); return; }
+    ask($('#gg-ask-tools'), 'Put both grids back to ordinary latitude and longitude and clear the position?', 'Start over', 'Keep them', e.currentTarget, reset);
+  });
+  $('#gg-swap').addEventListener('click', () => {
+    compute();
+    // the position goes with the swap: what was the result is now what you have
+    const pos = last ? last.result : st.pos;
+    // a zero-line box that can't be read goes across with its grid, still as the reader left it
+    setAll(st.b, st.a, pos, { a: zeroText('b'), b: zeroText('a') });
+    say(last ? 'The two grids are swapped, and the position is now written the way the new grid A writes it.' : 'The two grids are swapped.');
+  });
+
+  /* ---------- the ball ---------- */
+  const R = 100, svg = $('#gg-svg'), globe = $('#gg-globe');
+  const vw = { lat: 20, lon: 20 };
+  const f1 = (x) => (Math.round(x * 10) / 10 + 0).toFixed(1);
+  const path = (runs) => runs.map((r) => 'M' + r.map((p) => `${f1(p[0] * R)} ${f1(-p[1] * R)}`).join('L')).join('');
+  const meridian = (lon, from, to) => { const n = Math.max(2, Math.ceil(Math.abs(to - from) / 3)), pts = []; for (let i = 0; i <= n; i++) pts.push([from + (to - from) * i / n, lon]); return pts; };
+  const parallel = (lat, from, to) => { const n = Math.max(2, Math.ceil(Math.abs(to - from) / 3)), pts = []; for (let i = 0; i <= n; i++) pts.push([lat, from + (to - from) * i / n]); return pts; };
+  const minus = (n) => (n < 0 ? '−' : '') + G.num(Math.abs(n));
+  function labelsFor(c) {
+    const vi = G.kindInfo('v', c), ai = G.kindInfo('a', c);
+    return {
+      v: (lat) => { const n = G.fromCanonical({ lat, lon: 0 }, c).v; return vi.letters ? (n === 0 ? '0' : Math.abs(n) + (lat > 0 ? 'N' : 'S')) : minus(n); },
+      a: (n) => (ai.letters ? (n === 0 || n === 180 ? String(n) : Math.abs(n) + (n > 0 ? ai.pos : ai.neg)) : minus(n)) };
+  }
+  let raf = 0;
+  const drawSoon = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; drawGlobe(); }); };
+  function drawGlobe() {
+    // With no zero line yet for the labelled grid, its around numbers can't be placed. The ball keeps its lines, counted
+    // from the prime meridian and drawn as that, with no zero line and no around numbers on them.
+    const c = st[st.labels], unset = zeroUnset(st.labels), view = G.view(vw.lat, vw.lon), z = unset ? 0 : G.zeroOf(c), dir = c.aDir === 'west' ? -1 : 1, lab = labelsFor(c);
+    const near = [], far = [], texts = [];
+    const line = (pts, cls) => { const t = G.trace(pts, view); if (t.far.length) far.push(`<path class="gg-ln ${cls}" d="${path(t.far)}"/>`); if (t.near.length) near.push(`<path class="gg-ln ${cls}" d="${path(t.near)}"/>`); };
+    const text = (x, y, s, cls, anchor) => texts.push(`<text class="gg-t ${cls}" x="${f1(x)}" y="${f1(y + 4)}" text-anchor="${anchor || 'middle'}">${esc(s)}</text>`);
+    const polar = Math.abs(view.lat0) >= G.POLAR, prime = !unset && G.onPrime(c);
+    // circles of equal up-and-down number, every 30 degrees
+    for (const lat of [-60, -30, 30, 60]) line(parallel(lat, -180, 180), '');
+    line(parallel(0, -180, 180), 'gg-eq');
+    // lines of equal around number, at the labelled grid's own multiples of 30
+    const lons = [];
+    for (let a = 30; a < 360; a += 30) { const lon = G.wrap180(z + dir * a); lons.push([lon, c.aRange === 'full' ? a : G.wrap180(a)]); line(meridian(lon, -90, 90), ''); }
+    if (!prime) line(meridian(0, -90, 90), 'gg-pm');
+    if (!unset) line(meridian(G.wrap180(z), -90, 90), 'gg-zl');
+    lons.push([G.wrap180(z), 0]);
+    // the labels: around numbers along the equator, up-and-down numbers along a line between two meridians
+    for (const [lon, n] of unset ? [] : lons) {
+      const p = G.project(0, lon, view);
+      if (polar) { const r = Math.hypot(p[0], p[1]); if (p[2] > -0.35 && r > 0.3) text(p[0] / r * 116, -p[1] / r * 116, lab.a(n), 'gg-la gg-out-rim'); }
+      else if (p[2] > 0.3) { const q = G.project(view.lat0 >= 0 ? -7 : 7, lon, view), dx = q[0] - p[0], dy = q[1] - p[1], d = Math.hypot(dx, dy) || 1; text(p[0] * R + dx / d * 11, -(p[1] * R + dy / d * 11), lab.a(n), 'gg-la'); }
+    }
+    let mid = lons[0][0]; for (const [lon] of lons) if (Math.abs(G.wrap180(lon - view.lon0)) < Math.abs(G.wrap180(mid - view.lon0))) mid = lon;
+    for (const lat of [60, 30, 0, -30, -60]) { const p = G.project(lat, mid + 15, view); if (p[2] > 0.2) text(p[0] * R, -p[1] * R, lab.v(lat), 'gg-lv'); }
+    for (const [lat, name] of [[90, 'north pole'], [-90, 'south pole']]) {
+      const p = G.project(lat, 0, view);
+      // the pole's name goes beside its dot, on the side away from the middle of the ball when the pole is near the rim
+      if (p[2] >= 0) { near.push(`<circle class="gg-poledot" cx="${f1(p[0] * R)}" cy="${f1(-p[1] * R)}" r="2.4"/>`); text(p[0] * R + 6, -p[1] * R + (p[1] < -0.5 ? 9 : -9), name, 'gg-pole', 'start'); }
+    }
+    // the position: the two angles as the labelled grid counts them, and the point itself
+    let pt = '';
+    if (last) {
+      const q = last.canonical, p = G.fromCanonical(q, c);
+      const from = c.vFrom === 'north' ? 90 : c.vFrom === 'south' ? -90 : 0;
+      if (!last.pole && Math.abs(p.a) > 0.01) {
+        const arc = parallel(0, z, z + dir * p.a); line(arc, 'gg-ang');
+        const e1 = G.project(0, z + dir * p.a, view), e0 = G.project(0, z + dir * (p.a - Math.sign(p.a) * 4), view);
+        if (e1[2] > -0.02) { const ang = Math.atan2(-(e1[1] - e0[1]), e1[0] - e0[0]) * 180 / Math.PI; near.push(`<path class="gg-head" d="M0 0L-9 -4.5L-9 4.5Z" transform="translate(${f1(e1[0] * R)} ${f1(-e1[1] * R)}) rotate(${f1(ang)})"/>`); }
+      }
+      if (Math.abs(q.lat - from) > 0.01) line(meridian(q.lon, from, q.lat), 'gg-ang');
+      const s = G.project(q.lat, q.lon, view);
+      pt = `<circle class="gg-pt${s[2] < 0 ? ' gg-pt-far' : ''}" cx="${f1(s[0] * R)}" cy="${f1(-s[1] * R)}" r="${s[2] < 0 ? 5 : 5.5}"/>`;
+    }
+    svg.innerHTML = `<circle class="gg-ball" r="${R}"/><g class="gg-far">${far.join('')}</g><g>${near.join('')}</g>${pt}<g>${texts.join('')}</g>`;
+    legend(c, prime, unset);
+  }
+  let legendKey = '';
+  function legend(c, prime, unset) {
+    const sw = (cls, farSide) => `<svg class="gg-sw${farSide ? ' gg-far' : ''}" viewBox="0 0 34 12" aria-hidden="true" focusable="false"><line class="gg-ln ${cls}" x1="1" y1="6" x2="33" y2="6"/></svg>`;
+    const g = LETTER[st.labels];
+    let h = unset ? '' : `<li>${sw('gg-zl')}<span>Zero line of grid ${g}’s ${esc(G.aName(c))}</span></li>`;
+    if (!prime) h += `<li>${sw('gg-pm')}<span>Prime meridian</span></li>`;
+    h += `<li>${sw('gg-eq')}<span>Equator</span></li><li>${sw('', true)}<span>Far side of the ball</span></li>`;
+    if (last) h += `<li>${sw('gg-ang')}<svg class="gg-sw gg-sw-pt" viewBox="0 0 14 12" aria-hidden="true" focusable="false"><circle class="gg-pt" cx="7" cy="6" r="5"/></svg><span>Your position, and its two angles as grid ${g} counts them</span></li>`;
+    const tx = (cls) => `<svg class="gg-sw" viewBox="0 0 34 12" aria-hidden="true" focusable="false"><text class="gg-t ${cls}" x="17" y="10.5" text-anchor="middle">30</text></svg>`;
+    if (!unset) h += `<li>${tx('gg-la')}<span>Bold numbers: ${esc(G.aName(c))}</span></li>`;
+    h += `<li>${tx('gg-lv')}<span>Lighter numbers: ${esc(G.vName(c))}</span></li>`;
+    if (h !== legendKey) { legendKey = h; $('#gg-legend').innerHTML = h; }
+  }
+  // The picture in words, kept up to date (a moment after the ball stops moving, so it is not read out at every step of a drag).
+  let descT = 0;
+  const describeSoon = () => { clearTimeout(descT); descT = setTimeout(describeNow, 350); };
+  function describeNow() {
+    clearTimeout(descT);
+    const c = st[st.labels], g = LETTER[st.labels], view = G.view(vw.lat, vw.lon), la = Math.round(view.lat0), east = G.eastLooks(view);
+    const where = la >= 90 ? 'from above the north pole' : la <= -90 ? 'from above the south pole' : la === 0 ? 'from the side, level with the equator' : `from ${G.deg(Math.abs(la))} ${la > 0 ? 'north' : 'south'} of the equator`;
+    // the same test the drawing uses: once the around numbers sit on the rim, they run round a pole and not across the ball
+    const round = east === 'right' || Math.abs(la) >= 90 ? '' : ` around the ${view.lat0 > 0 ? 'north' : 'south'} pole`;
+    const grows = (c.aDir === 'east' ? (east === 'ccw' ? 'counter-clockwise' : east === 'cw' ? 'clockwise' : 'toward the right') : (east === 'ccw' ? 'clockwise' : east === 'cw' ? 'counter-clockwise' : 'toward the left')) + round;
+    const lab = labelsFor(c), ends = `${G.vName(c)} is ${lab.v(90)} at the north pole, ${lab.v(0)} on the equator and ${lab.v(-90)} at the south pole.`;
+    let t = zeroUnset(st.labels) ? `The ball seen ${where}. Grid ${g}’s zero line is not set yet, so the ball shows no zero line and no ${G.aName(c)} numbers. Set it in ${STEP[st.labels]}. ${ends}`
+      : `The ball seen ${where}. The lines carry grid ${g}’s numbers. In this view ${G.aName(c)} grows ${grows}. ${ends}`;
+    if (last) {
+      const p = G.fromCanonical(last.canonical, c), s = G.project(last.canonical.lat, last.canonical.lon, view);
+      t += ` Your position is marked at ${G.vName(c)} ${G.formatOne(p.v, 'v', c).text}, ${G.aName(c)} ${G.formatOne(p.a, 'a', c).text}${last.pole ? `, the ${last.pole} pole` : ''}. It is on the ${s[2] >= 0 ? 'near side' : 'far side of the ball, drawn as a dashed ring'}.`;
+    } else t += ' No position is marked yet.';
+    setText($('#gg-desc'), t);
+  }
+  // turning: drag, arrow keys, and the view buttons
+  const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let anim = 0;
+  const clampLat = (x) => Math.max(-90, Math.min(90, x));
+  function turnTo(lat, lon, glide) {
+    cancelAnimationFrame(anim);
+    lat = clampLat(lat);
+    if (!glide || still()) { vw.lat = lat; vw.lon = G.wrap180(lon); drawGlobe(); describeSoon(); return; }
+    const lat0 = vw.lat, lon0 = vw.lon, dl = G.wrap180(lon - lon0), t0 = performance.now();
+    const step = (now) => {
+      const t = Math.min(1, (now - t0) / 380), e = t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t);
+      vw.lat = t === 1 ? lat : lat0 + (lat - lat0) * e; vw.lon = G.wrap180(lon0 + dl * e);
+      drawGlobe();
+      if (t < 1) anim = requestAnimationFrame(step); else describeSoon();
+    };
+    anim = requestAnimationFrame(step);
+  }
+  function facePosition(glide) {
+    if (!last) return;
+    const q = last.canonical;
+    turnTo(last.pole ? (q.lat > 0 ? 50 : -50) : Math.max(-50, Math.min(50, q.lat * 0.6)), last.pole ? vw.lon : q.lon - 20, glide);
+  }
+  $('#gg-view-n').addEventListener('click', () => turnTo(90, vw.lon, true));
+  $('#gg-view-s').addEventListener('click', () => turnTo(-90, vw.lon, true));
+  $('#gg-view-side').addEventListener('click', () => turnTo(0, vw.lon, true));
+  $('#gg-view-pos').addEventListener('click', () => facePosition(true));
+  let drag = null;
+  globe.addEventListener('pointerdown', (e) => {
+    if (e.button) return;
+    cancelAnimationFrame(anim);
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, lat: vw.lat, lon: vw.lon, k: 180 / Math.max(100, svg.getBoundingClientRect().width * 200 / 276) };
+    try { globe.setPointerCapture(e.pointerId); } catch (err) {}
+    globe.classList.add('gg-dragging');
+  });
+  globe.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    vw.lon = G.wrap180(drag.lon - (e.clientX - drag.x) * drag.k); vw.lat = clampLat(drag.lat + (e.clientY - drag.y) * drag.k);
+    drawSoon(); describeSoon();
+  });
+  const drop = (e) => { if (drag && e.pointerId === drag.id) { drag = null; globe.classList.remove('gg-dragging'); } };
+  globe.addEventListener('pointerup', drop); globe.addEventListener('pointercancel', drop);
+  globe.addEventListener('keydown', (e) => {
+    const d = { ArrowLeft: [0, 10], ArrowRight: [0, -10], ArrowUp: [-10, 0], ArrowDown: [10, 0] }[e.key];
+    if (!d || e.altKey || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    const k = e.shiftKey ? 0.1 : 1;
+    turnTo(vw.lat + d[0] * k, vw.lon + d[1] * k, false);
+  });
+  $$('input[name="gg-labels"]').forEach((el) => {
+    el.checked = el.value === st.labels;
+    el.addEventListener('change', () => { if (el.checked) { st.labels = el.value; drawGlobe(); describeNow(); save(); } });
+  });
+
+  /* ---------- start ---------- */
+  $('#gg-pos').value = st.pos;
+  KEYS.forEach((k) => fill(k, zkept[k]));
+  compute();
+  if (last) facePosition(false);
+  describeNow();
+})();
+// The Grids penguin: the same drawing, script and CSS in every Grids page. Pressed, it says its next line for that page.
+(function(){
+  var LINES = {
+    line: [
+      'Penguins walk in single file. A line is all the grid we need.',
+      'On a logarithmic line, the step from 1 to 10 is as long as the step from 10 to 100.',
+      'A slide rule multiplies by adding lengths. I add lengths by waddling.',
+      'Go a full turn round a circle and you are back where you started. I do this in the huddle all night.',
+      'Move the zero and every number changes. The fish stays where it is.'
+    ],
+    plane: [
+      'In a huddle we shuffle round the middle. A distance from the centre and an angle: that is a polar grid, with a warm penguin at the pole.',
+      'At the centre of a polar grid the distance is 0 and the angle can be anything.',
+      'Add a full turn to a polar angle and you are at the same point. One place, many names.',
+      'The line x = 1 is r = 1 / cos θ on a polar grid. Same line, longer name.',
+      'Some grids count their angle counter-clockwise from the right, some clockwise from the top. Check before you trust a number.'
+    ],
+    space: [
+      'I cannot fly, so two numbers do for most of my day. Underwater I need all three.',
+      'Cylindrical coordinates are a polar grid with a height added.',
+      'In spherical coordinates, two of the three numbers are angles.',
+      'Hold one coordinate still and you get a surface. Hold two and you get a line. Hold all three and you have found me.',
+      'Books disagree about which spherical angle is called θ and which φ. Read the small print.'
+    ],
+    surface: [
+      'I am not upside down. You are.',
+      'Roll a sheet of paper into a tube and no distance on it changes. Try that with a ball and the paper creases.',
+      'On a sphere, the ring 60° up is half as long as the middle ring.',
+      'Every flat map of a sphere stretches something. The mapmaker only chooses what.',
+      'A torus has a grid with no awkward points at all. I would have nowhere to live.'
+    ],
+    globe: [
+      'At the south pole every direction is north. Asking for my longitude there is not a fair question.',
+      'Latitude counts from the equator. Count from a pole instead and the equator is 90, not 0.',
+      'Longitude needs a zero line, and somebody had to pick one.',
+      'Count east, and west can be a minus sign, a letter W, or an angle past 180. Same place every time.',
+      'This page does what you set up. Set it up wrong and it will be wrong very precisely.'
+    ]
+  };
+  var wrap = document.querySelector('.pen-wrap'), btn = document.getElementById('pen-btn'), says = document.getElementById('pen-says');
+  if (!wrap || !btn || !says) return;
+  var here = wrap.querySelector('.pen-course a[data-pg="' + wrap.getAttribute('data-pen') + '"]');
+  if (here) here.setAttribute('aria-current', 'page');
+  var lines = LINES[wrap.getAttribute('data-pen')] || [], i = 0;
+  if (!lines.length) return;
+  says.textContent = lines[0];
+  says.setAttribute('aria-live', 'polite');
+  // every line is also laid out unseen in the same spot, so the spot is as tall as the tallest and nothing moves when the line changes
+  lines.forEach(function(t){
+    var room = document.createElement('span');
+    room.className = 'pen-says pen-room'; room.setAttribute('aria-hidden', 'true'); room.textContent = t;
+    says.parentNode.appendChild(room);
+  });
+  btn.addEventListener('click', function(){
+    i = (i + 1) % lines.length;
+    says.textContent = lines[i];
+    btn.classList.remove('pen-go'); void btn.getBoundingClientRect(); btn.classList.add('pen-go');
+  });
+})();
+</script>
+</body>
+</html>

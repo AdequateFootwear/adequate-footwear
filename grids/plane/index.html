@@ -1563,29 +1563,126 @@ function gridsCore() {
      It starts from evenly spaced values of p (opts.steps, 2,000 unless told otherwise) and looks closer between two
      neighbours whenever the piece between them is long or bent, halving up to 14 times. A piece is drawn only once it is
      short (24 px) and two test points inside it sit where a straight piece would put them: one test point alone can
-     be fooled by a jump with a point exactly on it. A gap that will not close however closely it is looked at is a jump
-     or an asymptote, and the line breaks there. Where f has no value the line stops at the edge of where it has one
-     (edge, below).
+     be fooled by a jump with a point exactly on it. Where f has no value the line stops at the edge of where it has
+     one (edge, below).
      Two of the first samples that land on the same spot get one look between them, so a curve that comes round to the
      same place at every sample (a circle gone round a whole number of times per step) is not taken for a dot.
      A piece with both ends off the same side of the view is not drawn, and is left unlooked-at only once it is short
      next to how far off its ends are: a longer one could dip into the view and out again between them (a parabola
      whose lowest point falls between two samples of a very long range), so it is halved like any other.
-     The work is bounded (60,000 closer looks, 14 halvings). A curve that asks for more comes back with what there was
-     time for, drawn roughly where it has to be, and with .cut set to true, so the caller can say so: that is a curve
-     that ran out of looks, or a piece that was still getting shorter with every halving when the halvings ran out
-     (a jump stays the same length however closely it is looked at, so a jump is never taken for this). */
+
+     When the 14 halvings run out on a piece whose ends are still more than 2 px apart, the gap is one of three
+     things, and how it has behaved says which:
+     - The ends run apart: the piece got longer, by half a pixel or more, at each of the last three halvings, and
+       both ends have left the view. That is the two sides of an asymptote, and the line breaks. While an end is
+       still in the view this is not enough (a point with a steeper side, or the steep side of a jump, grows the
+       same way for a while), and the halving goes on.
+     - The curve stands still on both sides: next to the piece, over a stretch at least as wide in p, it moves by
+       under half a hundredth of the gap, and by under 0.03 px. That is a jump, and the line breaks. A jump stays
+       the same size however closely it is looked at while the curve beside it comes to rest; the steep side of a
+       cusp never rests like that.
+     - Anything else is still closing or can't yet be told, and the halving goes on: up to 30 more times, with no
+       more than 2,000 further looks for each of the first steps. A piece is drawn on the way only if it is found
+       straight more strictly than before: its two test points fit; they lie about as far apart as on a straight
+       piece (both on one tread between two jumps, they do not); and one more look, a sixty-fourth of the piece
+       further on, finds the curve moved on by its share (on a tread of a staircase it has not moved). The last
+       is not asked where the numbers have all but run out. If the halvings, or the numbers themselves, give out
+       first (no number lies between the two ends), the curve is asked where it is heading from each side
+       (heading and settle, below). Heading for one place, with each end its side's own last value or under 2 px
+       from that place: a cusp, and the two ends are joined. Heading for one place, but an end is a value all by
+       itself away from it: a jump to that value, and the line breaks. Heading for places 2 px or more apart: a
+       jump, and the line breaks.
+     So a jump of 2 px or more found by the halving is left open, and a jump under 2 px is joined. (During the
+     first 14 halvings a piece is still drawn on its two test points alone: see what this can't do.)
+
+     Three more things are done for the points of cusps:
+     - A sharp turn in the line drawn that looks like a point and not a round turn, going by the places already in
+       the line, has its furthest point sought (seek, below), and the looks taken go into the line. A smooth line,
+       a corner of a staircase and a line with no sharp turn are left exactly as they were, at no cost in looks.
+       If a look lies a long way below places on both sides of it, the curve goes somewhere else in there (two
+       asymptotes close together, say) and the turn is no point: the looks are left out. They are left out too
+       when the best of them stands 2 px or more above an end with nothing of the curve climbing to it (a tread
+       between two jumps close together), or when the numbers ran out there and the two sides are not heading
+       for one place (the two sides of a jump): a point is climbed to from both sides.
+     - Next to a very sharp point the numbers can give out while the line is still short of it: between the nearest
+       number on one side and the nearest on the other the curve still has a way to go. If both sides are heading
+       for one place there, within a pixel, that place is put into the line as the point. It is the one place in a
+       line that is not a value of f: it is where the values on both sides are going.
+     - Three samples in a row off the same side of the view, with the middle one nearest and the curve coming to a
+       point there, may have a point of the curve reaching into the view between them: it is sought, and drawn from
+       the looks taken if one of them lands in the view.
+
+     The work is bounded: 60,000 closer looks are counted in all. Not counted are the first 14 halvings at each
+     edge of where the curve exists, and the few looks that say where a side is heading or what a turn looks like
+     once the count has run out. What comes back has .cut set to true, so the caller can say that parts may be
+     missing or rough, when
+     - the looks ran out, or the further looks allowed to one step ran out on a gap that was not settled (a piece
+       no longer than 24 px that was still getting shorter is then drawn all the same if it is one of those the
+       14 halvings end on, as it always was, and any narrower one is left open);
+     - where a gap was heading could not be told, or was too close to 2 px to call (it is then not joined);
+     - a side of a jump, in the view, stops 2 px or more short of the place it is heading for, because the halvings
+       or the numbers gave out before it got there;
+     - the numbers ran out next to a point and where the two sides were heading could not be told, or a point that
+       reaches into the view could only be drawn as two straight pieces to where the sides are heading, with
+       nothing of the curve to be had near it;
+     - the looks for a point found the curve going somewhere else, or found a place that is not climbed to, or
+       two sides not heading for one place (the looks are left out, so a side may stop short there);
+     - a piece outside the view was still closing in when the looking stopped, and nothing drawn accounts for it.
+     What this can't do:
+     - During the first 14 halvings a piece up to 24 px long is drawn when its two test points fit. A jump on a
+       slope, or several small jumps inside one piece (stairs with more than one step to a first sample), can fit
+       by chance and be drawn across. After the 14 halvings the stricter test stops that for stairs with flat
+       treads; steps on a slope can still pass it.
+     - A jump with a value of its own between its two levels (as sign(x) has at 0), met exactly by a sample, is
+       two steps, and each step under 2 px is joined: such a jump of up to 4 px can be drawn across. Two jumps a
+       hair apart are left open, but where the curve is heading between them can't be told, so .cut is set though
+       nothing is missing.
+     - Two sides that are still closing in on a jump when the halvings run out, with their ends 2 px or less
+       apart, are joined by that short piece, as any two ends that close are. The looks for a point then find
+       two sides not heading for one place and are left out, so each side stops short of the jump, and .cut is
+       set.
+     - A cusp flatter in its power than about 0.05 (a point where the curve rises like the twentieth root of the
+       distance) can be drawn a pixel or two short of its point without .cut, since the looking for a point stops
+       once both looks of a round come within 0.03 px of the best so far. Powers from 0.05 to 1 are drawn to
+       within a pixel, or .cut is set, with one exception: a cusp on a slope, one side of which turns back within
+       a pixel of the point, is read as the corner of a step and can be drawn up to 2 px short.
+     - The steep side of a jump can stop up to 2 px short of where it is heading without .cut.
+     - A rise packed into a sixteen-thousandth of a first step or less, with the curve flat to within half a
+       hundredth of the rise (and 0.03 px) on both sides of it, is taken for a jump.
+     - A point of the curve that reaches into the view between two samples is looked for only when the samples
+       around it show it coming: the middle one of three nearest the view, and the five looking like the sides of
+       a point. One the samples give no sign of is missed, and so is a spike narrower than a first step that
+       comes down again between two samples.
+     - A long range can be marked with .cut though all of it in the view was drawn: a piece outside the view that
+       was given up while still closing in is taken for something missing.
+     - Where p is so large that neighbouring numbers are whole pixels apart, what is drawn is only as good as those
+       numbers; .cut is set where the line had to be given up, not where it is merely coarse. */
   function trace(f, p0, p1, view, opts) {
-    const R = frame(view, 0.03), n = Math.max(16, Math.round((opts && opts.steps) || 2000)), MAXLEN = 24, JUMP = 2;
+    const R = frame(view, 0.03), n = Math.max(16, Math.round((opts && opts.steps) || 2000)), MAXLEN = 24, JUMP = 2, DEEP = 30, SPARE = 2000, CALM = 0.005, FINE = 0.03, REACH = 75, WALK = 64;
     if (!R || !Number.isFinite(p0) || !Number.isFinite(p1) || p0 === p1) return [];
-    let budget = 60000, cur = null, cut = false;
-    const out = [];
+    let budget = 60000, spare = 0, puts = 0, cur = null, curP = null, cut = false, lost = false, maybe = null;
+    const out = [], outP = [], lo = Math.min(p0, p1), hi = Math.max(p0, p1);
     const side = (P) => (P[0] < R.x0 ? 1 : P[0] > R.x1 ? 2 : 0) | (P[1] < R.y0 ? 4 : P[1] > R.y1 ? 8 : 0);
-    const put = (A, B) => { if (!cur || cur[cur.length - 1] !== A) { cur = [A]; out.push(cur); } cur.push(B); };
+    const len = (A, B) => Math.hypot((B[0] - A[0]) * R.sx, (B[1] - A[1]) * R.sy); // pixels from A to B
+    const put = (pa, A, pb, B) => {
+      if (!cur || cur[cur.length - 1] !== A) { cur = [A]; curP = [pa]; out.push(cur); outP.push(curP); if (maybe === A) maybe = null; }
+      cur.push(B); curP.push(pb); puts++;
+    };
     /* is M where a straight, evenly run piece from A to B would be at share t? within 0.3 px sideways, and along it within 0.3 px + 15% */
     const onChord = (M, A, B, t, d) => {
       const ux = (B[0] - A[0]) * R.sx / d, uy = (B[1] - A[1]) * R.sy / d, mx = (M[0] - A[0]) * R.sx, my = (M[1] - A[1]) * R.sy;
       return Math.abs(mx * uy - my * ux) <= 0.3 && Math.abs(mx * ux + my * uy - t * d) <= 0.3 + 0.15 * d;
+    };
+    /* are Q and M, the two test points of the piece from A to B, about as far apart along it as on a straight, evenly run piece
+       (0.21 of its length, give or take half of that)? Two test points on one tread between two jumps are not. */
+    const spaced = (Q, M, A, B, d) => Math.abs(((M[0] - Q[0]) * R.sx * (B[0] - A[0]) * R.sx + (M[1] - Q[1]) * R.sy * (B[1] - A[1]) * R.sy) / d - 0.21 * d) <= 0.105 * d;
+    /* moving: one more look, a sixty-fourth of the piece beyond its test point Q. On a straight, evenly run piece the curve
+       has moved on by a sixty-fourth of the piece's length there, give or take half of that. On a tread of a staircase it
+       has not moved at all, and across a jump it has moved much too far. */
+    const moving = (pa, pb, Q, A, B, d) => {
+      const N = f(pa + (pb - pa) * (0.29 + 1 / 64));
+      budget--; spare--;
+      return fin(N) && Math.abs(((N[0] - Q[0]) * R.sx * (B[0] - A[0]) * R.sx + (N[1] - Q[1]) * R.sy * (B[1] - A[1]) * R.sy) / d - d / 64) <= d / 128;
     };
     const away = (P) => Math.hypot(Math.max(R.x0 - P[0], 0, P[0] - R.x1) * R.sx, Math.max(R.y0 - P[1], 0, P[1] - R.y1) * R.sy); // pixels from the view
     const past = (P) => (P[0] < view.xmin ? 1 : P[0] > view.xmax ? 2 : 0) | (P[1] < view.ymin ? 4 : P[1] > view.ymax ? 8 : 0); // which sides of the view itself, without its margin, P is beyond
@@ -1625,9 +1722,77 @@ function gridsCore() {
       way.push([pe, E]);
       if (thin && !past(E)) cut = true;
       if (back) way.reverse();
-      for (let i = 1; i < way.length; i++) piece(way[i - 1][0], way[i - 1][1], way[i][0], way[i][1], depth, NaN);
+      for (let i = 1; i < way.length; i++) piece(way[i - 1][0], way[i - 1][1], way[i][0], way[i][1], depth, NaN, 0, -1, -1);
     }
-    function piece(pa, A, pb, B, depth, up) { // up: the length in pixels of the piece this one is half of (none for the first pieces)
+    /* heading: where the curve is heading as p closes in on `at` from one side, in pixels, worked out from four values
+       at `step`, 4, 16 and 64 times `step` away. The difference between one value and the next shrinks by the same
+       share each time on a smooth line (a quarter), beside a cusp (less) and on a flat line (it is nothing), and that
+       share says how much further the values still have to go. Two such answers, from the inner three values and from
+       the outer three, have to agree. Returns null when the values do not settle like that, or where one is missing;
+       and End itself where the range stops before three values can be had. */
+    function heading(at, step, End) {
+      const v = [];
+      for (let j = 0, s = step; j < 4; j++, s *= 4) {
+        const q = at + s;
+        if (q < lo || q > hi || q === at) break;
+        const Q = f(q);
+        budget--; spare--;
+        if (!fin(Q)) return null;
+        v.push(Q);
+      }
+      if (v.length < 3) { const e = [End[0] * R.sx, End[1] * R.sy]; e.short = true; e.err = 0; e.first = e; return e; }
+      const to = [0, 0];
+      to.first = [v[0][0] * R.sx, v[0][1] * R.sy]; // the nearest of the values, in pixels
+      to.err = 0; // how far apart the two answers were, in pixels
+      for (let c = 0; c < 2; c++) {
+        const s = c ? R.sy : R.sx, v0 = v[0][c] * s, d1 = (v[1][c] - v[0][c]) * s, d2 = (v[2][c] - v[1][c]) * s;
+        if (Math.abs(d1) <= 1e-3) { to[c] = v0; continue; }
+        if (!(d2 / d1 > 1.02)) return null;
+        to[c] = v0 - d1 / (d2 / d1 - 1);
+        if (v.length > 3) {
+          const d3 = (v[3][c] - v[2][c]) * s;
+          const other = v0 + d1 - d2 / (d3 / d2 - 1);
+          if (!(d3 / d2 > 1.02) || Math.abs(other - to[c]) > 0.3 + 0.03 * Math.abs(v0 - to[c])) return null;
+          to.err += Math.abs(other - to[c]);
+        }
+      }
+      return to;
+    }
+    /* settle: the looking closer has gone as far as it goes, and A and B are still more than JUMP apart. Where the
+       curve is heading from each side says which this is. Heading for the same place (within JUMP): the gap is the
+       steep end of a cusp, and the two are joined. Heading for different places: a jump, and the line breaks.
+       No answer: the line breaks and .cut says so. */
+    function settle(pa, A, pb, B) {
+      const step = (pb - pa) * 65536, L = heading(pa, -step, A), H = L && heading(pb, step, B);
+      if (!L || !H) { if (!(past(A) & past(B))) cut = true; return; }
+      const gap = (P, Q) => Math.hypot(Q[0] - P[0], Q[1] - P[1]);
+      /* An end and T, the place its side is heading for. own: the end is under JUMP from T, or no further from it than the
+         nearest of the values that said where T is, so it is the side's own last value. (A value all by itself in the middle
+         of a jump, as sign(x) has at 0, lies further from T than its side does.) shy: the end is in the view and is its
+         side's own, but JUMP or more short of T. */
+      const far = (E, T) => gap([E[0] * R.sx, E[1] * R.sy], T), own = (E, T) => far(E, T) < JUMP || far(E, T) <= gap(T.first, T) + 0.5;
+      const shy = (E, T) => !past(E) && far(E, T) >= JUMP && own(E, T);
+      if (L.short !== H.short) { // the range stops just beyond one end: that end is joined if it lies on the other side's way to where it is heading
+        const T = L.short ? H : L, N = L.short ? L : H, F = L.short ? [B[0] * R.sx, B[1] * R.sy] : [A[0] * R.sx, A[1] * R.sy];
+        if (gap(F, N) + gap(N, T) > gap(F, T) + 0.5) return;
+      } else if (gap(L, H) >= JUMP) {
+        if (gap(L, H) < JUMP + 2 * (L.err + H.err) || shy(A, L) || shy(B, H)) cut = true; // too close to call, or a side stops short of where it is heading: not joined, and .cut says so
+        return;
+      } else if (!L.short && !((own(A, L) || own(A, H)) && (own(B, L) || own(B, H)))) return; // both sides head for one place, but an end is a value by itself, away from that place and from both sides: a jump to it
+      put(pa, A, pb, B);
+    }
+    /* still: is the curve still on the far side of the end `at` (End) of a piece d long? One value a piece-width beyond it says:
+       it has moved by under CALM of d, and by under FINE px (the steep side of a jump moves by a small share of a long gap for a long while). */
+    const still = (at, w, End, d) => {
+      const q = at + w;
+      if (q < lo || q > hi) return true;
+      const Q = f(q);
+      budget--; spare--;
+      return fin(Q) && len(Q, End) <= Math.min(CALM * d, FINE);
+    };
+    // up: the length in pixels of the piece this one is half of (none for the first pieces); grow: how many halvings in a row had made the piece longer;
+    // ml, mr: the length of the piece last seen next to this one on the pa side and on the pb side (-1 for none yet)
+    function piece(pa, A, pb, B, depth, up, grow, ml, mr) {
       const fa = fin(A), fb = fin(B);
       if (!fa || !fb) { // no value at one end: close in on the edge of where the curve exists
         if (fa !== fb && depth > 0) edge(pa, A, pb, B, depth - 1);
@@ -1643,28 +1808,245 @@ function gridsCore() {
         if (1.5 * Math.max(d, up / 2 || 0) <= Math.max(room, 6) || (depth <= 0 && 1.5 * d <= room)) return;
       } else if (d <= 1) { // two samples a pixel apart: joined, unless this is one of the first, widest pieces and the curve goes somewhere else in between
         const Q = depth === 14 && budget > 0 && pa !== pb ? f(pa + (pb - pa) * 0.29) : null;
-        if (!Q || (fin(Q) && Math.hypot((Q[0] - A[0]) * R.sx, (Q[1] - A[1]) * R.sy) <= 2)) { put(A, B); return; }
+        if (!Q || (fin(Q) && Math.hypot((Q[0] - A[0]) * R.sx, (Q[1] - A[1]) * R.sy) <= 2)) { put(pa, A, pb, B); return; }
       }
-      if (depth <= 0 || budget <= 0) {
-        const closing = d > JUMP && d < 0.75 * up; // still getting shorter when the halvings ran out: not a jump, just too much to look at
+      const closing = d > JUMP && d < 0.75 * up; // shorter than the piece it is half of, by a quarter or more
+      if (budget <= 0 || (depth <= 0 && off && (ml === -2 || spare <= 0 || depth <= -DEEP))) {
+        if (budget > 0 && off) {
+          /* Outside the view and still closing: something of the curve may come into the view in here. Not if the
+             line just drawn ends at A, or the next one starts at B (`maybe` waits to see): then this is only the
+             curve going on its way beyond the edge of the view. */
+          if (closing && !(cur && cur[cur.length - 1] === A)) { if (maybe) lost = true; maybe = B; }
+          return;
+        }
         if (depth > 0 || closing) cut = true;
-        if (!off && d <= (depth > 0 || closing ? MAXLEN : JUMP)) put(A, B);
+        if (!off && d <= (depth > 0 || closing ? MAXLEN : JUMP)) put(pa, A, pb, B);
         return;
+      }
+      grow = d > up + 0.5 ? grow + 1 : 0; // longer by half a pixel or more: a line winding in on a place changes by less
+      if (depth <= 0 && !off) { // the 14 halvings have run out
+        if (d <= JUMP) { put(pa, A, pb, B); return; }
+        // longer at each of the last three halvings, and both ends out of the view: the two ends are running apart, as on the two sides of an asymptote
+        // (not where the numbers have all but run out: there the values no longer go one way, and an asymptote has long left the view)
+        if (grow >= 3 && Math.abs(pb - pa) >= 8192 * grain(pa) && away(A) > 0 && away(B) > 0) return;
+        const calm = Math.min(CALM * d, FINE);
+        let sa = ml >= 0 && ml <= calm, sb = mr >= 0 && mr <= calm;
+        if (depth === 0 && spare > 0) { if (!sa) sa = still(pa, pa - pb, A, d); if (sa && !sb) sb = still(pb, pb - pa, B, d); }
+        if (sa && sb) return; // the curve is still on both sides while the gap stays: a jump
+        if (spare <= 0) { cut = true; if (depth === 0 && closing && d <= MAXLEN) put(pa, A, pb, B); return; } // as when the looks in all run out: a piece still closing is drawn, but only one this wide, which was always drawn so
       }
       const pm = (pa + pb) / 2;
       if (pm === pa || pm === pb) { // no number lies between the two ends: they are neighbours, and that is all of the curve there is to know here
-        if (!off && d <= MAXLEN) put(A, B); else if (!(past(A) & past(B))) cut = true;
+        if (!off && d <= (depth > 0 ? MAXLEN : JUMP)) put(pa, A, pb, B);
+        else if (!off || !(past(A) & past(B))) settle(pa, A, pb, B);
         return;
       }
       const M = f(pm);
-      if (off) { budget--; piece(pa, A, pm, M, depth - 1, d); piece(pm, M, pb, B, depth - 1, d); return; }
+      if (off) { // -2: outside the view since before the halvings ran out; -3: gone outside since
+        const lost = ml === -2 || depth > 0 ? -2 : -3;
+        budget--;
+        if (depth <= 0) spare--;
+        piece(pa, A, pm, M, depth - 1, d, grow, lost, -1); piece(pm, M, pb, B, depth - 1, d, grow, lost, -1);
+        return;
+      }
       const Q = f(pa + (pb - pa) * 0.29);
       budget -= 2;
-      if (d <= MAXLEN && fin(M) && fin(Q) && onChord(M, A, B, 0.5, d) && onChord(Q, A, B, 0.29, d)) { put(A, B); return; }
-      piece(pa, A, pm, M, depth - 1, d); piece(pm, M, pb, B, depth - 1, d);
+      if (depth <= 0) spare -= 2;
+      if (d <= MAXLEN && fin(M) && fin(Q) && onChord(M, A, B, 0.5, d) && onChord(Q, A, B, 0.29, d) && (depth > 0 || (spaced(Q, M, A, B, d) && (Math.abs(pb - pa) < 8192 * grain(pa) || moving(pa, pb, Q, A, B, d))))) { put(pa, A, pb, B); return; }
+      if (depth <= -DEEP) { settle(pa, A, pb, B); return; }
+      const beside = depth <= 1 && fin(M); // the lengths are only wanted once the halvings have run out
+      piece(pa, A, pm, M, depth - 1, d, grow, ml, beside ? len(M, B) : -1); piece(pm, M, pb, B, depth - 1, d, grow, beside ? len(A, M) : -1, mr);
     }
-    let pa = p0, A = f(p0);
-    for (let k = 1; k <= n; k++) { const pb = k === n ? p1 : p0 + (p1 - p0) * k / n, B = f(pb); piece(pa, A, pb, B, 14, Infinity); pa = pb; A = B; }
+    /* seek: the place between pl and pr where g, a number worked out from a point of the curve, is greatest. pb, between
+       them, is the best place known so far (g is gb there, gl and gr at the two ends; PL, PB and PR are the points).
+       Each round looks half-way from pb to each end and keeps the best three. It stops when the two new looks are
+       within FINE px of the best (there is nothing more to find that a picture could show), or when the curve turns
+       out to be round here and not pointed: on a round turn the inner half of each side rises a third as much as
+       the outer half, at a point at least as much. With `reach` (g is then how far outside the view a point is, with
+       its sign turned) it stops as soon as a look lands in the view, or when what the last looks gained says the
+       point cannot get there.
+       Returns the looks taken, as [p, point], with: .at and .best, the best place and g there; .drop, how far g
+       falls from there to the ends it stopped between, and .ends, the points at those ends; .thin, the numbers ran
+       out; .met, the last two looks were within FINE px of the best; .low, it stopped beside what looks like a very sharp point; .step, how far apart to take the values that
+       say where each side is heading; .open, it ran out of looks before it could stop. */
+    function seek(pl, gl, pb, gb, pr, gr, g, reach, PL, PB, PR) {
+      const looks = [];
+      for (let k = 0; ; k++) {
+        const ql = (pl + pb) / 2, qr = (pb + pr) / 2, left = ql !== pl && ql !== pb, right = qr !== pb && qr !== pr;
+        if (!left && !right) { looks.thin = true; break; } // the numbers have run out on both sides: this is as near as there is
+        if (budget < 2 || k >= 300) { looks.open = true; break; }
+        const QL = left ? f(ql) : null, QR = right ? f(qr) : null;
+        budget -= 2;
+        if ((left && !fin(QL)) || (right && !fin(QR))) break;
+        if (left) looks.push([ql, QL]);
+        if (right) looks.push([qr, QR]);
+        const vl = left ? g(QL) : -Infinity, vr = right ? g(QR) : -Infinity;
+        if (vl > gb || vr > gb) {
+          if (vl >= vr) { pr = pb; gr = gb; PR = PB; pb = ql; gb = vl; PB = QL; } else { pl = pb; gl = gb; PL = PB; pb = qr; gb = vr; PB = QR; }
+          if (reach && gb >= 0) break;
+          continue;
+        }
+        const il = gb - (left ? vl : gl), ir = gb - (right ? vr : gr);
+        if (il <= FINE && ir <= FINE) {
+          looks.met = true;
+          // a side that still rises nearly twice as much in its inner half as in its outer one is the side of a very sharp point, which may lie further on than this
+          looks.low = (left && il > 1.9 * (vl - gl)) || (right && ir > 1.9 * (vr - gr));
+          break;
+        }
+        if (!(left ? sharp(il, vl - gl) : il > FINE) && !(right ? sharp(ir, vr - gr) : ir > FINE)) break;
+        if (reach && -gb > REACH * Math.max(il, ir)) break; // the point cannot get as far as the view
+        if (left) { pl = ql; gl = vl; PL = QL; }
+        if (right) { pr = qr; gr = vr; PR = QR; }
+      }
+      looks.at = pb; looks.best = gb; looks.drop = Math.max(gb - gl, gb - gr); looks.ends = [PL, PR];
+      if (looks.thin || Math.abs(pr - pl) < 8192 * grain(pb)) { looks.thin = true; looks.low = false; looks.step = 65536 * Math.max(Math.abs(pr - pl) / 2, grain(pb)); }
+      else if (looks.low) looks.step = 8 * Math.abs(pr - pl);
+      return looks;
+    }
+    const grain = (p) => Math.max(Math.abs(p), Math.abs(p1 - p0) * 1e-12) * 2.3e-16; // about the distance from one number to the next near p
+    const thinMost = 8192 * Math.max(grain(p0), grain(p1)); // no stretch longer than this is one where the numbers have all but run out
+    const way = p1 > p0 ? 1 : -1, inOrder = (a, b) => way * (a[0] - b[0]), nearer = (P) => -away(P);
+    // sharp: do three values that rise by `inner` and then came from `outer` further out look like the side of a point, not of a round turn?
+    const sharp = (inner, outer) => inner > 0.75 * outer;
+    /* S: the last five samples, as [p, point, how many pieces were drawn from here to the next, whether a piece
+       outside the view between here and the next was given up while still closing in]. Three in a row off the same
+       side of the view, the middle one nearest to it, nothing drawn between them, and the two beyond them saying
+       that the curve comes to a point there and that the point could reach the view: a point of the curve may come
+       into the view between two samples. It is sought, and if a look lands in the view the stretch is drawn from
+       the looks taken. */
+    const S = [[p0, f(p0), 0, false, NaN]]; // the fifth is how near the view the sample is (0 in it, less outside), worked out when first asked for
+    const near = (s) => (s[4] === s[4] ? s[4] : (s[4] = fin(s[1]) ? nearer(s[1]) : -Infinity));
+    for (let k = 1; k <= n; k++) {
+      const pb = k === n ? p1 : p0 + (p1 - p0) * k / n, last = S[S.length - 1], B = f(pb);
+      S.push([pb, B, 0, false, NaN]);
+      if (S.length > 5 && S.shift()[3]) cut = true;
+      if (S.length === 5 && !S[1][2] && !S[2][2] && budget > 0 && near(S[2]) < 0 && near(S[2]) >= near(S[1]) && near(S[2]) > near(S[3]) && near(S[1]) > -Infinity && near(S[3]) > -Infinity && (side(S[1][1]) & side(S[2][1]) & side(S[3][1]))) {
+        const g1 = S[1][4], g2 = S[2][4], g3 = S[3][4], il = g2 - g1, ir = g2 - g3;
+        if (-g2 <= REACH * Math.max(il, ir) && near(S[0]) > -Infinity && near(S[4]) > -Infinity && (sharp(il, g1 - S[0][4]) || sharp(ir, g3 - S[4][4]))) {
+          const looks = seek(S[1][0], g1, S[2][0], g2, S[3][0], g3, nearer, true, S[1][1], S[2][1], S[3][1]);
+          if (looks.open) cut = true;
+          if (looks.thin && !(looks.best >= 0)) {
+            /* The numbers ran out before any look landed in the view. If the two sides are heading for one place
+               and it is in the view, the point of the curve is there, between two numbers, with nothing of the
+               curve that can be worked out near it: the two straight pieces to it are drawn, and .cut says that
+               this is rough. If where they are heading can't be told, .cut says so too. */
+            const step = way * looks.step, Lh = heading(looks.at, -step, S[2][1]), Hh = Lh && heading(looks.at, step, S[2][1]);
+            if (!Lh || !Hh) cut = true;
+            else if (Math.hypot(Lh[0] - Hh[0], Lh[1] - Hh[1]) <= 1 + 2 * (Lh.err + Hh.err)) {
+              const tip = [(Lh[0] + Hh[0]) / 2 / R.sx, (Lh[1] + Hh[1]) / 2 / R.sy];
+              if (away(tip) === 0) { cut = true; cur = [looks.ends[0], tip, looks.ends[1]]; curP = [looks.at, looks.at, looks.at]; out.push(cur); outP.push(curP); cur = null; }
+            }
+          } else if (looks.some((q) => away(q[1]) === 0)) {
+            const pts = looks.concat([S[1], S[2], S[3]]).sort(inOrder);
+            lost = false; maybe = null;
+            for (let i = 1; i < pts.length; i++) { spare = SPARE; piece(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], 14, Infinity, 0, -1, -1); }
+            if (maybe && maybe !== S[3][1]) { lost = true; maybe = null; }
+            S[1][3] = S[2][3] = lost; // what was lost sight of between these three has now been found
+          }
+        }
+      }
+      const before = puts;
+      spare = SPARE; lost = false;
+      piece(last[0], last[1], pb, B, 14, Infinity, 0, -1, -1);
+      if (maybe && maybe !== B) { lost = true; maybe = null; }
+      last[2] = puts - before; last[3] = lost;
+    }
+    if (maybe || S.some((s) => s[3])) cut = true;
+    /* The points of cusps. Where the line drawn turns by more than about 25 degrees, and the places already in it say
+       that this is a point and not a round turn (the test `shape` below, which costs no look, so that a smooth
+       line is left exactly as it is), the furthest point that way is sought between the two places next to it, and
+       the looks taken are put into the line. */
+    for (let li = 0; li < out.length && budget > 1; li++) {
+      const L = out[li], P = outP[li];
+      // turns: does the way from C to D differ by more than about 25 degrees from the way from A to B?
+      const turns = (A, B, C, D) => {
+        const x1 = (B[0] - A[0]) * R.sx, y1 = (B[1] - A[1]) * R.sy, x2 = (D[0] - C[0]) * R.sx, y2 = (D[1] - C[1]) * R.sy, dot = x1 * x2 + y1 * y2;
+        return dot < 0 || dot * dot < 0.81 * (x1 * x1 + y1 * y1) * (x2 * x2 + y2 * y2);
+      };
+      for (let i = 1; i < L.length - 1 && budget > 1; i++) {
+        const V = L[i];
+        let k = i - 1, j = i + 1;
+        // where the numbers have all but run out the places are too close to tell a point from a round turn: a sharp turn alone is
+        // looked into there, between the nearest places on each side that are more than a pixel away (the two sides may be joined by short pieces),
+        // going no more than WALK places each way: a line whose places all lie within a pixel must not be walked from end to end for every one of them
+        const span = Math.abs(P[Math.min(j + 1, L.length - 1)] - P[Math.max(k - 1, 0)]), thin = span < thinMost && span < 8192 * grain(P[i]);
+        if (thin) {
+          while (k > 0 && k > i - WALK && len(L[k], V) <= 1) k--;
+          while (j < L.length - 1 && j < i + WALK && len(V, L[j]) <= 1) j++;
+        } else {
+          if (!turns(L[k], V, V, L[j]) && !(j + 1 < L.length && turns(L[k], V, L[j], L[j + 1]))) continue; // no sharp turn here
+          if (j + 1 < L.length && len(V, L[j]) <= 0.01) j++; // the two sides may be joined by a piece of no length, which points nowhere
+        }
+        const F = thin ? V : L[j - 1];
+        const x1 = (V[0] - L[k][0]) * R.sx, y1 = (V[1] - L[k][1]) * R.sy, l1 = Math.hypot(x1, y1), x2 = (L[j][0] - F[0]) * R.sx, y2 = (L[j][1] - F[1]) * R.sy, l2 = Math.hypot(x2, y2);
+        if (!(l1 > (thin ? 1 : 1e-6)) || !(l2 > (thin ? 1 : 1e-6)) || x1 * x2 + y1 * y2 >= 0.9 * l1 * l2) continue;
+        const ux = x1 / l1 - x2 / l2, uy = y1 / l1 - y2 / l2, ul = Math.hypot(ux, uy);
+        const g = (Q) => ((Q[0] - V[0]) * R.sx * ux + (Q[1] - V[1]) * R.sy * uy) / ul;
+        if (!thin) {
+          /* shape: what the side that runs from place c through b to a, the place at the turn, looks like. On a round
+             turn the rise goes with the square of the distance in p from the turn, so the last stretch, from b to
+             a, has a known share of it; the side of a point has more than 2.25 times that share (the same measure
+             as `sharp`, for places that are not evenly spaced): 2. Where the line rises to a but had been falling
+             before b, the turn is the corner of a step, as on a staircase too small to see: -1. A side that does
+             not rise to a, or has no third place (where the line ends at b, one look is taken as far beyond b as a
+             is before it, if the range goes that far and the curve has a value there), can't say: 0. Anything
+             else is taken for round: 1. */
+          const shape = (a, b, c) => {
+            let C = L[c], pc = P[c];
+            if (c < 0 || c >= L.length) {
+              pc = P[b] + (P[b] - P[a]);
+              if (pc < lo || pc > hi) return 0;
+              C = f(pc); budget--;
+              if (!fin(C)) return 0;
+            }
+            const d1 = Math.abs(P[a] - P[b]), d2 = Math.abs(P[a] - pc), inner = g(L[a]) - g(L[b]), outer = g(L[b]) - g(C);
+            return !(inner > 0) ? 0 : outer < 0 ? -1 : inner * (d2 * d2 - d1 * d1) > 2.25 * d1 * d1 * outer ? 2 : 1;
+          };
+          const before = shape(i, k, k - 1), after = shape(j - 1, j, j + 1);
+          if (before < 0 || after < 0 || (before < 2 && after < 2 && before + after > 0)) continue; // a step, or a round side and none like a point's
+        }
+        let b = k + 1; // the best of the places already in the line
+        for (let m = k + 2; m < j; m++) if (g(L[m]) > g(L[b])) b = m;
+        const looks = seek(P[k], g(L[k]), P[b], g(L[b]), P[j], g(L[j]), g, false, L[k], L[b], L[j]);
+        if (looks.open) cut = true;
+        let tip = null, one = true; // one: the two sides are heading for one place, as far as was asked
+        if ((looks.thin && looks.drop > 1) || looks.low) {
+          /* The numbers ran out with the line still a pixel or more from the last of them, or the looks stopped
+             beside a very sharp point. If both sides are heading for one place beyond the best look, the point of
+             the cusp is there (between two numbers, where no value can be worked out, or closer than the looks
+             got), and that place is put in as the point. If the numbers ran out and where the sides are heading
+             can't be told, .cut says so. */
+          const step = way * looks.step, Lh = heading(looks.at, -step, V), Hh = Lh && heading(looks.at, step, V);
+          const apart = Lh && Hh ? Math.hypot(Lh[0] - Hh[0], Lh[1] - Hh[1]) : 0;
+          one = !!(Lh && Hh) && apart <= 1;
+          if (!Lh || !Hh || (apart > 1 && apart <= 1 + 2 * (Lh.err + Hh.err))) { if (looks.thin) cut = true; } // can't be told, or too close to call
+          else if (apart <= 1) { tip = [(Lh[0] + Hh[0]) / 2 / R.sx, (Lh[1] + Hh[1]) / 2 / R.sy]; if (!(g(tip) > looks.best + FINE)) tip = null; }
+        }
+        /* A point is climbed to: the looks close in on it, and the ends they stop between are then within a few hundredths
+           of a pixel of the best of them. A best place that stands JUMP or more above an end, with the looks half-way to
+           that end level with it, was not climbed to: the curve jumps to it (a tread between two jumps close together) or
+           goes up to it too steeply to follow. The same where the numbers ran out with the best place that far above an
+           end and the two sides not heading for one place. The looks are left out, and .cut says that this could not be
+           followed. */
+        if (looks.drop >= JUMP && (looks.met || (looks.thin && !one))) { cut = true; continue; }
+        if (!looks.length && !tip) continue;
+        const pts = looks.concat(L.slice(k + 1, j).map((Q, m) => [P[k + 1 + m], Q])).sort(inOrder);
+        if (tip) pts.splice(pts.findIndex((q) => q[0] === looks.at) + 1, 0, [looks.at, tip]);
+        /* On the two sides of a point the places climb to it and come down again. A look that lies a long way (more
+           than a piece may be long) below places on both sides of it says that the curve goes somewhere else in here
+           (off one way and back from the other, as between two asymptotes close together), so this turn is not a
+           point. The looks are left out, and .cut says that something is missing here. */
+        if (looks.length) {
+          const gs = [g(L[k])].concat(pts.map((q) => g(q[1])), g(L[j])), after = gs.slice();
+          for (let m = gs.length - 2; m >= 0; m--) after[m] = Math.max(gs[m], after[m + 1]);
+          let dip = false;
+          for (let m = 1, top = gs[0]; m < gs.length - 1 && !dip; top = Math.max(top, gs[m++])) dip = !(gs[m] >= Math.min(top, after[m + 1]) - MAXLEN);
+          if (dip) { cut = true; continue; }
+        }
+        L.splice(k + 1, j - k - 1, ...pts.map((q) => q[1])); P.splice(k + 1, j - k - 1, ...pts.map((q) => q[0]));
+        i = k + pts.length;
+      }
+    }
     const lines = clipTo(out, R);
     if (cut) lines.cut = true;
     return lines;

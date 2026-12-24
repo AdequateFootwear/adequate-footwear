@@ -1029,6 +1029,7 @@ const GGLOBE = (() => {
       }
     }
     const order = `${kindInfo(kindAt(c, 0), c).name}, then ${kindInfo(kindAt(c, 1), c).name}`;
+    if (!fields.length) return fail('none', `There is no number here. A position in this grid is two: ${order}.`);   // commas or semicolons alone
     if (fields.length === 1) return fail('one', `There is only one number here. A position in this grid is two: ${order}.`);
     if (fields.length > 2) return fail('many', `I found ${fields.length} numbers here. A position in this grid is two: ${order}.`);
 
@@ -1300,12 +1301,16 @@ const GGLOBE = (() => {
   } catch (e) {}
   let saveT = 0;
   const saveNow = () => {
-    clearTimeout(saveT);
+    clearTimeout(saveT); saveT = 0;
     const zero = {}; for (const k of KEYS) { const t = zeroText(k); if (t !== null) zero[k] = t.slice(0, KEPT_MAX); }
     try { localStorage.setItem(LS, JSON.stringify({ v: 1, a: st.a, b: st.b, pos: st.pos.slice(0, KEPT_MAX), labels: st.labels, zero })); } catch (e) {}
   };
   const save = () => { clearTimeout(saveT); saveT = setTimeout(saveNow, 300); };
-  window.addEventListener('pagehide', saveNow);
+  // A change made just before the page is left or put away is kept too: a tab that is only hidden can be closed
+  // without another word. Nothing typed waits to be read first, since every key goes into what is kept as it is typed.
+  const leave = () => { if (saveT) saveNow(); };
+  window.addEventListener('pagehide', leave);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') leave(); });
 
   /* ---------- one set of choices, built once and used for both grids ---------- */
   const CHOICES = [
@@ -1370,10 +1375,12 @@ const GGLOBE = (() => {
   // Put a grid's settings into its controls (on load, and after the example, a swap or starting over).
   // A number as plain digits for a box: never an exponent, never the browser's own formatting.
   const plain = (x) => { const t = x.toFixed(10).replace(/\.?0+$/, ''); return t === '-0' ? '0' : t; };
+  // each of a grid's choices shows the answer the grid holds
+  const tick = (k) => { for (const ch of CHOICES) if (ch.key) $$(`input[name="gg-${k}-${ch.key}"]`).forEach((el) => { el.checked = el.value === st[k][ch.key]; }); };
   function fill(k, zero) {
     const root = $(`#gg-${k}`), c = st[k];
     $$('input[data-name]', root).forEach((el) => { el.value = c[el.dataset.name]; });
-    for (const ch of CHOICES) if (ch.key) $$(`input[name="gg-${k}-${ch.key}"]`, root).forEach((el) => { el.checked = el.value === c[ch.key]; });
+    tick(k);
     zbad[k] = '';
     if (typeof zero === 'string') { $(`#gg-${k}-aZero`).value = zero; readZero(k); }   // text that came with the grid is read again, and says so if it still can't be
     else $(`#gg-${k}-aZero`).value = plain(c.aZero);
@@ -1666,10 +1673,16 @@ const GGLOBE = (() => {
     const k = e.shiftKey ? 0.1 : 1;
     turnTo(vw.lat + d[0] * k, vw.lon + d[1] * k, false);
   });
+  const tickLabels = () => $$('input[name="gg-labels"]').forEach((el) => { el.checked = el.value === st.labels; });
   $$('input[name="gg-labels"]').forEach((el) => {
-    el.checked = el.value === st.labels;
     el.addEventListener('change', () => { if (el.checked) { st.labels = el.value; drawGlobe(); describeNow(); save(); } });
   });
+  tickLabels();
+  // After Back, the browser puts the choices back as they were when the page was left. It does that once this script has
+  // run, and sends no event. They no longer match if what is kept has changed since (in another tab, say) or could not
+  // be kept. The page works from what it has kept, so each time it is shown the choices are made to agree with that.
+  // The text boxes are autocomplete="off", and the browser does not put those back.
+  window.addEventListener('pageshow', () => { KEYS.forEach(tick); tickLabels(); });
 
   /* ---------- start ---------- */
   $('#gg-pos').value = st.pos;

@@ -1808,7 +1808,7 @@ const FX = {
       <li><b>Angles</b> follow the setting in Step 1. In degrees, <code>sin(30)</code> is 0.5, and a curve’s <code>t</code> usually runs over hundreds. In radians, <code>sin(pi/6)</code> is 0.5.</li>
       <li><b>Ranges</b> (the “from” and “to” boxes) take a number or a sum without letters, such as <code>2*pi</code>.</li>
     </ul>
-    <p>Where a formula has no value, such as the square root of a negative number, that part is left out of the drawing.</p>`,
+    <p>Where a formula has no value, such as the square root of a negative number, that part is left out of the drawing. Where it jumps from one value to another, as <code>floor</code> does, no line is drawn across the jump.</p>`,
 };
 
 /* ---------- Grids in Space: the pure parts (no page access), tested on their own by spacetest.js ---------- */
@@ -2066,38 +2066,110 @@ const G3 = (() => {
 
   /* ---------- samplers ---------- */
   const finite = (p) => !!p && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Number.isFinite(p[2]);
-  // Follows f(s) from s0 to s1 in n steps and returns the pieces it could draw. A piece ends where f has no finite value.
-  // It also ends at a jump: a step longer than `far` whose halfway value is missing or nowhere near the middle of the step,
-  // which is what the two sides of something like tan look like.
-  function follow(f, s0, s1, n, far) {
-    const lines = []; let cur = null, prev = null, ps = 0, good = 0, bad = 0;
+  const gap = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+  /* Follows f(s) from s0 to s1 in n steps and returns the pieces it could draw: the values at those n + 1 places, in order.
+     A piece ends where f has no finite value. With `box` given (how far the box the lines will be cut to reaches along
+     each axis) a piece also ends at a jump, whatever its size: no line is drawn that f never takes.
+     Each step is looked at more closely to tell a jump from a stretch that is only steep or bent. Two values are taken
+     inside it, at 0.5 and 0.29 of the way (one alone can be fooled by a jump with a value exactly on it). On one smooth
+     bend the second is off the straight step by BEND times what the first is, whatever the bend, and on a straight
+     step both are on it. If the two agree with that, to within TOL of the box's reach, the step is joined. If not, each
+     half is looked at in the same way, the longer first, up to HALVINGS times. A stretch that is only steep or bent
+     closes in as it is halved: its two ends come together, or it comes to look like one smooth bend. Across a jump the
+     two ends stay apart however closely they are looked at, and a missing value between two values is a hole; either
+     ends the piece. So a jump is found wherever it falls inside a step. One of less than about a two-thousandth of the
+     reach (half a pixel at the closest zoom) may be joined, and a rise packed into less than a millionth of a step is
+     taken for a jump.
+     When the halvings run out, the gaps across the last STEADY pieces on the way down say which it is. Across a jump
+     in a line that is smooth on both sides, the gap is the jump and a part that halves with each halving; twice a gap
+     less the gap one halving up takes that part off, and leaves the same jump every time. So the two ends are a jump
+     apart only if, at each of those halvings, the gap grew, stayed, or closed by no more than that. One halving alone
+     can't tell: across the point of a sharp cusp the two ends are on opposite sides of it, so the gap between them goes
+     up and down from one halving to the next while it closes, and beside a cusp with one flat side it can stay put for
+     a few halvings in a row.
+     Gaps are measured between places held to within twice the box's reach on each axis, so a line that shoots far
+     beyond a wall can't hide a jump in another direction behind the size of its own numbers.
+     A whole step with both ends beyond the same wall of the box is never drawn, so it is not looked at.
+     f is called as f(s) for the n + 1 places and as f(s, true) for a closer look, so a caller can count the first alone.
+     The cost is bounded: two closer looks for an ordinary step, a few more where the line bends sharply, some 40 to 80
+     for a jump and a few hundred at the point of a cusp, and never more than LOOKS_STEP on one step or LOOKS × n on one
+     line. `pool`, when given, is { left, spent }: closer looks shared with other lines, of which this line takes no more
+     than are left and takes what it uses out, and a count of the lines that used up their whole share, which this line
+     adds to if it does. A step that runs out is joined as it stands, and `short` in the result counts those steps, so a
+     caller can say that the line was not followed closely everywhere. */
+  const TOL = 1 / 20000, BEND = (0.29 * 0.71) / (0.5 * 0.5), HALVINGS = 20, STEADY = 10, LOOKS = 100, LOOKS_STEP = 1000, LOOKS_MESH = 60, SPENT_LINES = 4;
+  function follow(f, s0, s1, n, box, pool) {
+    const lines = []; let cur = null, prev = null, ps = 0, good = 0, bad = 0, short = 0, ranOut = false;
+    const tol = box > 0 ? box * TOL : 0;
+    let left = LOOKS * n, looks = 0;
+    const side = (p) => (p[0] < -box ? 1 : p[0] > box ? 2 : 0) | (p[1] < -box ? 4 : p[1] > box ? 8 : 0) | (p[2] < -box ? 16 : p[2] > box ? 32 : 0);
+    // the gap between two places, each held to within twice the box's reach on every axis
+    const lim = 2 * box, hold = (v) => (v < -lim ? -lim : v > lim ? lim : v);
+    const apart = (p, q) => Math.hypot(hold(p[0]) - hold(q[0]), hold(p[1]) - hold(q[1]), hold(p[2]) - hold(q[2]));
+    // how far P is, along each axis, from the place a straight, evenly run step from A to B would be at share t
+    const off = (P, A, B, t) => [P[0] - A[0] - (B[0] - A[0]) * t, P[1] - A[1] - (B[1] - A[1]) * t, P[2] - A[2] - (B[2] - A[2]) * t];
+    // gaps[k]: the gap across the piece in hand k halvings before the last, and across each piece it is part of
+    const gaps = [];
+    // is there a jump or a hole between a and b?
+    function jump(a, A, b, B, depth) {
+      const d = apart(A, B);
+      if (d <= tol || (depth === HALVINGS && (side(A) & side(B)))) return false;   // the two ends have closed in, or none of the step can be drawn
+      const m = a + (b - a) / 2, q = a + (b - a) * 0.29;
+      if (m === a || m === b) return true;                     // no number is left between two places that are still apart
+      if (looks < 2) { ranOut = true; return false; }
+      looks -= 2;
+      const M = f(m, true), Q = f(q, true);
+      if (!finite(M) || !finite(Q)) return true;
+      const oM = off(M, A, B, 0.5), oQ = off(Q, A, B, 0.29);
+      if (Math.hypot(oQ[0] - BEND * oM[0], oQ[1] - BEND * oM[1], oQ[2] - BEND * oM[2]) <= tol) return false;   // one smooth bend, or straight
+      gaps[depth] = d;
+      if (depth <= 0) {                                        // out of halvings: a gap that has not been closing is a jump
+        for (let k = 0; k < STEADY; k++) if (gaps[k] < gaps[k + 1] && Math.abs(2 * gaps[k] - gaps[k + 1] - d) > 0.05 * d) return false;
+        return true;
+      }
+      return apart(A, M) >= apart(M, B)
+        ? jump(a, A, m, M, depth - 1) || jump(m, M, b, B, depth - 1)
+        : jump(m, M, b, B, depth - 1) || jump(a, A, m, M, depth - 1);
+    }
     for (let i = 0; i <= n; i++) {
       const s = i === n ? s1 : s0 + (s1 - s0) * i / n;
       let p = f(s);
       if (!finite(p)) { bad++; cur = null; prev = null; continue; }
       p = [p[0], p[1], p[2]]; good++;
-      if (prev && far > 0) {
-        const d = Math.hypot(p[0] - prev[0], p[1] - prev[1], p[2] - prev[2]);
-        if (d > far) {
-          const m = f((ps + s) / 2);
-          if (!finite(m) || Math.hypot(m[0] - (p[0] + prev[0]) / 2, m[1] - (p[1] + prev[1]) / 2, m[2] - (p[2] + prev[2]) / 2) > d / 2) cur = null;
-        }
+      if (prev && tol > 0) {
+        const had = looks = Math.min(left, LOOKS_STEP, pool ? pool.left : Infinity);
+        ranOut = false;
+        if (jump(ps, prev, s, p, HALVINGS)) cur = null;
+        else if (ranOut) short++;
+        left -= had - looks;
+        if (pool) pool.left -= had - looks;
       }
       if (!cur) { cur = []; lines.push(cur); }
       cur.push(p); prev = p; ps = s;
     }
-    return { lines: lines.filter((ln) => ln.length > 1), good, bad };
+    if (pool && tol > 0 && left < 2) pool.spent++;
+    return { lines: lines.filter((ln) => ln.length > 1), good, bad, short };
   }
   // A curve: f(t) gives [x, y, z], or nothing where it has no value.
-  function sampleCurve(f, t0, t1, n, far) { return follow(f, t0, t1, n, far || 0); }
+  function sampleCurve(f, t0, t1, n, box) { return follow(f, t0, t1, n, box || 0); }
   // A surface: f(u, v) gives [x, y, z]. It comes back as a mesh: nv + 1 lines along u and nu + 1 lines along v,
   // each followed in `sub` steps per cell. `coarse` lists the lines to keep when only every other one is drawn.
-  function sampleSurface(f, u0, u1, nu, v0, v1, nv, sub, far) {
-    const lines = [], coarse = []; let good = 0, bad = 0;
-    const take = (r, keep) => { r.lines.forEach((ln) => { if (keep) coarse.push(lines.length); lines.push(ln); }); good += r.good; bad += r.bad; };
-    for (let j = 0; j <= nv; j++) { const v = j === nv ? v1 : v0 + (v1 - v0) * j / nv; take(follow((u) => f(u, v), u0, u1, nu * sub, far || 0), j % 2 === 0); }
-    for (let i = 0; i <= nu; i++) { const u = i === nu ? u1 : u0 + (u1 - u0) * i / nu; take(follow((v) => f(u, v), v0, v1, nv * sub, far || 0), i % 2 === 0); }
-    return { lines, coarse, good, bad };
+  // All its lines share one pool of closer looks, LOOKS_MESH for each step of the mesh and first come, first served. That
+  // is enough for a jump on every step, or for some two hundred and fifty cusps. And once SPENT_LINES of its lines have
+  // each used up a whole line's share (LOOKS a step), the surface is too quick to follow and the rest of it is not
+  // looked at: the looks would be spent for nothing, as many again on every line. So a surface too quick to follow
+  // costs about half of what the dearest curve does, where each line having a curve's share to itself came to four times.
+  // `short` counts the steps, on any line, that were joined as they stood because the looks ran out.
+  function sampleSurface(f, u0, u1, nu, v0, v1, nv, sub, box) {
+    const lines = [], coarse = []; let good = 0, bad = 0, short = 0;
+    const pool = { left: LOOKS_MESH * sub * (nu * (nv + 1) + nv * (nu + 1)), spent: 0 };
+    const take = (r, keep) => {
+      r.lines.forEach((ln) => { if (keep) coarse.push(lines.length); lines.push(ln); }); good += r.good; bad += r.bad; short += r.short;
+      if (pool.spent >= SPENT_LINES) pool.left = 0;
+    };
+    for (let j = 0; j <= nv; j++) { const v = j === nv ? v1 : v0 + (v1 - v0) * j / nv; take(follow((u, look) => f(u, v, look), u0, u1, nu * sub, box || 0, pool), j % 2 === 0); }
+    for (let i = 0; i <= nu; i++) { const u = i === nu ? u1 : u0 + (u1 - u0) * i / nu; take(follow((v, look) => f(u, v, look), v0, v1, nv * sub, box || 0, pool), i % 2 === 0); }
+    return { lines, coarse, good, bad, short };
   }
 
   /* ---------- the view ---------- */
@@ -2233,10 +2305,17 @@ function load() {
 }
 let st;
 try { st = load(); } catch (e) { st = defaults(); }   // whatever was saved, the page starts
-let saveT = 0;
-const saveNow = () => { try { localStorage.setItem(LS, JSON.stringify(st)); } catch (e) { /* storage unavailable or full: the page still works */ } };
+let saveT = 0;                            // not 0 while a change is waiting to be saved
+const saveNow = () => { clearTimeout(saveT); saveT = 0; try { localStorage.setItem(LS, JSON.stringify(st)); } catch (e) { /* storage unavailable or full: the page still works */ } };
 const save = () => { clearTimeout(saveT); saveT = setTimeout(saveNow, 200); };
-window.addEventListener('pagehide', () => { clearTimeout(saveT); saveNow(); });
+// A change made just before the page is left or put away is kept too. A phone that puts the tab away may never run a timer
+// in it again, so a change still waiting is saved at once, both when the page is left and when it is hidden. FIRST holds
+// what has to be finished before that (a view still turning). A page with nothing waiting writes nothing, so a tab that was
+// only looked at never saves over the newer work of another tab.
+const FIRST = [];
+const leave = () => { for (const fn of FIRST) fn(); if (saveT) saveNow(); };
+window.addEventListener('pagehide', leave);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') leave(); });
 const frame = () => ({ sys: st.sys, naming: st.naming, updown: st.updown, deg: st.deg });
 
 /* ---------- styles: one colour and one dash pattern per line, one marker per point ---------- */
@@ -2587,12 +2666,16 @@ function compute(it, L) {
   // A field that holds more than it may is never cut short, and never read: a cut formula can still be a formula.
   ITEM_KEYS[it.kind].forEach((k) => { if (it[k].length > MAX_TEXT) errs[k] = `That is ${it[k].length} characters, and this field takes ${MAX_TEXT} at most. Shorten it.`; });
   const bad = (k, r) => { errs[k] = r.err; if (r.at) at[k] = r.at; };
-  const where = (inside, total, undef) => {
+  // joined: how many pieces of line there were to draw before the box cut them
+  // short: how many steps were drawn as they stood, because there were no closer looks left to tell a jump from a bend
+  const where = (inside, total, undef, joined, short) => {
     const n = [];
     if (total === 0) return 'It has no value anywhere in this range, so there is nothing to draw.';
     if (undef) n.push('It has no value in part of this range and is left out there.');
     if (inside === 0) n.push('All of it lies outside the box, so nothing is drawn. Make the box bigger in Step 1 to see it.');
+    else if (!joined && !undef) n.push('It jumps between every two values it was followed at, so there is no line to draw. Try a shorter range.');
     else if (inside < total) n.push('Part of it lies outside the box and is cut off at the walls.');
+    if (short && inside > 0 && joined) n.push('It changes too fast to follow closely in this range, so a line may be drawn across a jump. Try a shorter range.');
     return n.join(' ');
   };
   if (it.kind === 'point') {
@@ -2613,9 +2696,10 @@ function compute(it, L) {
     const [t0, t1] = span('t0', 't1', 't');
     if (Object.keys(errs).length) return out;
     const at = (t) => [fs[0](t), fs[1](t), fs[2](t)];
-    const fn = (t) => { const p = G3.toXYZ(fr.sys, fr, at(t)); if (G3.finite(p)) { total++; if (G3.inBox(p, L)) inside++; } return p; };
+    // look: a closer look between two of the places the curve is followed at, which is not counted as one of them
+    const fn = (t, look) => { const p = G3.toXYZ(fr.sys, fr, at(t)); if (!look && G3.finite(p)) { total++; if (G3.inBox(p, L)) inside++; } return p; };
     const res = G3.sampleCurve(fn, t0, t1, CURVE_STEPS, L);
-    out.lines = G3.clipLines(res.lines, L); out.note = where(inside, total, res.bad > 0);
+    out.lines = G3.clipLines(res.lines, L); out.note = where(inside, total, res.bad > 0, res.lines.length, res.short);
     out.table = { head: ['t'].concat(S.map((s) => s.sym + (s.angle && fr.deg ? ' (°)' : '')), ['x', 'y', 'z']), rows: [] };
     for (let k = 0; k <= 8; k++) { const t = t0 + (t1 - t0) * k / 8, c = at(t), p = G3.toXYZ(fr.sys, fr, c); out.table.rows.push([t].concat(c, p)); }
     out.echo = S.map((s, k) => `${s.sym} = ${it['f' + k].trim()}`).join(', ') + `, for t from ${it.t0.trim()} to ${it.t1.trim()}`;
@@ -2628,12 +2712,12 @@ function compute(it, L) {
   const [a0, a1] = span('a0', 'a1', sa.sym), [b0, b1] = span('b0', 'b1', sb.sym);
   if (Object.keys(errs).length) return out;
   const coords = (u, v) => { const c = [0, 0, 0]; c[ia] = u; c[ib] = v; c[it.subj] = r.fn(u, v); return c; };
-  const fn = (u, v) => { const p = G3.toXYZ(fr.sys, fr, coords(u, v)); if (G3.finite(p)) { total++; if (G3.inBox(p, L)) inside++; } return p; };
+  const fn = (u, v, look) => { const p = G3.toXYZ(fr.sys, fr, coords(u, v)); if (!look && G3.finite(p)) { total++; if (G3.inBox(p, L)) inside++; } return p; };
   const res = G3.sampleSurface(fn, a0, a1, MESH, b0, b1, MESH, MESH_SUB, L);
   // clip each line on its own, so the every-other-line list for the coarse view still points at the right lines
   const keep = new Set(res.coarse); out.lines = []; out.coarse = [];
   res.lines.forEach((ln, k) => G3.clipLines([ln], L).forEach((piece) => { if (keep.has(k)) out.coarse.push(out.lines.length); out.lines.push(piece); }));
-  out.note = where(inside, total, res.bad > 0);
+  out.note = where(inside, total, res.bad > 0, res.lines.length, res.short);
   out.table = { head: [sa.sym + (sa.angle && fr.deg ? ' (°)' : ''), sb.sym + (sb.angle && fr.deg ? ' (°)' : ''), sub.sym + (sub.angle && fr.deg ? ' (°)' : ''), 'x', 'y', 'z'], rows: [] };
   for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) { const u = a0 + (a1 - a0) * i / 4, v = b0 + (b1 - b0) * j / 4, c = coords(u, v); out.table.rows.push([u, v, c[it.subj]].concat(G3.toXYZ(fr.sys, fr, c))); }
   out.echo = `${sub.sym} = ${it.f.trim()}, for ${sa.sym} from ${it.a0.trim()} to ${it.a1.trim()} and ${sb.sym} from ${it.b0.trim()} to ${it.b1.trim()}`;
@@ -2895,6 +2979,7 @@ let glide = 0;
 let glideTo = null;
 const stopGlide = () => { if (glide) { cancelAnimationFrame(glide); glide = 0; glideTo = null; } };                 // a drag or an arrow key takes over where the picture is
 const endGlide = () => { if (glide && glideTo) { const g = glideTo; stopGlide(); view.az = g[0]; view.el = g[1]; view.zoom = g[2]; } };   // a zoom lets the turn finish first
+FIRST.push(() => { if (glide) { endGlide(); draw(); save(); } });   // left while the view was still turning: it is saved where it was going
 // The view buttons glide to their place so you can see which way the picture turned; with reduced motion they jump.
 function lookFrom(az, el, zoom) {
   stopGlide();
@@ -2927,7 +3012,12 @@ window.addEventListener('resize', roomForPin);
 // the view changes height without the window changing: its buttons take two rows until the fonts arrive on a narrow screen
 if ('ResizeObserver' in window) new ResizeObserver(roomForPin).observe($('g3-view'));
 const ptrs = new Map(); let pinch = 0;
+// A press that moves nothing saves nothing: a tab that was only pressed on must not save over another tab's newer work.
+// held: the view as the first finger or the button came down ('' when that stopped a turn half way, which is a change).
+const viewNow = () => `${view.az},${view.el},${view.zoom}`;
+let held = '';
 cv.addEventListener('pointerdown', (e) => {
+  if (!ptrs.size) held = glide ? '' : viewNow();
   stopGlide();
   ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
   try { cv.setPointerCapture(e.pointerId); } catch (err) { /* an old pointer: nothing to hold */ }
@@ -2946,7 +3036,7 @@ cv.addEventListener('pointermove', (e) => {
 });
 ['pointerup', 'pointercancel'].forEach((t) => cv.addEventListener(t, (e) => {
   ptrs.delete(e.pointerId); pinch = 0;
-  if (!ptrs.size) { dragging = false; draw(); save(); }
+  if (!ptrs.size) { dragging = false; draw(); if (viewNow() !== held) save(); }
 }));
 cv.addEventListener('wheel', (e) => {
   if (document.activeElement !== cv) return;            // only once the view has been clicked, so the page still scrolls past it
@@ -2960,6 +3050,7 @@ cv.addEventListener('keydown', (e) => {
   if (e.key === '+' || e.key === '=') { e.preventDefault(); zoomBy(1.15); }
   else if (e.key === '-' || e.key === '_' || e.key === '−') { e.preventDefault(); zoomBy(1 / 1.15); }
 });
+FIRST.push(() => { if (dragging && viewNow() !== held) save(); });  // left in the middle of a drag: the view is saved as it is
 if ('ResizeObserver' in window) new ResizeObserver(() => draw()).observe(cv); else window.addEventListener('resize', draw);
 if (window.matchMedia) {
   const mq = matchMedia('(prefers-color-scheme: dark)'), again = () => { readColours(); draw(); };
@@ -3012,6 +3103,21 @@ $('g3-ask').addEventListener('keydown', (e) => { if (e.key === 'Escape') { $('g3
 /* ---------- start ---------- */
 $('g3-fhelp').innerHTML = FX.help;
 readColours(); setPin(st.pin); fillStep1(); renderPoint(); renderItems(); refresh();
+// After Back, or in a tab that loads this page again, the browser can put the choices, the tick boxes and the sliders back
+// as that tab last had them. It does that once this script has run, and sends no event. What it puts back can be older
+// than the saved work (a visit further back in the history), or be all there is (nothing could be saved), while the words
+// and the picture follow the page's own settings. So each time the page is shown, every such control is set from those
+// settings again. (The text boxes ask the browser not to refill them.) Nothing is drawn again: only the controls move.
+window.addEventListener('pageshow', () => {
+  fillStep1(); syncSliders();
+  st.on.forEach((on, i) => { const el = $('g3-on' + i); if (el) el.checked = on; });
+  $('g3-cross').checked = st.cross;
+  st.items.forEach((it, i) => {
+    const show = document.querySelector(`.g3-item[data-i="${i}"] input[data-k="show"]`), subj = $(fid(i, 'subj'));
+    if (show) show.checked = it.show;
+    if (subj) subj.value = String(it.subj);
+  });
+});
 })();
 // The Grids penguin: the same drawing, script and CSS in every Grids page. Pressed, it says its next line for that page.
 (function(){

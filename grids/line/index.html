@@ -1039,9 +1039,11 @@ const WIN = { // the stretch of ruler A that figure 6 shows, and how far the poi
 };
 const COUNT_MAX = 9999, ZERO_MAX = 1000, UNIT_MIN = 0.01, UNIT_MAX = 100;
 const S = Object.assign({}, DEF);
-(function load() {
+let kept = null; // the saved work as this page last read it or wrote it: its text, or null for none
+function load() {
   let o = null;
-  try { o = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { o = null; }
+  Object.assign(S, DEF);
+  try { kept = localStorage.getItem(KEY); o = JSON.parse(kept || 'null'); } catch (e) { o = null; }
   if (!o || typeof o !== 'object') return;
   const num = (k, lo, hi) => { if (typeof o[k] === 'number' && Number.isFinite(o[k]) && o[k] >= lo && o[k] <= hi) S[k] = o[k]; };
   const whole = (k, lo, hi) => { if (Number.isInteger(o[k]) && o[k] >= lo && o[k] <= hi) S[k] = o[k]; };
@@ -1057,9 +1059,10 @@ const S = Object.assign({}, DEF);
   if (typeof o.flip === 'boolean') S.flip = o.flip;
   num('p', WIN[S.win].lo, WIN[S.win].hi);
   S.p = GL.clamp(S.p, WIN[S.win].lo, WIN[S.win].hi);
-})();
+}
+load();
 let saveTimer = 0;
-function flush() { clearTimeout(saveTimer); saveTimer = 0; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* storage is off: nothing is kept */ } }
+function flush() { clearTimeout(saveTimer); saveTimer = 0; const s = JSON.stringify(S); try { localStorage.setItem(KEY, s); kept = s; } catch (e) { /* storage is off: nothing is kept */ } }
 function save() { clearTimeout(saveTimer); saveTimer = setTimeout(flush, 300); }
 // A change made just before the page is left or put away is kept too. A number still being typed in a box is read first (FIRST holds
 // what each box does for that), so that it is kept with the rest.
@@ -1067,6 +1070,24 @@ const FIRST = [];
 const leave = () => { for (const fn of FIRST) fn(); if (saveTimer) flush(); };
 window.addEventListener('pagehide', leave);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') leave(); });
+// After Back, or in a tab that loads this page again, the browser can put the choices and the tick box back as that tab last had them,
+// which can be older than what has been saved since. It does that once this script has run, and sends no event. What was saved wins:
+// each of them is set from it now, and again each time the page is shown. (The two number boxes ask the browser not to refill them.)
+const CHOICES = [];
+const choice = (fn) => { CHOICES.push(fn); fn(); };
+// Back can also bring the page back whole, just as it was left, without loading it. Its work is then as old as that visit, and the
+// next change would save it over anything saved since, here or in another tab. So when what is saved is no longer what this page last
+// read or wrote, the page starts again from what is saved (AGAIN holds what each part does for that). It loads nothing to do so,
+// so it works with no signal. Everything of its own was saved when it was left.
+const AGAIN = [];
+window.addEventListener('pageshow', (ev) => {
+  if (ev.persisted) {
+    let now = kept;
+    try { now = localStorage.getItem(KEY); } catch (e) { /* storage is off: there is nothing newer to show */ }
+    if (now !== kept) { clearTimeout(saveTimer); saveTimer = 0; load(); for (const fn of AGAIN) fn(); for (const F of FIGS) F.render(); }
+  }
+  for (const fn of CHOICES) fn();
+});
 
 /* ---------- drawing ---------- */
 // One drawn line's marks and labels. o: x0, x1 (its ends), y, X (number -> x), ticks, ends (numbers always labelled),
@@ -1251,7 +1272,7 @@ function addHandle(F, o) {
     setText($('gl-say2'), `Both markers are at ${fc(v)}. On the even line that is ${pct(ev.pos(v))} of the way from 0 to ${fc(top)}. On the logarithmic line it is ${pct(lg.pos(v))} of the way from 1 to ${fc(top)}: ${GL.side(len, 3)}${plural(f(len, 3), 'step', 'steps')} of ×${S.base} from 1.`);
   };
   for (const id of ['gl-base-10', 'gl-base-2']) {
-    $(id).checked = +$(id).value === S.base;
+    choice(() => { $(id).checked = +$(id).value === S.base; });
     $(id).addEventListener('change', () => { if ($(id).checked) { S.base = +$(id).value; F.render(); save(); } });
   }
 })();
@@ -1397,7 +1418,7 @@ function addHandle(F, o) {
   $('gl-c-turn').addEventListener('click', () => { set(S.count + S.turn); say(); });
   $('gl-c-zero').addEventListener('click', () => { set(0); say(); });
   for (const id of ['gl-turn-12', 'gl-turn-360']) {
-    $(id).checked = +$(id).value === S.turn;
+    choice(() => { $(id).checked = +$(id).value === S.turn; });
     $(id).addEventListener('change', () => {
       if (!$(id).checked) return;
       const was = S.turn; S.turn = +$(id).value;
@@ -1409,7 +1430,7 @@ function addHandle(F, o) {
       labels(); F.render(); save();
     });
   }
-  labels();
+  labels(); AGAIN.push(labels, () => setText($('gl-live5'), '')); // nothing has been pressed yet in the work that is shown again
 })();
 
 /* ---------- 6. two rulers along one line ---------- */
@@ -1524,7 +1545,8 @@ function addHandle(F, o) {
   preset('gl-r-cf', { win: 'cf', zero: -160 / 9, unit: 5 / 9, flip: false, p: 37 });
   preset('gl-r-ck', { win: 'ck', zero: -273.15, unit: 1, flip: false, p: 100 });
   preset('gl-r-plain', { win: 'plain', zero: DEF.zero, unit: DEF.unit, flip: false, p: DEF.p });
-  fill(); jumps();
+  fill(); jumps(); AGAIN.push(fill, jumps);
+  choice(() => { fl.checked = S.flip; });
 })();
 
 /* ---------- lay every figure out at the width it has, and again when that changes ---------- */

@@ -59,6 +59,21 @@ Make puzzles *slightly* more accessible: take the tedium out, never hand solvers
   from a cache, and like the lessons the pages never mention a specific cache. The tools share one
   notepad in `localStorage` (key `aft.polytopes.notes`); its markup, script and CSS are the same in
   every tool, so keep every copy identical.
+- **Grids** (`grids/`): a short course in five pages, listed on the folder page in reading order, never
+  alphabetically: `line/` (lesson), `plane/` (graph paper for six flat coordinate grids), `space/`
+  (Cartesian, cylindrical and spherical coordinates), `curved-surfaces/` (lesson) and `globe/`. All are
+  general mathematics and, like the lessons, never mention a specific cache or a real place.
+  **Grids on a Globe** turns a position from one way of writing it into another, but only as the solver
+  sets it up: both grids start as plain latitude and longitude, every setting is one plain property the
+  solver chooses, and there are no presets, no named conventions to pick from, no guessing which grid a
+  position is in and no judging whether a result is right. Its one example is deliberately unlike any
+  common convention. Understanding the two grids is the solver's part; the page only does the arithmetic
+  and shows its working. No other page in the folder takes a position on the Earth.
+  The folder's mascot is one penguin, pressed for a line about that page's subject; its drawing, script
+  and CSS (`pages/gridpenguin.*` in the source repo), with the strip of links to the five pages, are the
+  same in every page, so keep every copy identical (`gridpenguintest.js` there checks it). It stays a penguin: no bears and no Arctic theme.
+  Grids on a Plane and Grids in Space share `pages/grids.core.js` (the formula reader, the flat
+  coordinate systems and the samplers); keep both copies identical.
 - **Ruminate** (`ruminate/`) opens any file the solver gives it, on their own device; nothing is
   uploaded. It shows each file's normal views (sound and video play in the browser's own player)
   plus its text and bytes, an "Open as…" menu to try any view, and a Structure view that labels

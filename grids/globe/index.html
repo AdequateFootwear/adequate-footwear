@@ -1487,6 +1487,9 @@ const GGLOBE = (() => {
     drawGlobe(); describeSoon();
   }
   $('#gg-pos').addEventListener('input', (e) => { st.pos = e.target.value; later(); save(); });
+  // Tab moves the focus by how Copy is at that instant, on or off. So Tab works out what was typed first, before the
+  // focus moves: it lands on Copy when there is a result, and never on a Copy that is then switched off under it.
+  $('#gg-pos').addEventListener('keydown', (e) => { if (e.key === 'Tab') settle(); });
   let copyT = 0, starts = 0;   // starts: how many times the page has started again from saved work (see again)
   $('#gg-copy').addEventListener('click', () => {
     settle();

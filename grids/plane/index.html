@@ -921,7 +921,7 @@ y = a sin σ / (cosh τ − cos σ)
 (function(){
 'use strict';
 
-/* ---------- Grids: the pure parts of Grids on a Plane, shared with Grids in Space (no page access), tested on their own by gridstest.js ---------- */
+/* ---------- Grids: the pure parts of Grids on a Plane, shared with Grids in Space (no page access), tested on their own ---------- */
 /* Four jobs, all on the flat plane and all in plain numbers:
      1. read a typed formula or equation into a function                     compile, compileEquation
      2. six ways to name a point with two numbers, each with both directions systems, system, toXY, fromXY
@@ -1002,6 +1002,10 @@ function gridsCore() {
   const NUM = /(\d+\.?\d*|\.\d+)(?:[eE]([+\-−–]?)(\d+))?/y;
   const LETTER = /[A-Za-z_\u00B5\u00C0-\u024F\u0370-\u03FF]/;
   const COMMA = 'A comma only belongs between the values of a function, as in atan2(1, 2). For a decimal, use a point.';
+  /* How far brackets, signs and powers may go inside one another: a bracket in a bracket, a sign in front of a sign, a
+     power of a power, in any mix. It is far more than any sum needs, and text that goes further is refused. */
+  const DEEPEST = 200;
+  const TOO_DEEP = `There are more than ${DEEPEST} brackets, signs or powers inside one another here, which is too many to read.`;
   const oops = (pos, end, message) => { throw { parse: true, pos, end, message }; };
 
   function funcs(deg) {
@@ -1056,14 +1060,21 @@ function gridsCore() {
     return out;
   }
 
-  /* Recursive descent straight into closures: each piece becomes a function of the variable values. */
+  /* One rule for each kind of piece, tightest last, each reading its own part of the text and calling the others for the
+     parts inside it, straight into closures: each piece becomes a function of the variable values.
+     The reader calls itself for what is inside each bracket (a function's too), behind each sign in front and above
+     each power, and in no other way: a row of things added or multiplied is read in a loop. `depth` counts how far in
+     it is, and `down` refuses the bracket, sign or power that would take it further than DEEPEST, marking it. So
+     however long the text, the reading goes no more than a few calls deep for each of DEEPEST levels. (The function
+     it makes calls itself once more for each thing in a row, so a row is worked out as many calls deep as it is long.) */
   function parse(toks, endPos, fns, used, eg) { // eg: a name or number to show inside a function's brackets, as in sin(x)
-    let k = 0;
+    let k = 0, depth = 0;
     const q = (t) => '‘' + t.text + '’';
     const isOp = (v) => k < toks.length && toks[k].t === 'op' && toks[k].v === v;
     const fail = (t, message) => oops(t.pos, t.end, message);
     const need = (after) => { if (k >= toks.length) oops(endPos, endPos, `Something is missing after ${q(after)}.`); };
     const open = (t) => fail(t, 'This bracket is never closed.');
+    const down = (t) => { if (++depth > DEEPEST) fail(t, TOO_DEEP); };
     function stray(i) { // a token where a number, name or bracket should start
       const t = toks[i], prev = toks[i - 1];
       if (t.t === 'op' && t.v === ',' && !(prev && prev.t === 'op' && prev.v !== ')' && prev.v !== '²' && prev.v !== '³')) fail(t, COMMA);
@@ -1077,6 +1088,7 @@ function gridsCore() {
       if (k < toks.length && toks[k].t === 'num' && toks[k].pos === t.end) fail({ pos: t.pos, end: toks[k].end }, `I don’t know the name ‘${t.text}${toks[k].text}’. The name is ${name}, with brackets straight after it, as in ${shown}.`);
       if (!isOp('(')) fail(t, `${name} needs brackets straight after it, as in ${shown}.`);
       const o = toks[k++];
+      down(o);
       if (!isOp(')')) for (;;) {
         if (k >= toks.length) open(o);
         args.push(expr());
@@ -1086,6 +1098,7 @@ function gridsCore() {
         stray(k);
       }
       const n = args.length, all = { pos: t.pos, end: toks[k++].end };
+      depth--;
       if (want ? n !== want : n < 1) fail(all, want ? `${name} takes ${want === 1 ? 'one value' : 'two values'}, as in ${shown}, but it has ${n === 0 ? 'none' : n === 1 ? 'one' : n} here.` : `${name} needs at least one value, as in ${shown}.`);
       const a = args[0], b = args[1];
       return n === 1 ? (env) => fn(a(env)) : n === 2 ? (env) => fn(a(env), b(env)) : (env) => fn.apply(null, args.map((g) => g(env)));
@@ -1098,12 +1111,13 @@ function gridsCore() {
       else if (t.t === 'var') { const id = t.v; used.add(id); f = (env) => +env[id]; }
       else if (t.t === 'fn') f = call(t);
       else if (t.v === '(') {
+        down(t);
         if (isOp(')')) fail({ pos: t.pos, end: toks[k].end }, 'These brackets are empty.');
         if (k >= toks.length) open(t);
         f = expr();
         if (k >= toks.length) open(t);
         if (!isOp(')')) stray(k);
-        k++;
+        k++; depth--;
       } else stray(k - 1);
       while (isOp('²') || isOp('³')) { const p = toks[k++].v === '²' ? 2 : 3, g = f; f = (env) => Math.pow(g(env), p); }
       return f;
@@ -1111,14 +1125,16 @@ function gridsCore() {
     function power() {
       const base = primary();
       if (!isOp('^')) return base;
-      need(toks[k++]);
+      const op = toks[k++]; need(op); down(op);
       const ex = exponent();
+      depth--;
       return (env) => Math.pow(base(env), ex(env));
     }
     function exponent() { // a power may carry its own sign: 2^-x
       if (!isOp('-') && !isOp('+')) return power();
-      const op = toks[k++]; need(op);
+      const op = toks[k++]; need(op); down(op);
       const a = exponent();
+      depth--;
       return op.v === '-' ? (env) => -a(env) : a;
     }
     function implicit() { // 2x, 2(x+1), (x+1)(x-1), 3sin(x), x y
@@ -1132,8 +1148,9 @@ function gridsCore() {
     }
     function unary() {
       if (!isOp('-') && !isOp('+')) return implicit();
-      const op = toks[k++]; need(op);
+      const op = toks[k++]; need(op); down(op);
       const a = unary();
+      depth--;
       return op.v === '-' ? (env) => -a(env) : a;
     }
     function term() {
@@ -1335,7 +1352,8 @@ function gridsCore() {
     const px = view.widthPx > 0 ? view.widthPx : 600, py = view.heightPx > 0 ? view.heightPx : 600;
     return { x0: view.xmin - w * pad, x1: view.xmax + w * pad, y0: view.ymin - h * pad, y1: view.ymax + h * pad, sx: px / w, sy: py / h };
   }
-  /* Cut polylines to the box (each segment by Liang–Barsky), then drop points closer than 0.35 px to the one before. */
+  /* Cut polylines to the box, piece by piece: of each straight piece, the stretch from where it comes into the box to where
+     it leaves is kept. Then drop points closer than 0.35 px to the one before. */
   function clipTo(lines, R) {
     const out = [], lerp = (A, B, t) => [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t];
     for (const L of lines) {
@@ -1356,7 +1374,9 @@ function gridsCore() {
     return out.filter((L) => L.length > 1);
   }
 
-  /* Drop the points a polyline does not need: what is left stays within tol pixels of the original (Douglas–Peucker). */
+  /* Drop the points a polyline does not need. Between two points that are kept, the one furthest from the straight line
+     joining them is kept too if it is more than tol pixels off it, and so on between each pair: what is left stays
+     within tol pixels of the original. */
   function simplify(L, R, tol) {
     const keep = new Uint8Array(L.length), stack = [[0, L.length - 1]];
     keep[0] = keep[L.length - 1] = 1;
@@ -1565,8 +1585,9 @@ function gridsCore() {
      short (24 px) and two test points inside it sit where a straight piece would put them: one test point alone can
      be fooled by a jump with a point exactly on it. Where f has no value the line stops at the edge of where it has
      one (edge, below).
-     Two of the first samples that land on the same spot get one look between them, so a curve that comes round to the
-     same place at every sample (a circle gone round a whole number of times per step) is not taken for a dot.
+     A first piece no longer than a pixel gets one look inside it, and is joined as it is only if that look lies within
+     2 px of its start, so a curve that comes round to the same place at every sample (a circle gone round a whole
+     number of times per step) is not taken for a dot.
      A piece with both ends off the same side of the view is not drawn, and is left unlooked-at only once it is short
      next to how far off its ends are: a longer one could dip into the view and out again between them (a parabola
      whose lowest point falls between two samples of a very long range), so it is halved like any other.
@@ -1603,7 +1624,7 @@ function gridsCore() {
      - A sharp turn in the line drawn that looks like a point and not a round turn, going by the places already in
        the line, has its furthest point sought (seek, below), and the looks taken go into the line. A smooth line,
        a corner of a staircase and a line with no sharp turn are left exactly as they were, at no cost in looks,
-       or one look where the turn is next to the end of a line.
+       or one look at each end of a line that the turn is next to.
        If a look lies a long way below places on both sides of it, the curve goes somewhere else in there (two
        asymptotes close together, say) and the turn is no point: the looks are left out. They are left out too
        when the best of them stands 2 px or more above an end with nothing of the curve climbing to it (a tread
@@ -1628,13 +1649,19 @@ function gridsCore() {
        open). A piece past its 14 halvings that is not getting shorter is left open without it when the looks run
        out;
      - where a gap was heading could not be told, or was too close to 2 px to call (it is then not joined). Not
-       where nothing in the view can be missing: both ends are off the same side of the view; or the side that
-       can't say has left the view (it runs away, on one side of an asymptote) or has no value at all (its end is a
-       value by itself, where the curve starts), and the other end is under 2 px from where its own side is
-       heading;
+       where nothing in the view can be missing: both ends are off the same side of the view; or the other end is
+       under 2 px from where its own side is heading, and the side that can't say either has left the view (it
+       runs away, on one side of an asymptote) or has no value at all (its end is a value by itself, where the
+       curve starts) while the side that can say has come to rest (the nearest of the values that said where it is
+       heading lies within half a pixel of that place) or has no numbers left. A side still closing on a value by
+       itself, as y = 3/ln(x) is at 0, starts short of it, and .cut says so;
      - the numbers ran out at the edge of where the curve exists while its end, in the view, was still moving;
-     - the looking for a point was stopped after 300 rounds, still more than a pixel above the ends it had closed
-       in on (within a pixel there is nothing more that a picture could show);
+     - the looking for a point was stopped after 300 rounds. For a point that may reach into the view from outside
+       it, always. For a point in the line drawn, only when the best look still stands more than a pixel above the
+       ends it had closed in on, or when more than 2 px looks to be still to come: what the last hundred rounds
+       gained, next to what the hundred before them gained, says how much is left (a needle such as
+       y = ln(abs(x))/10 at 0 gains the same at every round, and has no end). Within a pixel of the ends, with
+       under 2 px to come, there is nothing more that a picture could show;
      - a side of a jump, in the view, stops 2 px or more short of the place it is heading for, because the halvings
        or the numbers gave out before it got there;
      - the numbers ran out next to a point and where the two sides were heading could not be told (for a point
@@ -1658,8 +1685,10 @@ function gridsCore() {
        two sides not heading for one place and are left out, so each side stops short of the jump, and .cut is
        set.
      - A cusp flatter in its power than about 0.05 (a point where the curve rises like the twentieth root of the
-       distance) can be drawn a pixel or two short of its point without .cut, since the looking for a point stops
-       once both looks of a round come within 0.03 px of the best so far, or after 300 rounds within a pixel. A
+       distance) can be drawn a few pixels short of its point without .cut (up to about 5 px, for a power near
+       0.015), since the looking for a point stops once both looks of a round come within 0.03 px of the best so
+       far, or after 300 rounds within a pixel of the ends and with under 2 px looking to be still to come. With a
+       power of about 0.01 or less the point is a needle narrower than a first step, which can be missed (below). A
        point by itself with a power from 0.05 to 1 is drawn to within a pixel, or .cut is set, with one
        exception: a cusp on a slope, one side of which turns back within a pixel of the point, is read as the
        corner of a step and can be drawn up to 2 px short.
@@ -1672,6 +1701,17 @@ function gridsCore() {
        though only the last few pixels are missing: the start is never joined to a side that can't be shown to
        head for it. If the value by itself lies on the steep side's way to a place further on, the side is drawn
        to that value and can stop there, short of the place, without .cut.
+     - A curve that leaves its first value more slowly than any power, as y = 1/ln(x) does at 0, can start a few
+       pixels late without .cut (more when zoomed far in): where that value is not a first sample, the edge of
+       where the curve exists is closed in on only until a halving moves it by under a hundredth of a pixel, and
+       where the numbers have run out there is no more of the curve to be had.
+     - A curve that starts inside the view and has left it again by the nearest number the halving can reach, as
+       y = 10^15 x does when it starts at 0, is not drawn at all, without .cut: its far end is taken for one side
+       of an asymptote.
+     - A sharp point closer to an asymptote on one side only than about a hundredth of a first step can be drawn
+       without its tip, without .cut.
+     - A value all by itself right above or below a very sharp point can be joined to the point by a short line,
+       with .cut, or leave the point short of its tip without it.
      - A row of some hundreds of asymptotes in one picture costs about a hundred looks each, more where a first
        sample lands right on one, so about five hundred of them or more can use up the looks and set .cut. Where
        they lie closer together than the pixels, a sharp turn between two of them can be taken for a point that
@@ -1686,7 +1726,8 @@ function gridsCore() {
      - A long range can be marked with .cut though all of it in the view was drawn: a piece outside the view that
        was given up while still closing in is taken for something missing.
      - Where p is so large that neighbouring numbers are whole pixels apart, what is drawn is only as good as those
-       numbers; .cut is set where the line had to be given up, not where it is merely coarse. */
+       numbers; .cut is set where the line had to be given up, not where it is merely coarse.
+     - opts.steps has to be finite: with Infinity for it the first samples never end, and trace does not return. */
   function trace(f, p0, p1, view, opts) {
     const R = frame(view, 0.03), n = Math.max(16, Math.round((opts && opts.steps) || 2000)), MAXLEN = 24, JUMP = 2, DEEP = 30, SPARE = 2000, CALM = 0.005, FINE = 0.03, REACH = 75, WALK = 64;
     if (!R || !Number.isFinite(p0) || !Number.isFinite(p1) || p0 === p1) return [];
@@ -1705,7 +1746,7 @@ function gridsCore() {
     };
     /* are Q and M, the two test points of the piece from A to B, about as far apart along it as on a straight, evenly run piece
        (0.21 of its length, give or take half of that)? Two test points on one tread between two jumps are not. A cheap first
-       test before `moving`, and the only one where that is not asked; no check in gridstest.js fails without it. */
+       test before `moving`, and the only one where that is not asked. */
     const spaced = (Q, M, A, B, d) => Math.abs(((M[0] - Q[0]) * R.sx * (B[0] - A[0]) * R.sx + (M[1] - Q[1]) * R.sy * (B[1] - A[1]) * R.sy) / d - 0.21 * d) <= 0.105 * d;
     /* moving: one more look, a sixty-fourth of the piece beyond its test point Q. On a straight, evenly run piece the curve
        has moved on by a sixty-fourth of the piece's length there, give or take half of that. On a tread of a staircase it
@@ -1740,20 +1781,20 @@ function gridsCore() {
         if (k >= 13 && (gone || moved < 0.01)) break;
       }
       if (pe === pf) return;
-      const way = [[pf, F]];
+      const path = [[pf, F]];
       for (let w = 0.5; ; w /= 2) {
         const q = pe + (pf - pe) * w;
-        if (q === pe || q === way[way.length - 1][0]) break;
+        if (q === pe || q === path[path.length - 1][0]) break;
         if (budget <= 0) { cut = true; break; }
         const Q = f(q);
         budget--;
-        way.push([q, Q]);
+        path.push([q, Q]);
         if (fin(Q) && Math.hypot((Q[0] - E[0]) * R.sx, (Q[1] - E[1]) * R.sy) <= 1) break;
       }
-      way.push([pe, E]);
+      path.push([pe, E]);
       if (thin && !past(E)) cut = true;
-      if (back) way.reverse();
-      for (let i = 1; i < way.length; i++) piece(way[i - 1][0], way[i - 1][1], way[i][0], way[i][1], depth, NaN, 0, -1, -1);
+      if (back) path.reverse();
+      for (let i = 1; i < path.length; i++) piece(path[i - 1][0], path[i - 1][1], path[i][0], path[i][1], depth, NaN, 0, -1, -1);
     }
     /* heading: where the curve is heading as p closes in on `at` from one side, in pixels, worked out from four values
        at `step`, 4, 16 and 64 times `step` away. The difference between one value and the next shrinks by the same
@@ -1799,11 +1840,14 @@ function gridsCore() {
       const gap = (P, Q) => Math.hypot(Q[0] - P[0], Q[1] - P[1]);
       if (!L || !H) {
         /* Nothing is joined. Nothing in the view is missing either when both ends are off the same side of it; or when the
-           side that can't be told has left the view (it runs away, as on one side of an asymptote) or has no value at all
-           (its end is a value by itself, where the curve starts), and the other end is under JUMP from where its own
-           side is heading. Anything else can't be told, and .cut says so. */
+           other end is under JUMP from where its own side is heading, and the side that can't be told has left the view
+           (it runs away, as on one side of an asymptote), or has no value at all (its end is a value by itself, where
+           the curve starts) while the side that can be told has come to rest (the nearest of the values that said where
+           it is heading is within half a pixel of that place) or has no numbers left. A side that leaves a value by
+           itself more slowly than any power, as 3/ln(x) does at 0, is still closing on it when the halvings give out,
+           however near its end is to where the values say it is heading. Anything else can't be told, and .cut says so. */
         const T = L || H, E = L ? A : B;
-        if (!(past(A) & past(B)) && !(T && ((L ? H : L) === false || past(L ? B : A)) && gap([E[0] * R.sx, E[1] * R.sy], T) < JUMP)) cut = true;
+        if (!(past(A) & past(B)) && !(T && ((L ? H : L) === false ? gap(T.first, T) < 0.5 || Math.abs(pb - pa) < 8192 * grain(pa) : past(L ? B : A)) && gap([E[0] * R.sx, E[1] * R.sy], T) < JUMP)) cut = true;
         return;
       }
       /* An end and T, the place its side is heading for. own: the end is under JUMP from T, or no further from it than the
@@ -1901,10 +1945,10 @@ function gridsCore() {
          only, and the count stays. Any other half starts again from nothing: its ends are closing, or have yet to settle. */
       const gl = dl > dw + 0.5 ? grow + 1 : dr <= FINE ? grow : 0, gr = dr > dw + 0.5 ? grow + 1 : dl <= FINE ? grow : 0;
       if (off) { // -2: outside the view since before the halvings ran out; -3: gone outside since
-        const lost = ml === -2 || depth > 0 ? -2 : -3;
+        const gone = ml === -2 || depth > 0 ? -2 : -3;
         budget--;
         if (depth <= 0) spare--;
-        piece(pa, A, pm, M, depth - 1, d, gl, lost, -1); piece(pm, M, pb, B, depth - 1, d, gr, lost, -1);
+        piece(pa, A, pm, M, depth - 1, d, gl, gone, -1); piece(pm, M, pb, B, depth - 1, d, gr, gone, -1);
         return;
       }
       const Q = f(pa + (pb - pa) * 0.29);
@@ -1926,13 +1970,17 @@ function gridsCore() {
        Returns the looks taken, as [p, point], with: .at and .best, the best place and g there; .drop, how far g
        falls from there to the ends it stopped between, and .ends, the points at those ends; .thin, the numbers ran
        out; .met, the last two looks were within FINE px of the best; .low, it stopped beside what looks like a very sharp point; .step, how far apart to take the values that
-       say where each side is heading; .open, it ran out of looks before it could stop. */
+       say where each side is heading; .open, it ran out of looks, or of its 300 rounds, before it could stop; .more, when
+       the 300 rounds ran out: how much further g looks set to rise. The best g is noted after 100 and after 200 rounds,
+       and if the last hundred gained a share r of what the hundred before them gained, the hundreds still to come
+       would gain r, r², ... of the last: that sum, or Infinity where the gain is not shrinking. */
     function seek(pl, gl, pb, gb, pr, gr, g, reach, PL, PB, PR) {
       const looks = [];
       for (let k = 0; ; k++) {
         const ql = (pl + pb) / 2, qr = (pb + pr) / 2, left = ql !== pl && ql !== pb, right = qr !== pb && qr !== pr;
         if (!left && !right) { looks.thin = true; break; } // the numbers have run out on both sides: this is as near as there is
         if (budget < 2 || k >= 300) { looks.open = true; break; }
+        if (k === 100) looks.g1 = gb; else if (k === 200) looks.g2 = gb; // the best so far, a third and two thirds of the way through the rounds
         const QL = left ? f(ql) : null, QR = right ? f(qr) : null;
         budget -= 2;
         if ((left && !fin(QL)) || (right && !fin(QR))) break;
@@ -1957,6 +2005,10 @@ function gridsCore() {
         if (right) { pr = qr; gr = vr; PR = QR; }
       }
       looks.at = pb; looks.best = gb; looks.drop = Math.max(gb - gl, gb - gr); looks.ends = [PL, PR];
+      if (looks.open && looks.g2 !== undefined) { // what the last hundred rounds gained, next to the hundred before them, says how much is still to come
+        const G1 = looks.g2 - looks.g1, G2 = gb - looks.g2;
+        looks.more = G2 <= 0 ? 0 : G2 >= G1 ? Infinity : G2 * G2 / (G1 - G2);
+      }
       if (looks.thin || Math.abs(pr - pl) < 8192 * grain(pb)) { looks.thin = true; looks.low = false; looks.step = 65536 * Math.max(Math.abs(pr - pl) / 2, grain(pb)); }
       else if (looks.low) looks.step = 8 * Math.abs(pr - pl);
       return looks;
@@ -1988,7 +2040,10 @@ function gridsCore() {
                and it is in the view, the point of the curve is there, between two numbers, with nothing of the
                curve that can be worked out near it: the two straight pieces to it are drawn, and .cut says that
                this is rough. If where they are heading can't be told, .cut says so too, unless the one side that
-               can be told is heading for a place outside the view. */
+               can be told is heading for a place outside the view. (Both sides are always asked: the second can
+               say where it is heading when the first can't. No curve has been found yet in which the one side
+               that can be told is heading for a place inside the view, so nothing so far sets .cut by that
+               rule; it is kept for the curve that does.) */
             const step = way * looks.step, Lh = heading(looks.at, -step, S[2][1]), Hh = heading(looks.at, step, S[2][1]), Th = Lh || Hh;
             if (!Lh || !Hh) { if (!Th || away([Th[0] / R.sx, Th[1] / R.sy]) === 0) cut = true; } // (a side heading for a place outside the view brings no point into it)
             else if (Math.hypot(Lh[0] - Hh[0], Lh[1] - Hh[1]) <= 1 + 2 * (Lh.err + Hh.err)) {
@@ -2012,8 +2067,8 @@ function gridsCore() {
     }
     if (maybe || S.some((s) => s[3])) cut = true;
     /* The points of cusps. Where the line drawn turns by more than about 25 degrees, and the places already in it say
-       that this is a point and not a round turn (the test `shape` below, which costs no look, or one where the turn
-       is next to the end of a line, so that a smooth line is left exactly as it is), the furthest point that way is sought between the two places next to it, and
+       that this is a point and not a round turn (the test `shape` below, which costs no look, or one at each end of a
+       line that the turn is next to, so that a smooth line is left exactly as it is), the furthest point that way is sought between the two places next to it, and
        the looks taken are put into the line. */
     for (let li = 0; li < out.length && budget > 1; li++) {
       const L = out[li], P = outP[li];
@@ -2067,7 +2122,7 @@ function gridsCore() {
         let b = k + 1; // the best of the places already in the line
         for (let m = k + 2; m < j; m++) if (g(L[m]) > g(L[b])) b = m;
         const looks = seek(P[k], g(L[k]), P[b], g(L[b]), P[j], g(L[j]), g, false, L[k], L[b], L[j]);
-        if (looks.open && (budget < 2 || looks.drop > 1)) cut = true; // (stopped at 300 rounds within a pixel of the ends it had closed in on: nothing a picture could show is missing)
+        if (looks.open && (budget < 2 || looks.drop > 1 || looks.more > JUMP)) cut = true; // (stopped at 300 rounds within a pixel of the ends it had closed in on, with under JUMP still to come: nothing a picture could show is missing)
         let tip = null, one = true; // one: the two sides are heading for one place, as far as was asked
         if ((looks.thin && looks.drop > 1) || looks.low) {
           /* The numbers ran out with the line still a pixel or more from the last of them, or the looks stopped
@@ -2136,8 +2191,9 @@ function gridsCore() {
     return trace((t) => sys.toXY(spec.f0(t), spec.f1(t), o), +spec.from, +spec.to, view, opts);
   }
 
-  /* The curve where F(u, v) = 0, by marching squares: F is worked out at the corners of a mesh over the view (about 160
-     squares along the longer side), reading each corner's coordinates with fromXY. Where F changes sign along a mesh
+  /* The curve where F(u, v) = 0, found one mesh square at a time: F is worked out at the corners of a mesh over the view
+     (about 160 squares along the longer side), reading each corner's coordinates with fromXY, and each square whose
+     corners are not all on one side of 0 gets the short straight piece that crosses it. Where F changes sign along a mesh
      edge the crossing is closed in on by halving; if the two values either side do not shrink towards each other the
      change is a jump or an asymptote, not a crossing, and no line is drawn there. An F that only touches 0 without
      changing sign, such as (x − y)² = 0, leaves nothing to find, with one exception: the seams of the grid (below). */
@@ -2340,12 +2396,12 @@ function splitCommas(s) { // at commas that are not inside brackets
 }
 /* Points: pairs in brackets, (3, 45) (2, 120), with anything between them but spaces, commas and semicolons refused;
    or, with no brackets round the pairs, one pair to a line or between semicolons. */
-function pointsAs(s, inBrackets) {
-  const co = sysNow().coords;
+function parsePoints(text) {
+  const s = String(text).trim(), co = sysNow().coords;
   const how = `Type each point as two numbers in brackets with a comma between them, like (${co[0].angle ? '90' : '2'}, ${co[1].angle ? '45' : '3'}).`;
   if (!s) return { err: 'There are no points here yet. ' + how };
   let groups = [];
-  if (inBrackets) {
+  if (s[0] === '(' || s[0] === '[') {
     let depth = 0, start = 0, loose = '';
     for (let i = 0; i < s.length; i++) {
       const ch = s[i];
@@ -2370,17 +2426,6 @@ function pointsAs(s, inBrackets) {
     pts.push([a.v, b.v]); typed.push(`(${parts[0].trim()}, ${parts[1].trim()})`);
   }
   return { pts, typed };
-}
-/* Text that starts with a bracket is read the first way. If that can't be done it is tried the second way, since a pair's
-   first number can start with a bracket of its own, as in (1 + 1)*2, 3; and then with one pair of brackets round
-   everything taken off, as in ((2, 3)). When none of them can be done, what the first way found is what is said. */
-function parsePoints(text) {
-  const s = String(text).trim(), brk = s[0] === '(' || s[0] === '[', first = pointsAs(s, brk);
-  if (!first.err || !brk) return first;
-  const second = pointsAs(s, false);
-  if (!second.err) return second;
-  const third = /^[([]\s*[([]/.test(s) && /[)\]]$/.test(s) ? parsePoints(s.slice(1, -1)) : first;
-  return third.err ? first : third;
 }
 
 /* Read one item in the coordinates of the chosen grid. it.c holds what came of it: errs (by field), ok, held (the
@@ -3202,9 +3247,9 @@ function wire() {
   svg.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     if (!W) return;
-    catchUp();
+    const p = local(e); // the spot is taken first: reading what a key left waiting can bring up or take away a message above the graph, which moves the graph under the pointer
+    if (ptrs.size) catchUp(); // a single press reads nothing here (its click would go to whatever slid under the finger): a drag does, once it moves
     try { svg.setPointerCapture(e.pointerId); } catch (err) { /* the pointer is already gone */ }
-    const p = local(e);
     ptrs.set(e.pointerId, p);
     const v = viewNow();
     if (ptrs.size === 1) drag = { id: e.pointerId, x: p[0], y: p[1], cx: v.cx, cy: v.cy, moved: false };
@@ -3224,8 +3269,14 @@ function wire() {
       setView({ cx: pinch.at[0] - (mid[0] - W / 2) / ppu, cy: pinch.at[1] + (mid[1] - H / 2) / ppu, span }); // the spot between the fingers stays between them
       redraw(true);
     } else if (drag && drag.id === e.pointerId) {
-      const dx = p[0] - drag.x, dy = p[1] - drag.y;
+      let dx = p[0] - drag.x, dy = p[1] - drag.y;
       if (!drag.moved && Math.hypot(dx, dy) < 5) return;
+      if (!drag.moved && (optTimer || typing)) { // a key is still waiting: read it now, and go on from the view it gives, with the spot taken hold of kept under the pointer
+        catchUp();
+        const q = local(e), v = viewNow();
+        ptrs.set(e.pointerId, q);
+        drag.cx = v.cx; drag.cy = v.cy; dx = q[0] - drag.x; dy = q[1] - drag.y;
+      }
       drag.moved = true; svg.classList.add('gp-dragging');
       const ppu = Math.min(W, H) / viewNow().span;
       setView({ cx: drag.cx - dx / ppu, cy: drag.cy + dy / ppu, span: viewNow().span });
@@ -3256,8 +3307,9 @@ function wire() {
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) svg.addEventListener(type, lift);
   svg.addEventListener('wheel', (e) => { // only once the graph has been clicked (or with Ctrl, which is also a trackpad pinch), so the page still scrolls
     if (document.activeElement !== svg && !e.ctrlKey) return;
-    e.preventDefault(); catchUp();
-    const p = local(e);
+    e.preventDefault();
+    const p = local(e); // (taken before the reading, as for a press)
+    catchUp();
     zoomAt(p[0], p[1], Math.exp(G.clamp(e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0018), -0.5, 0.5)));
     redraw(true); save();
   }, { passive: false });

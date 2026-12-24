@@ -1456,8 +1456,11 @@ const GGLOBE = (() => {
   const PART = { read: 'Read', updown: 'Up and down', around: 'Around', write: 'Write' };
   let timer = 0, last = null, msgKey = '', workKey = '';
   const later = () => { clearTimeout(timer); timer = setTimeout(compute, 150); };
+  // A press that uses the result, the working or the mark on the ball first works out whatever was typed in the moment
+  // before it, as Swap does, so it never acts on the result from before the last key. With nothing waiting, it does nothing.
+  const settle = () => { if (timer) compute(); };
   function compute() {
-    clearTimeout(timer);
+    clearTimeout(timer); timer = 0;
     const pin = $('#gg-pos'), msg = $('#gg-pos-msg'), out = $('#gg-out');
     const blocked = KEYS.filter((k) => st[k].aZeroAt === 'offset' && zbad[k]).map((k) => `Grid ${LETTER[k]}’s zero line needs a number of degrees first, in ${STEP[k]}.`);
     const blank = !st.pos.trim();
@@ -1486,6 +1489,7 @@ const GGLOBE = (() => {
   $('#gg-pos').addEventListener('input', (e) => { st.pos = e.target.value; later(); save(); });
   let copyT = 0, starts = 0;   // starts: how many times the page has started again from saved work (see again)
   $('#gg-copy').addEventListener('click', () => {
+    settle();
     if (!last) return;
     // a copy that is answered only after the page has started again says nothing: the result it was about is gone
     const t = last.result, mine = starts, done = (ok) => { if (mine !== starts) return; setText($('#gg-copied'), ok ? 'Copied.' : 'Copying didn’t work here. Select the result and copy it by hand.'); clearTimeout(copyT); copyT = setTimeout(() => setText($('#gg-copied'), ''), 4000); };
@@ -1621,8 +1625,9 @@ const GGLOBE = (() => {
     if (h !== legendKey) { legendKey = h; $('#gg-legend').innerHTML = h; }
   }
   // The picture in words, kept up to date (a moment after the ball stops moving, so it is not read out at every step of a drag).
+  // While a key is still waiting to be worked out, the words wait with it: working it out asks for them again.
   let descT = 0;
-  const describeSoon = () => { clearTimeout(descT); descT = setTimeout(describeNow, 350); };
+  const describeSoon = () => { clearTimeout(descT); descT = setTimeout(() => { if (!timer) describeNow(); }, 350); };
   function describeNow() {
     clearTimeout(descT);
     const c = st[st.labels], g = LETTER[st.labels], view = G.view(vw.lat, vw.lon), la = Math.round(view.lat0), east = G.eastLooks(view);
@@ -1644,9 +1649,11 @@ const GGLOBE = (() => {
   let anim = 0;
   const clampLat = (x) => Math.max(-90, Math.min(90, x));
   function turnTo(lat, lon, glide) {
+    settle();
     cancelAnimationFrame(anim);
     lat = clampLat(lat);
     if (!glide || still()) { vw.lat = lat; vw.lon = G.wrap180(lon); drawGlobe(); describeSoon(); return; }
+    clearTimeout(descT);   // words still waiting would be written for a view the ball is only passing through; the glide's last step asks for them
     const lat0 = vw.lat, lon0 = vw.lon, dl = G.wrap180(lon - lon0), t0 = performance.now();
     const step = (now) => {
       const t = Math.min(1, (now - t0) / 380), e = t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t);
@@ -1664,11 +1671,12 @@ const GGLOBE = (() => {
   $('#gg-view-n').addEventListener('click', () => turnTo(90, vw.lon, true));
   $('#gg-view-s').addEventListener('click', () => turnTo(-90, vw.lon, true));
   $('#gg-view-side').addEventListener('click', () => turnTo(0, vw.lon, true));
-  $('#gg-view-pos').addEventListener('click', () => facePosition(true));
+  $('#gg-view-pos').addEventListener('click', () => { settle(); facePosition(true); });
   let drag = null;
   globe.addEventListener('pointerdown', (e) => {
     if (e.button) return;
-    cancelAnimationFrame(anim);
+    settle();
+    cancelAnimationFrame(anim); describeSoon();   // a glide stopped here never reaches its last step, so the words are asked for here
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, lat: vw.lat, lon: vw.lon, k: 180 / Math.max(100, svg.getBoundingClientRect().width * 200 / 276) };
     try { globe.setPointerCapture(e.pointerId); } catch (err) {}
     globe.classList.add('gg-dragging');
@@ -1700,7 +1708,7 @@ const GGLOBE = (() => {
   });
   const tickLabels = () => $$('input[name="gg-labels"]').forEach((el) => { el.checked = el.value === st.labels; });
   $$('input[name="gg-labels"]').forEach((el) => {
-    el.addEventListener('change', () => { if (el.checked) { st.labels = el.value; drawGlobe(); describeNow(); save(); } });
+    el.addEventListener('change', () => { if (el.checked) { st.labels = el.value; settle(); drawGlobe(); describeNow(); save(); } });
   });
 
   /* ---------- start, and starting again ---------- */

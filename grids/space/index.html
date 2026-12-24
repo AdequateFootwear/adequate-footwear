@@ -1529,7 +1529,7 @@ function gridsCore() {
 
   /* ================= 4. sampling ================= */
   /* trace: the curve f(p) -> [x, y] for p from p0 to p1, as polylines cut to the view.
-     It starts from evenly spaced values of p (opts.steps, 2,000 unless told otherwise) and looks closer between two
+     It starts from evenly spaced values of p (opts.steps, 2,000 unless told otherwise, and never fewer than 16) and looks closer between two
      neighbours whenever the piece between them is long or bent, halving up to 14 times. A piece is drawn only once it is
      short (24 px) and two test points inside it sit where a straight piece would put them: one test point alone can
      be fooled by a jump with a point exactly on it. Where f has no value the line stops at the edge of where it has
@@ -1542,10 +1542,13 @@ function gridsCore() {
 
      When the 14 halvings run out on a piece whose ends are still more than 2 px apart, the gap is one of three
      things, and how it has behaved says which:
-     - The ends run apart: the piece got longer, by half a pixel or more, at each of the last three halvings, and
-       both ends have left the view. That is the two sides of an asymptote, and the line breaks. While an end is
-       still in the view this is not enough (a point with a steeper side, or the steep side of a jump, grows the
-       same way for a while), and the halving goes on.
+     - The ends run apart: the piece got longer, by half a pixel or more, at three halvings, with none since at
+       which its ends closed in. (A halving that leaves all of the piece in one half, the other being 0.03 px or
+       less, is the same piece over again and is passed over.) With both ends out of the view, that is the two
+       sides of an asymptote. With one end out of the view and the curve standing still at the other, as it does
+       beside a jump (next), it is an asymptote on one side only, as y = min(1/x, 2) has at 0. Either way the line
+       breaks. An end still in the view and not standing still is not enough (a point with a steeper side, or the
+       steep side of a jump, grows the same way for a while), and the halving goes on.
      - The curve stands still on both sides: next to the piece, over a stretch at least as wide in p, it moves by
        under half a hundredth of the gap, and by under 0.03 px. That is a jump, and the line breaks. A jump stays
        the same size however closely it is looked at while the curve beside it comes to rest; the steep side of a
@@ -1560,14 +1563,16 @@ function gridsCore() {
        (heading and settle, below). Heading for one place, with each end its side's own last value or under 2 px
        from that place: a cusp, and the two ends are joined. Heading for one place, but an end is a value all by
        itself away from it: a jump to that value, and the line breaks. Heading for places 2 px or more apart: a
-       jump, and the line breaks.
+       jump, and the line breaks. A side that can't say where it is heading: the line breaks. (Where the numbers
+       give out during the first 14 halvings, a piece up to 24 px long is joined without asking.)
      So a jump of 2 px or more found by the halving is left open, and a jump under 2 px is joined. (During the
      first 14 halvings a piece is still drawn on its two test points alone: see what this can't do.)
 
      Three more things are done for the points of cusps:
      - A sharp turn in the line drawn that looks like a point and not a round turn, going by the places already in
        the line, has its furthest point sought (seek, below), and the looks taken go into the line. A smooth line,
-       a corner of a staircase and a line with no sharp turn are left exactly as they were, at no cost in looks.
+       a corner of a staircase and a line with no sharp turn are left exactly as they were, at no cost in looks,
+       or one look where the turn is next to the end of a line.
        If a look lies a long way below places on both sides of it, the curve goes somewhere else in there (two
        asymptotes close together, say) and the turn is no point: the looks are left out. They are left out too
        when the best of them stands 2 px or more above an end with nothing of the curve climbing to it (a tread
@@ -1582,18 +1587,29 @@ function gridsCore() {
        the looks taken if one of them lands in the view.
 
      The work is bounded: 60,000 closer looks are counted in all. Not counted are the first 14 halvings at each
-     edge of where the curve exists, and the few looks that say where a side is heading or what a turn looks like
-     once the count has run out. What comes back has .cut set to true, so the caller can say that parts may be
-     missing or rough, when
-     - the looks ran out, or the further looks allowed to one step ran out on a gap that was not settled (a piece
-       no longer than 24 px that was still getting shorter is then drawn all the same if it is one of those the
-       14 halvings end on, as it always was, and any narrower one is left open);
-     - where a gap was heading could not be told, or was too close to 2 px to call (it is then not joined);
+     edge of where the curve exists, one look for each first piece no longer than a pixel, and the few looks that
+     say where a side is heading or what a turn looks like once the count has run out. What comes back has .cut
+     set to true, so the caller can say that parts may be missing or rough, when
+     - the looks ran out on a piece within its first 14 halvings or one still getting shorter, at the edge of
+       where the curve exists, or in the looking for a point; or the further looks allowed to one step ran out on
+       a gap that was not settled (a piece no longer than 24 px that was still getting shorter is then drawn all
+       the same if it is one of those the 14 halvings end on, as it always was, and any narrower one is left
+       open). A piece past its 14 halvings that is not getting shorter is left open without it when the looks run
+       out;
+     - where a gap was heading could not be told, or was too close to 2 px to call (it is then not joined). Not
+       where nothing in the view can be missing: both ends are off the same side of the view; or the side that
+       can't say has left the view (it runs away, on one side of an asymptote) or has no value at all (its end is a
+       value by itself, where the curve starts), and the other end is under 2 px from where its own side is
+       heading;
+     - the numbers ran out at the edge of where the curve exists while its end, in the view, was still moving;
+     - the looking for a point was stopped after 300 rounds, still more than a pixel above the ends it had closed
+       in on (within a pixel there is nothing more that a picture could show);
      - a side of a jump, in the view, stops 2 px or more short of the place it is heading for, because the halvings
        or the numbers gave out before it got there;
-     - the numbers ran out next to a point and where the two sides were heading could not be told, or a point that
-       reaches into the view could only be drawn as two straight pieces to where the sides are heading, with
-       nothing of the curve to be had near it;
+     - the numbers ran out next to a point and where the two sides were heading could not be told (for a point
+       sought outside the view: unless the one side that can say is heading for a place outside it), or a point
+       that reaches into the view could only be drawn as two straight pieces to where the sides are heading,
+       with nothing of the curve to be had near it;
      - the looks for a point found the curve going somewhere else, or found a place that is not climbed to, or
        two sides not heading for one place (the looks are left out, so a side may stop short there);
      - a piece outside the view was still closing in when the looking stopped, and nothing drawn accounts for it.
@@ -1612,9 +1628,23 @@ function gridsCore() {
        set.
      - A cusp flatter in its power than about 0.05 (a point where the curve rises like the twentieth root of the
        distance) can be drawn a pixel or two short of its point without .cut, since the looking for a point stops
-       once both looks of a round come within 0.03 px of the best so far. Powers from 0.05 to 1 are drawn to
-       within a pixel, or .cut is set, with one exception: a cusp on a slope, one side of which turns back within
-       a pixel of the point, is read as the corner of a step and can be drawn up to 2 px short.
+       once both looks of a round come within 0.03 px of the best so far, or after 300 rounds within a pixel. A
+       point by itself with a power from 0.05 to 1 is drawn to within a pixel, or .cut is set, with one
+       exception: a cusp on a slope, one side of which turns back within a pixel of the point, is read as the
+       corner of a step and can be drawn up to 2 px short.
+     - Two points closer together than a sixteen-thousandth of a first step, or a point with a jump or an
+       asymptote that close beside it, can be drawn several pixels short without .cut, and part of a steep side
+       between them can be missing: the halving ends on a piece that holds both, and takes what it sees of the
+       pair for one or the other.
+     - A curve that starts at a value by itself (as y = x^0.05 does at 0 when a first sample lands there, with no
+       value to the left) and rises from it too steeply to follow is drawn short of that value, and .cut is set
+       though only the last few pixels are missing: the start is never joined to a side that can't be shown to
+       head for it. If the value by itself lies on the steep side's way to a place further on, the side is drawn
+       to that value and can stop there, short of the place, without .cut.
+     - A row of some hundreds of asymptotes in one picture costs about a hundred looks each, more where a first
+       sample lands right on one, so about five hundred of them or more can use up the looks and set .cut. Where
+       they lie closer together than the pixels, a sharp turn between two of them can be taken for a point that
+       is not climbed to, which sets .cut too.
      - The steep side of a jump can stop up to 2 px short of where it is heading without .cut.
      - A rise packed into a sixteen-thousandth of a first step or less, with the curve flat to within half a
        hundredth of the rise (and 0.03 px) on both sides of it, is taken for a jump.
@@ -1643,7 +1673,8 @@ function gridsCore() {
       return Math.abs(mx * uy - my * ux) <= 0.3 && Math.abs(mx * ux + my * uy - t * d) <= 0.3 + 0.15 * d;
     };
     /* are Q and M, the two test points of the piece from A to B, about as far apart along it as on a straight, evenly run piece
-       (0.21 of its length, give or take half of that)? Two test points on one tread between two jumps are not. */
+       (0.21 of its length, give or take half of that)? Two test points on one tread between two jumps are not. A cheap first
+       test before `moving`, and the only one where that is not asked; no check in gridstest.js fails without it. */
     const spaced = (Q, M, A, B, d) => Math.abs(((M[0] - Q[0]) * R.sx * (B[0] - A[0]) * R.sx + (M[1] - Q[1]) * R.sy * (B[1] - A[1]) * R.sy) / d - 0.21 * d) <= 0.105 * d;
     /* moving: one more look, a sixty-fourth of the piece beyond its test point Q. On a straight, evenly run piece the curve
        has moved on by a sixty-fourth of the piece's length there, give or take half of that. On a tread of a staircase it
@@ -1697,8 +1728,9 @@ function gridsCore() {
        at `step`, 4, 16 and 64 times `step` away. The difference between one value and the next shrinks by the same
        share each time on a smooth line (a quarter), beside a cusp (less) and on a flat line (it is nothing), and that
        share says how much further the values still have to go. Two such answers, from the inner three values and from
-       the outer three, have to agree. Returns null when the values do not settle like that, or where one is missing;
-       and End itself where the range stops before three values can be had. */
+       the outer three, have to agree. Returns null when the values do not settle like that, or where one is missing
+       (false where it is the nearest one: the curve has no value on that side of `at`); and End itself where the
+       range stops before three values can be had. */
     function heading(at, step, End) {
       const v = [];
       for (let j = 0, s = step; j < 4; j++, s *= 4) {
@@ -1706,7 +1738,7 @@ function gridsCore() {
         if (q < lo || q > hi || q === at) break;
         const Q = f(q);
         budget--; spare--;
-        if (!fin(Q)) return null;
+        if (!fin(Q)) return j ? null : false;
         v.push(Q);
       }
       if (v.length < 3) { const e = [End[0] * R.sx, End[1] * R.sy]; e.short = true; e.err = 0; e.first = e; return e; }
@@ -1730,11 +1762,19 @@ function gridsCore() {
     /* settle: the looking closer has gone as far as it goes, and A and B are still more than JUMP apart. Where the
        curve is heading from each side says which this is. Heading for the same place (within JUMP): the gap is the
        steep end of a cusp, and the two are joined. Heading for different places: a jump, and the line breaks.
-       No answer: the line breaks and .cut says so. */
+       No answer from a side: the line breaks, and .cut says so unless nothing in the view can be missing there. */
     function settle(pa, A, pb, B) {
-      const step = (pb - pa) * 65536, L = heading(pa, -step, A), H = L && heading(pb, step, B);
-      if (!L || !H) { if (!(past(A) & past(B))) cut = true; return; }
+      const step = (pb - pa) * 65536, L = heading(pa, -step, A), H = (L || L === false || past(A)) && heading(pb, step, B);
       const gap = (P, Q) => Math.hypot(Q[0] - P[0], Q[1] - P[1]);
+      if (!L || !H) {
+        /* Nothing is joined. Nothing in the view is missing either when both ends are off the same side of it; or when the
+           side that can't be told has left the view (it runs away, as on one side of an asymptote) or has no value at all
+           (its end is a value by itself, where the curve starts), and the other end is under JUMP from where its own
+           side is heading. Anything else can't be told, and .cut says so. */
+        const T = L || H, E = L ? A : B;
+        if (!(past(A) & past(B)) && !(T && ((L ? H : L) === false || past(L ? B : A)) && gap([E[0] * R.sx, E[1] * R.sy], T) < JUMP)) cut = true;
+        return;
+      }
       /* An end and T, the place its side is heading for. own: the end is under JUMP from T, or no further from it than the
          nearest of the values that said where T is, so it is the side's own last value. (A value all by itself in the middle
          of a jump, as sign(x) has at 0, lies further from T than its side does.) shy: the end is in the view and is its
@@ -1759,7 +1799,9 @@ function gridsCore() {
       budget--; spare--;
       return fin(Q) && len(Q, End) <= Math.min(CALM * d, FINE);
     };
-    // up: the length in pixels of the piece this one is half of (none for the first pieces); grow: how many halvings in a row had made the piece longer;
+    // up: the length in pixels of the piece this one is half of (none for the first pieces);
+    // grow: how many halvings have made the piece longer, by half a pixel or more, since the last one that did neither that nor left its other half
+    // without length (worked out where the piece is halved, below);
     // ml, mr: the length of the piece last seen next to this one on the pa side and on the pb side (-1 for none yet)
     function piece(pa, A, pb, B, depth, up, grow, ml, mr) {
       const fa = fin(A), fb = fin(B);
@@ -1792,16 +1834,18 @@ function gridsCore() {
         if (!off && d <= (depth > 0 || closing ? MAXLEN : JUMP)) put(pa, A, pb, B);
         return;
       }
-      grow = d > up + 0.5 ? grow + 1 : 0; // longer by half a pixel or more: a line winding in on a place changes by less
       if (depth <= 0 && !off) { // the 14 halvings have run out
         if (d <= JUMP) { put(pa, A, pb, B); return; }
-        // longer at each of the last three halvings, and both ends out of the view: the two ends are running apart, as on the two sides of an asymptote
-        // (not where the numbers have all but run out: there the values no longer go one way, and an asymptote has long left the view)
-        if (grow >= 3 && Math.abs(pb - pa) >= 8192 * grain(pa) && away(A) > 0 && away(B) > 0) return;
+        // apart: longer at three halvings, with none since that showed the ends closing: the two ends are running apart, as at an asymptote
+        // (not where the numbers have all but run out: there the values no longer go one way, and an asymptote has long left the view).
+        // oa, ob: and that end is out of the view. Both: the two sides of an asymptote.
+        const apart = grow >= 3 && Math.abs(pb - pa) >= 8192 * grain(pa), oa = apart && away(A) > 0, ob = apart && away(B) > 0;
+        if (oa && ob) return;
         const calm = Math.min(CALM * d, FINE);
         let sa = ml >= 0 && ml <= calm, sb = mr >= 0 && mr <= calm;
-        if (depth === 0 && spare > 0) { if (!sa) sa = still(pa, pa - pb, A, d); if (sa && !sb) sb = still(pb, pb - pa, B, d); }
+        if (depth === 0 && spare > 0) { if (!sa && !oa) sa = still(pa, pa - pb, A, d); if ((sa || oa) && !sb && !ob) sb = still(pb, pb - pa, B, d); }
         if (sa && sb) return; // the curve is still on both sides while the gap stays: a jump
+        if (oa ? sb : ob && sa) return; // one end has run out of the view and the curve is still at the other: an asymptote on one side only
         if (spare <= 0) { cut = true; if (depth === 0 && closing && d <= MAXLEN) put(pa, A, pb, B); return; } // as when the looks in all run out: a piece still closing is drawn, but only one this wide, which was always drawn so
       }
       const pm = (pa + pb) / 2;
@@ -1811,11 +1855,25 @@ function gridsCore() {
         return;
       }
       const M = f(pm);
+      /* dl, dr and dw: the lengths of the two halves and of the whole piece, for telling whether a half is longer. They are
+         worked out the plain way, all three alike (this runs at every halving, and beside an asymptote, where the lengths
+         are huge, two ways of working out one length differ by more than half a pixel); `len` only where that overflows. */
+      let dl = NaN, dr = NaN, dw = d;
+      if (fin(M)) {
+        const ax = (M[0] - A[0]) * R.sx, ay = (M[1] - A[1]) * R.sy, bx = (B[0] - M[0]) * R.sx, by = (B[1] - M[1]) * R.sy;
+        dl = Math.sqrt(ax * ax + ay * ay); dr = Math.sqrt(bx * bx + by * by); dw = Math.sqrt((ax + bx) * (ax + bx) + (ay + by) * (ay + by));
+        if (!(dl + dr + dw < Infinity)) { dl = len(A, M); dr = len(M, B); dw = d; }
+      }
+      /* grow for each half. A half longer than the whole by half a pixel or more counts one more (a line winding in on a
+         place changes by less). A half whose other half has no length, FINE px or less, is the whole piece over again:
+         the halving fell on a side where the curve stands still, as it does every other time at an asymptote on one side
+         only, and the count stays. Any other half starts again from nothing: its ends are closing, or have yet to settle. */
+      const gl = dl > dw + 0.5 ? grow + 1 : dr <= FINE ? grow : 0, gr = dr > dw + 0.5 ? grow + 1 : dl <= FINE ? grow : 0;
       if (off) { // -2: outside the view since before the halvings ran out; -3: gone outside since
         const lost = ml === -2 || depth > 0 ? -2 : -3;
         budget--;
         if (depth <= 0) spare--;
-        piece(pa, A, pm, M, depth - 1, d, grow, lost, -1); piece(pm, M, pb, B, depth - 1, d, grow, lost, -1);
+        piece(pa, A, pm, M, depth - 1, d, gl, lost, -1); piece(pm, M, pb, B, depth - 1, d, gr, lost, -1);
         return;
       }
       const Q = f(pa + (pb - pa) * 0.29);
@@ -1823,8 +1881,8 @@ function gridsCore() {
       if (depth <= 0) spare -= 2;
       if (d <= MAXLEN && fin(M) && fin(Q) && onChord(M, A, B, 0.5, d) && onChord(Q, A, B, 0.29, d) && (depth > 0 || (spaced(Q, M, A, B, d) && (Math.abs(pb - pa) < 8192 * grain(pa) || moving(pa, pb, Q, A, B, d))))) { put(pa, A, pb, B); return; }
       if (depth <= -DEEP) { settle(pa, A, pb, B); return; }
-      const beside = depth <= 1 && fin(M); // the lengths are only wanted once the halvings have run out
-      piece(pa, A, pm, M, depth - 1, d, grow, ml, beside ? len(M, B) : -1); piece(pm, M, pb, B, depth - 1, d, grow, beside ? len(A, M) : -1, mr);
+      const beside = depth <= 1 && fin(M); // a neighbour's length is only wanted once the halvings have run out
+      piece(pa, A, pm, M, depth - 1, d, gl, ml, beside ? dr : -1); piece(pm, M, pb, B, depth - 1, d, gr, beside ? dl : -1, mr);
     }
     /* seek: the place between pl and pr where g, a number worked out from a point of the curve, is greatest. pb, between
        them, is the best place known so far (g is gb there, gl and gr at the two ends; PL, PB and PR are the points).
@@ -1898,9 +1956,10 @@ function gridsCore() {
             /* The numbers ran out before any look landed in the view. If the two sides are heading for one place
                and it is in the view, the point of the curve is there, between two numbers, with nothing of the
                curve that can be worked out near it: the two straight pieces to it are drawn, and .cut says that
-               this is rough. If where they are heading can't be told, .cut says so too. */
-            const step = way * looks.step, Lh = heading(looks.at, -step, S[2][1]), Hh = Lh && heading(looks.at, step, S[2][1]);
-            if (!Lh || !Hh) cut = true;
+               this is rough. If where they are heading can't be told, .cut says so too, unless the one side that
+               can be told is heading for a place outside the view. */
+            const step = way * looks.step, Lh = heading(looks.at, -step, S[2][1]), Hh = heading(looks.at, step, S[2][1]), Th = Lh || Hh;
+            if (!Lh || !Hh) { if (!Th || away([Th[0] / R.sx, Th[1] / R.sy]) === 0) cut = true; } // (a side heading for a place outside the view brings no point into it)
             else if (Math.hypot(Lh[0] - Hh[0], Lh[1] - Hh[1]) <= 1 + 2 * (Lh.err + Hh.err)) {
               const tip = [(Lh[0] + Hh[0]) / 2 / R.sx, (Lh[1] + Hh[1]) / 2 / R.sy];
               if (away(tip) === 0) { cut = true; cur = [looks.ends[0], tip, looks.ends[1]]; curP = [looks.at, looks.at, looks.at]; out.push(cur); outP.push(curP); cur = null; }
@@ -1922,8 +1981,8 @@ function gridsCore() {
     }
     if (maybe || S.some((s) => s[3])) cut = true;
     /* The points of cusps. Where the line drawn turns by more than about 25 degrees, and the places already in it say
-       that this is a point and not a round turn (the test `shape` below, which costs no look, so that a smooth
-       line is left exactly as it is), the furthest point that way is sought between the two places next to it, and
+       that this is a point and not a round turn (the test `shape` below, which costs no look, or one where the turn
+       is next to the end of a line, so that a smooth line is left exactly as it is), the furthest point that way is sought between the two places next to it, and
        the looks taken are put into the line. */
     for (let li = 0; li < out.length && budget > 1; li++) {
       const L = out[li], P = outP[li];
@@ -1977,7 +2036,7 @@ function gridsCore() {
         let b = k + 1; // the best of the places already in the line
         for (let m = k + 2; m < j; m++) if (g(L[m]) > g(L[b])) b = m;
         const looks = seek(P[k], g(L[k]), P[b], g(L[b]), P[j], g(L[j]), g, false, L[k], L[b], L[j]);
-        if (looks.open) cut = true;
+        if (looks.open && (budget < 2 || looks.drop > 1)) cut = true; // (stopped at 300 rounds within a pixel of the ends it had closed in on: nothing a picture could show is missing)
         let tip = null, one = true; // one: the two sides are heading for one place, as far as was asked
         if ((looks.thin && looks.drop > 1) || looks.low) {
           /* The numbers ran out with the line still a pixel or more from the last of them, or the looks stopped
@@ -3035,21 +3094,36 @@ $('g3-items').addEventListener('click', (e) => {
 });
 
 /* ---------- reading an item ---------- */
+// Splits text wherever `sep` says, but never inside brackets, round or square: the formula reader takes each kind for the
+// other, so the comma in max[1, 2] belongs to max, and so does the one in max[1, 2). A closing bracket with no opening
+// one closes nothing. open: how many brackets are never closed.
+function splitOutside(t, sep) {
+  const parts = []; let cur = '', open = 0;
+  for (const ch of t) {
+    if (ch === '(' || ch === '[') open++; else if ((ch === ')' || ch === ']') && open) open--;
+    if (!open && sep(ch)) { parts.push(cur); cur = ''; } else cur += ch;
+  }
+  parts.push(cur);
+  return { parts, open };
+}
 // "(2, 45, 1)": three numbers, or three sums with no letters in them, with commas between
 function readTriple(text, fr) {
   let t = String(text).trim();
   if (!t) return { err: `Needs three numbers, like ${fr.sys === 'cart' ? '(2, 3, 1)' : '(2, 45, 1)'}.` };
-  const m = t.match(/^[([{]\s*([\s\S]*?)\s*[)\]}]$/); if (m && !/^[^()]*\)[\s\S]*\([^()]*$/.test(m[1])) t = m[1];
-  const parts = []; let depth = 0, cur = '';
-  for (const ch of t) {
-    if (ch === '(') depth++; else if (ch === ')') depth--;
-    if ((ch === ',' || ch === ';') && depth === 0) { parts.push(cur); cur = ''; } else cur += ch;
+  // The brackets round the whole point come off, unless both belong to its numbers, as in (sin(0)), 2, (3): there the
+  // first one is closed before the end, and the last one is opened after the start.
+  const m = t.match(/^[([{]\s*([\s\S]*?)\s*[)\]}]$/);
+  if (m) {
+    // where the bracket at `from` meets its partner, looking forwards (step 1) or backwards (step −1); −1 if it has none
+    const partner = (from, step) => { let depth = 0; for (let i = from; i >= 0 && i < t.length; i += step) { if ('([{'.includes(t[i])) depth += step; else if (')]}'.includes(t[i])) depth -= step; if (depth === 0) return i; } return -1; };
+    const closed = partner(0, 1), opened = partner(t.length - 1, -1);
+    if (!(closed > 0 && closed < t.length - 1 && opened > 0)) t = m[1];
   }
-  parts.push(cur);
+  const { parts, open } = splitOutside(t, (ch) => ch === ',' || ch === ';');
   // an opening bracket that is never closed keeps the commas after it from counting, so say that, not how many numbers there seem to be
-  if (depth > 0 && parts.length !== 3) return { err: `This bracket is never closed. A point looks like ${fr.sys === 'cart' ? '(2, 3, 1)' : '(2, 45, 1)'}.` };
+  if (open > 0 && parts.length !== 3) return { err: `This bracket is never closed. A point looks like ${fr.sys === 'cart' ? '(2, 3, 1)' : '(2, 45, 1)'}.` };
   let ps = parts.map((p) => p.trim());
-  if (ps.length === 1 && /\s/.test(ps[0])) ps = ps[0].split(/\s+/);
+  if (ps.length === 1 && /\s/.test(ps[0])) ps = splitOutside(ps[0], (ch) => /\s/.test(ch)).parts.filter((p) => p !== '');
   if (ps.length !== 3 || ps.some((p) => p === '')) {
     const why = ps.length > 3 && ps.every((p) => /^[+-]?\d+$/.test(p)) ? ' Write decimals with a point, as in 2.5.' : '';
     return { err: `A point needs three numbers with commas between them, like (2, 45, 1). This has ${ps.filter((p) => p !== '').length}.${why}` };
@@ -3066,20 +3140,24 @@ const cache = new Map();
 const CURVE_STEPS = 400, MESH = 16, MESH_SUB = 3;
 // Works an item out in its own frame: what to draw, what to say under its fields, and a few sample rows for the table.
 function compute(it, L) {
-  const fr = it.frame, S = G3.slots(fr.sys, fr), errs = {}, at = {}, out = { errs, at, lines: null, coarse: null, marker: null, note: '', table: null, words: '' };
+  const fr = it.frame, S = G3.slots(fr.sys, fr), errs = {}, at = {}, out = { errs, at, lines: null, seen: false, coarse: null, marker: null, note: '', table: null, words: '' };
   // A field that holds more than it may is never cut short, and never read: a cut formula can still be a formula.
   ITEM_KEYS[it.kind].forEach((k) => { if (it[k].length > MAX_TEXT) errs[k] = `That is ${it[k].length} characters, and this field takes ${MAX_TEXT} at most. Shorten it.`; });
   const bad = (k, r) => { errs[k] = r.err; if (r.at) at[k] = r.at; };
   // joined: how many pieces of line there were to draw before the box cut them
   // short: how many steps were drawn as they stood, because there were no closer looks left to tell a jump from a bend
-  const where = (inside, total, undef, joined, short) => {
+  // drawn: whether the box left anything of them to see. The note goes by that, never by the followed values alone: a line
+  // between two values that both lie outside the box can still pass through it, and is drawn where it does; and values
+  // inside the box that each stand alone, or a line that only touches a wall, leave nothing to draw.
+  const where = (inside, total, undef, joined, short, drawn) => {
     const n = [];
     if (total === 0) return 'It has no value anywhere in this range, so there is nothing to draw.';
     if (undef) n.push('It has no value in part of this range and is left out there.');
-    if (inside === 0) n.push('All of it lies outside the box, so nothing is drawn. Make the box bigger in Step 1 to see it.');
+    if (inside === 0 && !drawn) n.push('All of it lies outside the box, so nothing is drawn. Make the box bigger in Step 1 to see it.');
     else if (!joined && !undef) n.push('It jumps between every two values it was followed at, so there is no line to draw. Try a shorter range.');
+    else if (!drawn) n.push('Only single points of it were found inside the box, so there is no line to draw.');
     else if (inside < total) n.push('Part of it lies outside the box and is cut off at the walls.');
-    if (short && inside > 0 && joined) n.push('It changes too fast to follow closely in this range, so a line may be drawn across a jump. Try a shorter range.');
+    if (short && drawn) n.push('It changes too fast to follow closely in this range, so a line may be drawn across a jump. Try a shorter range.');
     return n.join(' ');
   };
   if (it.kind === 'point') {
@@ -3093,6 +3171,9 @@ function compute(it, L) {
     return out;
   }
   const constant = (k, name) => { if (errs[k]) return NaN; const r = FX.constant(it[k], fr.deg); if (r.err) { bad(k, r); return NaN; } if (!Number.isFinite(r.value)) { errs[k] = `${name} needs a number here.`; return NaN; } return r.value; };
+  // Whether any of these lines has length. One that only touches the box, or stays at one point, has none: the line ends
+  // are cut square, so nothing of it would show.
+  const seen = (lines) => lines.some((ln) => ln.some((p) => p.some((v, k) => Math.abs(v - ln[0][k]) > L * 1e-9)));
   const span = (k0, k1, name) => { const a = constant(k0, name), b = constant(k1, name); if (!errs[k0] && !errs[k1] && !(a < b)) errs[k1] = `The end of ${name} must be more than its start.`; return [a, b]; };
   let inside = 0, total = 0;
   if (it.kind === 'curve') {
@@ -3103,7 +3184,7 @@ function compute(it, L) {
     // look: a closer look between two of the places the curve is followed at, which is not counted as one of them
     const fn = (t, look) => { const p = G3.toXYZ(fr.sys, fr, at(t)); if (!look && G3.finite(p)) { total++; if (G3.inBox(p, L)) inside++; } return p; };
     const res = G3.sampleCurve(fn, t0, t1, CURVE_STEPS, L);
-    out.lines = G3.clipLines(res.lines, L); out.note = where(inside, total, res.bad > 0, res.lines.length, res.short);
+    out.lines = G3.clipLines(res.lines, L); out.seen = seen(out.lines); out.note = where(inside, total, res.bad > 0, res.lines.length, res.short, out.seen);
     out.table = { head: ['t'].concat(S.map((s) => s.sym + (s.angle && fr.deg ? ' (°)' : '')), ['x', 'y', 'z']), rows: [] };
     for (let k = 0; k <= 8; k++) { const t = t0 + (t1 - t0) * k / 8, c = at(t), p = G3.toXYZ(fr.sys, fr, c); out.table.rows.push([t].concat(c, p)); }
     out.echo = S.map((s, k) => `${s.sym} = ${it['f' + k].trim()}`).join(', ') + `, for t from ${it.t0.trim()} to ${it.t1.trim()}`;
@@ -3121,7 +3202,7 @@ function compute(it, L) {
   // clip each line on its own, so the every-other-line list for the coarse view still points at the right lines
   const keep = new Set(res.coarse); out.lines = []; out.coarse = [];
   res.lines.forEach((ln, k) => G3.clipLines([ln], L).forEach((piece) => { if (keep.has(k)) out.coarse.push(out.lines.length); out.lines.push(piece); }));
-  out.note = where(inside, total, res.bad > 0, res.lines.length, res.short);
+  out.seen = seen(out.lines); out.note = where(inside, total, res.bad > 0, res.lines.length, res.short, out.seen);
   out.table = { head: [sa.sym + (sa.angle && fr.deg ? ' (°)' : ''), sb.sym + (sb.angle && fr.deg ? ' (°)' : ''), sub.sym + (sub.angle && fr.deg ? ' (°)' : ''), 'x', 'y', 'z'], rows: [] };
   for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) { const u = a0 + (a1 - a0) * i / 4, v = b0 + (b1 - b0) * j / 4, c = coords(u, v); out.table.rows.push([u, v, c[it.subj]].concat(G3.toXYZ(fr.sys, fr, c))); }
   out.echo = `${sub.sym} = ${it.f.trim()}, for ${sa.sym} from ${it.a0.trim()} to ${it.a1.trim()} and ${sb.sym} from ${it.b0.trim()} to ${it.b1.trim()}`;
@@ -3202,7 +3283,7 @@ function refresh() {
     if (bad) problems.push(i + 1);
     const note = $(fid(i, 'note')); if (note && note.textContent !== r.note) note.textContent = r.note;
     if (it.show && !bad) {
-      if (r.lines && r.lines.length) {
+      if (r.seen) {
         layers.push(mkLayer(r.lines, { color: sty.color, dash: sty.dash, width: it.kind === 'curve' ? 2.2 : 1.25 }, r.coarse));
         // its number: halfway along a curve's longest piece, or at a corner of a surface
         const at = it.kind === 'curve' ? ((ln) => ln[ln.length >> 1])(r.lines.reduce((m, ln) => (ln.length > m.length ? ln : m))) : r.lines[0][0];
@@ -3210,7 +3291,7 @@ function refresh() {
       }
       if (r.marker) marks.push({ p: r.marker, shape: sty.shape, color: sty.color, r: 5, label: String(i + 1), drop: true });
     }
-    sum.items.push({ i, kind: it.kind, show: it.show, bad: !!bad, words: r.words, echo: r.echo || '', note: r.note, table: r.table, frame: it.frame, drawn: it.show && !bad && ((r.lines && r.lines.length > 0) || !!r.marker) });
+    sum.items.push({ i, kind: it.kind, show: it.show, bad: !!bad, words: r.words, echo: r.echo || '', note: r.note, table: r.table, frame: it.frame, drawn: it.show && !bad && (r.seen || !!r.marker) });
   });
   const say = problems.length ? `${problems.length === 1 ? `Item ${problems[0]} has` : `Items ${problems.join(', ')} have`} a problem and ${problems.length === 1 ? 'is' : 'are'} not drawn. The message is under the field.` : '';
   if (say !== lastProblem) {

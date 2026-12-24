@@ -757,7 +757,7 @@ table.nums td:last-child{overflow-wrap:anywhere;white-space:normal}
       <button class="btn" type="button" data-add="eq">Add an equation</button>
     </div>
     <p class="sr" id="gp-live" aria-live="polite"></p>
-    <details class="more">
+    <details class="more" id="gp-help">
       <summary>What a formula may contain</summary>
       <div class="explain">
         <ul class="facts">
@@ -2444,6 +2444,8 @@ function say(text) { const el = $('#gp-live'); if (el.textContent !== text) el.t
 
 /* ================= saving ================= */
 let saveTimer = 0, kept = ''; // kept: the work as this tab last saved it, or as the tab started
+let seen = null; // the saved text itself, as this page last read it or wrote it, or null for none: anything else there now was saved since, from elsewhere
+const stored = () => localStorage.getItem(LS); // (fails when storage is switched off)
 function workText() {
   const items = st.items.map((it) => {
     const o = { kind: it.kind, sys: it.sys, style: it.style, show: it.show };
@@ -2462,7 +2464,7 @@ function saveNow(whole) {
   const text = workText();
   if (text === kept && whole !== true) return;
   kept = text;
-  try { localStorage.setItem(LS, kept); } catch (e) { /* storage is full or switched off: carry on without saving */ }
+  try { localStorage.setItem(LS, kept); seen = kept; } catch (e) { /* storage is full or switched off: carry on without saving */ }
 }
 function save() { if (!saveTimer) saveTimer = setTimeout(saveNow, 300); }
 /* When the page is left or put away, whatever is not saved yet is saved at once. What is typed goes into the work with each
@@ -2473,7 +2475,7 @@ function leave() { saveNow(); }
    doesn't look right is left at its starting value. */
 function load() {
   let raw = null;
-  try { raw = JSON.parse(localStorage.getItem(LS)); } catch (e) { raw = null; }
+  try { seen = stored(); raw = JSON.parse(seen); } catch (e) { raw = null; }
   const s = blank();
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return s;
   const pick = (k, list) => { if (list.includes(raw[k])) s[k] = raw[k]; };
@@ -2603,6 +2605,32 @@ function agree() {
   }
 }
 
+/* Back can bring the page back whole, just as it was left, without loading it. Its work is then as old as that visit, and
+   the next change would save it over anything saved since, from a later visit or another tab. So when what is saved is no
+   longer what this page last read or wrote, the page starts again from what is saved, as a new tab would: the same items
+   under the same numbers, nothing left waiting, nothing half done, no message about text that is gone. It loads nothing
+   to do so, so it works with no signal. Everything of its own was saved when it was left. (AGAIN holds what wire() has
+   to put away for that.) If storage can't be read there is nothing newer to show, and the page stays as it is. */
+const AGAIN = [];
+function shownAgain() {
+  let now = seen;
+  try { now = stored(); } catch (e) { return; }
+  if (now === seen) return;
+  for (const t of [saveTimer, typing, settle, sayTimer]) clearTimeout(t);
+  saveTimer = typing = settle = sayTimer = 0; dirty.clear(); wantLow = false;
+  if (raf) cancelAnimationFrame(raf);
+  if (crossRaf) cancelAnimationFrame(crossRaf);
+  raf = crossRaf = 0;
+  for (const fn of AGAIN) fn();
+  nextId = 1;
+  setAll(load());
+  kept = workText(); // as at the start: until something changes here, this tab saves nothing
+  for (const id of ['#gp-live', '#gp-grid-live', '#gp-read-live']) $(id).textContent = ''; // nothing has been announced about the work that is shown now
+  $('#gp-help').open = false;
+  delete $('#gp-svg').dataset.quick;
+  paint(false);
+}
+
 function exampleState() {
   const s = blank();
   s.sys = 'polar';
@@ -2636,6 +2664,7 @@ function wire() {
   $('#gp-zero').addEventListener('change', (e) => { st.zero = e.target.value === 'north' ? 'north' : 'east'; gridChanged(''); });
   $('#gp-turn').addEventListener('change', (e) => { st.turn = e.target.value === 'cw' ? 'cw' : 'ccw'; gridChanged(''); });
   let optTimer = 0;
+  AGAIN.push(() => { clearTimeout(optTimer); optTimer = 0; });
   for (const k of ['skew', 'a']) $('#gp-' + k).addEventListener('input', (e) => {
     st[k] = e.target.value; clearTimeout(optTimer);
     optTimer = setTimeout(() => { readSettings(); redraw(false); save(); }, 150);
@@ -2699,6 +2728,7 @@ function wire() {
   $('#gp-ask-yes').addEventListener('click', () => { closeAsk(); loadExample(); });
   $('#gp-ask-no').addEventListener('click', closeAsk);
   ask.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAsk(); });
+  AGAIN.push(() => { ask.hidden = true; }); // the question was about items that are no longer on the page
 
   /* the view buttons */
   $('#gp-zin').addEventListener('click', () => { zoomAt(W / 2, H / 2, 1 / 1.5); redraw(false); save(); });
@@ -2754,8 +2784,17 @@ function wire() {
     if (ptrs.size < 2 && pinch) { pinch = null; save(); }
     if (!ptrs.size) svg.classList.remove('gp-dragging');
   };
-  svg.addEventListener('pointerup', lift);
-  svg.addEventListener('pointercancel', lift);
+  /* A drag or a pinch that was under way is dropped when the page comes back whole after Back: the button or the finger
+     went up on another page, which this one never heard, and a mouse moving with no button down would go on moving the
+     view. (When the page starts again from newer work, the view the drag moved is gone as well.) Where it had got to
+     was saved as the page was left. The browser also says when a pointer is no longer held for the picture
+     (lostpointercapture), and that ends its part like a cancel; after an ordinary release there is nothing left to end. */
+  const drop = () => {
+    for (const id of ptrs.keys()) { try { svg.releasePointerCapture(id); } catch (err) { /* the pointer is already gone */ } }
+    ptrs.clear(); drag = pinch = null; svg.classList.remove('gp-dragging');
+  };
+  AGAIN.push(drop);
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) svg.addEventListener(type, lift);
   svg.addEventListener('wheel', (e) => { // only once the graph has been clicked (or with Ctrl, which is also a trackpad pinch), so the page still scrolls
     if (document.activeElement !== svg && !e.ctrlKey) return;
     e.preventDefault();
@@ -2789,8 +2828,9 @@ function wire() {
      last had them. That can be older than the work saved since, and with saving switched off it is not the page's work
      at all. The browser does it once this script has run, and sends no event. So the page's own work wins: each time the
      page is shown, any control that says something else is set from it again. Nothing is read back from a control, so
-     the saved work can't be changed by this. */
-  window.addEventListener('pageshow', agree);
+     the saved work can't be changed by this. (A page that comes back whole first drops a drag left under way, and is
+     started again from newer saved work if there is any: see shownAgain.) */
+  window.addEventListener('pageshow', (e) => { if (e.persisted) { drop(); shownAgain(); } agree(); });
 }
 
 setAll(load());

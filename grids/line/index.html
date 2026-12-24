@@ -1040,7 +1040,9 @@ const WIN = { // the stretch of ruler A that figure 6 shows, and how far the poi
 const COUNT_MAX = 9999, ZERO_MAX = 1000, UNIT_MIN = 0.01, UNIT_MAX = 100;
 const S = Object.assign({}, DEF);
 let kept = null; // the saved work as this page last read it or wrote it: its text, or null for none
-function load() {
+let mine = ''; // this page's own work as it was when it last read or wrote the saved work: its text
+function load() { read(); mine = JSON.stringify(S); }
+function read() {
   let o = null;
   Object.assign(S, DEF);
   try { kept = localStorage.getItem(KEY); o = JSON.parse(kept || 'null'); } catch (e) { o = null; }
@@ -1062,7 +1064,9 @@ function load() {
 }
 load();
 let saveTimer = 0;
-function flush() { clearTimeout(saveTimer); saveTimer = 0; const s = JSON.stringify(S); try { localStorage.setItem(KEY, s); kept = s; } catch (e) { /* storage is off: nothing is kept */ } }
+// Only a change is saved. A press that leaves this page's work as it was writes nothing, so it can't put this page's copy over newer
+// work saved from another tab.
+function flush() { clearTimeout(saveTimer); saveTimer = 0; const s = JSON.stringify(S); if (s === mine) return; try { localStorage.setItem(KEY, s); kept = mine = s; } catch (e) { /* storage is off: nothing is kept */ } }
 function save() { clearTimeout(saveTimer); saveTimer = setTimeout(flush, 300); }
 // A change made just before the page is left or put away is kept too. A number still being typed in a box is read first (FIRST holds
 // what each box does for that), so that it is kept with the rest.

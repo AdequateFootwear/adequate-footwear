@@ -1290,20 +1290,33 @@ const GGLOBE = (() => {
   // A grid on another line whose box can't be read has no zero line yet. Nothing may show one for it: the number still
   // in its settings is only what the box last held that could be read, not a number the reader has given.
   const zeroUnset = (k) => st[k].aZeroAt === 'offset' && !!zbad[k];
-  try {
-    const s = JSON.parse(localStorage.getItem(LS) || 'null');
-    if (s && typeof s === 'object') {   // each part is checked on its own; anything unreadable falls back to ordinary latitude and longitude
-      st.a = G.clean(s.a); st.b = G.clean(s.b);
-      if (typeof s.pos === 'string') st.pos = s.pos.slice(0, KEPT_MAX);
-      if (s.labels === 'b') st.labels = 'b';
-      if (s.zero && typeof s.zero === 'object') for (const k of KEYS) if (typeof s.zero[k] === 'string') zkept[k] = s.zero[k].slice(0, KEPT_MAX);
-    }
-  } catch (e) {}
+  let kept = null;   // the saved work as this page last read it or wrote it: its text, or null for none
+  // Reads what is saved into st and zkept, starting each time from ordinary latitude and longitude and no position.
+  function load() {
+    st.a = G.clean(null); st.b = G.clean(null); st.pos = ''; st.labels = 'a'; zkept.a = zkept.b = null;
+    let s = null;
+    try { kept = localStorage.getItem(LS); s = JSON.parse(kept || 'null'); } catch (e) { s = null; }
+    if (!s || typeof s !== 'object') return;
+    // each part is checked on its own; anything unreadable falls back to ordinary latitude and longitude
+    st.a = G.clean(s.a); st.b = G.clean(s.b);
+    if (typeof s.pos === 'string') st.pos = s.pos.slice(0, KEPT_MAX);
+    if (s.labels === 'b') st.labels = 'b';
+    if (s.zero && typeof s.zero === 'object') for (const k of KEYS) if (typeof s.zero[k] === 'string') zkept[k] = s.zero[k].slice(0, KEPT_MAX);
+  }
+  load();
   let saveT = 0;
+  const workText = () => {
+    const zero = {}; for (const k of KEYS) { const t = zeroText(k); if (t !== null) zero[k] = t.slice(0, KEPT_MAX); }
+    return JSON.stringify({ v: 1, a: st.a, b: st.b, pos: st.pos.slice(0, KEPT_MAX), labels: st.labels, zero });
+  };
+  // own: this page's work as text, as the page started with it or last wrote it. A press that leaves the work as it was
+  // writes nothing, so it can't put this tab's older copy over work saved since from another tab.
+  let own = null;
   const saveNow = () => {
     clearTimeout(saveT); saveT = 0;
-    const zero = {}; for (const k of KEYS) { const t = zeroText(k); if (t !== null) zero[k] = t.slice(0, KEPT_MAX); }
-    try { localStorage.setItem(LS, JSON.stringify({ v: 1, a: st.a, b: st.b, pos: st.pos.slice(0, KEPT_MAX), labels: st.labels, zero })); } catch (e) {}
+    const s = workText();
+    if (s === own) return;
+    try { localStorage.setItem(LS, s); kept = own = s; } catch (e) { /* storage is off or full: nothing is kept */ }
   };
   const save = () => { clearTimeout(saveT); saveT = setTimeout(saveNow, 300); };
   // A change made just before the page is left or put away is kept too: a tab that is only hidden can be closed
@@ -1471,11 +1484,13 @@ const GGLOBE = (() => {
     drawGlobe(); describeSoon();
   }
   $('#gg-pos').addEventListener('input', (e) => { st.pos = e.target.value; later(); save(); });
-  let copyT = 0;
+  let copyT = 0, starts = 0;   // starts: how many times the page has started again from saved work (see again)
   $('#gg-copy').addEventListener('click', () => {
     if (!last) return;
-    const t = last.result, done = (ok) => { setText($('#gg-copied'), ok ? 'Copied.' : 'Copying didn’t work here. Select the result and copy it by hand.'); clearTimeout(copyT); copyT = setTimeout(() => setText($('#gg-copied'), ''), 4000); };
+    // a copy that is answered only after the page has started again says nothing: the result it was about is gone
+    const t = last.result, mine = starts, done = (ok) => { if (mine !== starts) return; setText($('#gg-copied'), ok ? 'Copied.' : 'Copying didn’t work here. Select the result and copy it by hand.'); clearTimeout(copyT); copyT = setTimeout(() => setText($('#gg-copied'), ''), 4000); };
     const byHand = () => { // for browsers without the clipboard interface, or a page opened from a file
+      if (mine !== starts) return;
       const ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
       document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) {} ta.remove(); $('#gg-copy').focus(); done(ok);
     };
@@ -1483,7 +1498,8 @@ const GGLOBE = (() => {
   });
 
   /* ---------- the example, a swap, and starting over ---------- */
-  const say = (t) => { const el = $('#gg-status'); el.textContent = ''; setTimeout(() => { el.textContent = t; }, 30); };
+  let sayT = 0;
+  const say = (t) => { const el = $('#gg-status'); el.textContent = ''; clearTimeout(sayT); sayT = setTimeout(() => { el.textContent = t; }, 30); };
   const pristine = () => G.same(st.a, G.DEFAULTS) && G.same(st.b, G.DEFAULTS) && !st.pos.trim();
   const isExample = () => G.same(st.a, EXAMPLE.a) && G.same(st.b, EXAMPLE.b) && st.pos === EXAMPLE.pos;
   function setAll(a, b, pos, zero) {
@@ -1494,12 +1510,15 @@ const GGLOBE = (() => {
   // A small question in the page, asked before anything the reader set is replaced.
   // The button that keeps things comes first and takes the focus, as on Grids on a Plane and Grids in Space;
   // the one that replaces them is second, so Tab reaches it and a second Enter never throws work away.
+  let unask = null;   // puts away the question that is open, if one is, without answering it
   function ask(box, question, yes, no, opener, then) {
     $$('.gg-ask').forEach((b) => { b.hidden = true; b.innerHTML = ''; });
     box.innerHTML = `<p id="${box.id}-q">${esc(question)}</p><div class="gg-ask-btns"><button class="btn small" type="button" data-no>${esc(no)}</button><button class="btn small primary" type="button" data-yes>${esc(yes)}</button></div>`;
     box.setAttribute('role', 'group'); box.setAttribute('aria-labelledby', `${box.id}-q`);
     box.hidden = false;
-    const close = (did) => { box.hidden = true; box.innerHTML = ''; opener.focus(); if (did) then(); };
+    const close = (did) => { unask = null; box.hidden = true; box.innerHTML = ''; opener.focus(); if (did) then(); };
+    // put away unanswered, the focus goes back to the button that asked only if the question had it
+    unask = () => { const had = box.contains(document.activeElement); unask = null; box.hidden = true; box.innerHTML = ''; if (had) opener.focus(); };
     $('[data-yes]', box).addEventListener('click', () => close(true));
     $('[data-no]', box).addEventListener('click', () => close(false));
     box.onkeydown = (e) => { if (e.key === 'Escape') { e.preventDefault(); close(false); } };
@@ -1526,7 +1545,8 @@ const GGLOBE = (() => {
 
   /* ---------- the ball ---------- */
   const R = 100, svg = $('#gg-svg'), globe = $('#gg-globe');
-  const vw = { lat: 20, lon: 20 };
+  const VIEW = { lat: 20, lon: 20 };   // how the ball is turned when the page opens
+  const vw = { lat: VIEW.lat, lon: VIEW.lon };
   const f1 = (x) => (Math.round(x * 10) / 10 + 0).toFixed(1);
   const path = (runs) => runs.map((r) => 'M' + r.map((p) => `${f1(p[0] * R)} ${f1(-p[1] * R)}`).join('L')).join('');
   const meridian = (lon, from, to) => { const n = Math.max(2, Math.ceil(Math.abs(to - from) / 3)), pts = []; for (let i = 0; i <= n; i++) pts.push([from + (to - from) * i / n, lon]); return pts; };
@@ -1660,12 +1680,17 @@ const GGLOBE = (() => {
   });
   // A finger that swipes up or down the ball scrolls the page (touch-action: pan-y). The browser says so with
   // pointercancel, and the ball goes back to where the touch found it, so scrolling never leaves it turned.
+  // A button let go where the page can't see it (on another page, say) ends the drag too: the browser takes the
+  // pointer back from the ball and says so with lostpointercapture, before the next move reaches the ball. (When it
+  // is a part of the picture that loses the pointer, which can hold a touch for a moment before the ball does, the drag goes on.)
   const drop = (e) => {
-    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag || e.pointerId !== drag.id || (e.type === 'lostpointercapture' && e.target !== globe)) return;
     if (e.type === 'pointercancel') { vw.lat = drag.lat; vw.lon = drag.lon; drawSoon(); describeSoon(); }
     drag = null; globe.classList.remove('gg-dragging');
   };
-  globe.addEventListener('pointerup', drop); globe.addEventListener('pointercancel', drop);
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) globe.addEventListener(type, drop);
+  // Lets go of the ball where it is, when the page starts again or comes back whole after it was left in a drag.
+  const letGo = () => { if (drag) { try { globe.releasePointerCapture(drag.id); } catch (err) {} drag = null; globe.classList.remove('gg-dragging'); } };
   globe.addEventListener('keydown', (e) => {
     const d = { ArrowLeft: [0, 10], ArrowRight: [0, -10], ArrowUp: [-10, 0], ArrowDown: [10, 0] }[e.key];
     if (!d || e.altKey || e.ctrlKey || e.metaKey) return;
@@ -1677,19 +1702,58 @@ const GGLOBE = (() => {
   $$('input[name="gg-labels"]').forEach((el) => {
     el.addEventListener('change', () => { if (el.checked) { st.labels = el.value; drawGlobe(); describeNow(); save(); } });
   });
-  tickLabels();
+
+  /* ---------- start, and starting again ---------- */
+  // Shows the work in st and zkept as a first look at it: every box and choice, every sentence, the result, the working and the ball.
+  function start() {
+    $('#gg-pos').value = st.pos;
+    KEYS.forEach((k) => fill(k, zkept[k]));
+    tickLabels();
+    compute();
+    if (last) facePosition(false);
+    describeNow();
+    own = workText();
+  }
+  // Starting again from what is saved, in a page that is already open. Nothing of the older work may outlive it: a save
+  // or a reading still waiting, a message about it, a question about replacing it, a turn of the ball half done. The
+  // folded explanation is closed, as a new tab shows it. The scroll stays where it was.
+  function again() {
+    starts++;
+    clearTimeout(saveT); saveT = 0;
+    clearTimeout(timer); timer = 0;
+    clearTimeout(sayT); sayT = 0; $('#gg-status').textContent = '';
+    clearTimeout(copyT); copyT = 0; setText($('#gg-copied'), '');
+    if (unask) unask();
+    $$('.gg-ask').forEach((b) => { b.removeAttribute('role'); b.removeAttribute('aria-labelledby'); b.onkeydown = null; });
+    $('details.howto').open = false;
+    cancelAnimationFrame(anim); anim = 0;
+    cancelAnimationFrame(raf); raf = 0;
+    letGo();
+    vw.lat = VIEW.lat; vw.lon = VIEW.lon;
+    load();
+    start();
+  }
+  start();
   // After Back, the browser puts the choices back as they were when the page was left. It does that once this script has
   // run, and sends no event. They no longer match if what is kept has changed since (in another tab, say) or could not
   // be kept. The page works from what it has kept, so each time it is shown the choices are made to agree with that.
   // The text boxes are autocomplete="off", and the browser does not put those back.
-  window.addEventListener('pageshow', () => { KEYS.forEach(tick); tickLabels(); });
-
-  /* ---------- start ---------- */
-  $('#gg-pos').value = st.pos;
-  KEYS.forEach((k) => fill(k, zkept[k]));
-  compute();
-  if (last) facePosition(false);
-  describeNow();
+  //
+  // Back can also bring the page back whole, just as it was left, without loading it. Its work is then as old as that
+  // visit, and the next change would save it over anything saved since, here or in another tab. So when what is saved is
+  // no longer what this page last read or wrote, the page starts again from what is saved. It loads nothing to do so,
+  // so it works with no signal. Everything of its own was saved when it was left. If what is saved can't be read, or
+  // is what the page already has, the page is left exactly as it was, but for a drag of the ball, which is let go: the
+  // button that held it may have been let go on the other page.
+  window.addEventListener('pageshow', (e) => {
+    if (e.persisted) {
+      letGo();
+      let now = kept;
+      try { now = localStorage.getItem(LS); } catch (err) { /* storage is off: there is nothing newer to show */ }
+      if (now !== kept) again();
+    }
+    KEYS.forEach(tick); tickLabels();
+  });
 })();
 // The Grids penguin: the same drawing, script and CSS in every Grids page. Pressed, it says its next line for that page.
 (function(){

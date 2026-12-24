@@ -2077,9 +2077,11 @@ const G3 = (() => {
      half is looked at in the same way, the longer first, up to HALVINGS times. A stretch that is only steep or bent
      closes in as it is halved: its two ends come together, or it comes to look like one smooth bend. Across a jump the
      two ends stay apart however closely they are looked at, and a missing value between two values is a hole; either
-     ends the piece. So a jump is found wherever it falls inside a step. One of less than about a two-thousandth of the
+     ends the piece. So one jump is found wherever it falls inside a step. One of less than about a two-thousandth of the
      reach (half a pixel at the closest zoom) may be joined, and a rise packed into less than a millionth of a step is
-     taken for a jump.
+     taken for a jump. Two jumps in one step are both found when they are closer together than about a millionth of the
+     step or further apart than about a thousandth. In between, both may be joined: the gap halves where the pieces come
+     to hold only one of the two, and that reads as a gap closing.
      When the halvings run out, the gaps across the last STEADY pieces on the way down say which it is. Across a jump
      in a line that is smooth on both sides, the gap is the jump and a part that halves with each halving; twice a gap
      less the gap one halving up takes that part off, and leaves the same jump every time. So the two ends are a jump
@@ -2098,6 +2100,15 @@ const G3 = (() => {
      adds to if it does. A step that runs out is joined as it stands, and `short` in the result counts those steps, so a
      caller can say that the line was not followed closely everywhere. */
   const TOL = 1 / 20000, BEND = (0.29 * 0.71) / (0.5 * 0.5), HALVINGS = 20, STEADY = 10, LOOKS = 100, LOOKS_STEP = 1000, LOOKS_MESH = 60, SPENT_LINES = 4;
+  // Place i of the n + 1 from s0 to s1. It is worked out from both ends at once, so a range with tidy ends is followed at
+  // the tidy numbers in it: 0.9 from -2 to 2, where s0 + (s1 - s0) * i / n gives 0.8999999999999999. A cusp or an edge
+  // that a formula puts at such a number then falls on a place, and not a hair after one, where its whole rise would lie
+  // between two next-door numbers and could not be told from a jump.
+  const place = (s0, s1, i, n) => {
+    if (i === 0 || i === n) return i ? s1 : s0;
+    const s = (s0 * (n - i) + s1 * i) / n;
+    return Number.isFinite(s) ? s : s0 * (1 - i / n) + s1 * (i / n);   // ends too large to be multiplied by n
+  };
   function follow(f, s0, s1, n, box, pool) {
     const lines = []; let cur = null, prev = null, ps = 0, good = 0, bad = 0, short = 0, ranOut = false;
     const tol = box > 0 ? box * TOL : 0;
@@ -2132,7 +2143,7 @@ const G3 = (() => {
         : jump(m, M, b, B, depth - 1) || jump(a, A, m, M, depth - 1);
     }
     for (let i = 0; i <= n; i++) {
-      const s = i === n ? s1 : s0 + (s1 - s0) * i / n;
+      const s = place(s0, s1, i, n);
       let p = f(s);
       if (!finite(p)) { bad++; cur = null; prev = null; continue; }
       p = [p[0], p[1], p[2]]; good++;
@@ -2167,8 +2178,9 @@ const G3 = (() => {
       r.lines.forEach((ln) => { if (keep) coarse.push(lines.length); lines.push(ln); }); good += r.good; bad += r.bad; short += r.short;
       if (pool.spent >= SPENT_LINES) pool.left = 0;
     };
-    for (let j = 0; j <= nv; j++) { const v = j === nv ? v1 : v0 + (v1 - v0) * j / nv; take(follow((u, look) => f(u, v, look), u0, u1, nu * sub, box || 0, pool), j % 2 === 0); }
-    for (let i = 0; i <= nu; i++) { const u = i === nu ? u1 : u0 + (u1 - u0) * i / nu; take(follow((v, look) => f(u, v, look), v0, v1, nv * sub, box || 0, pool), i % 2 === 0); }
+    // each line of the mesh lies at one of the places the lines across it are followed at, so the two meet there exactly
+    for (let j = 0; j <= nv; j++) { const v = place(v0, v1, j * sub, nv * sub); take(follow((u, look) => f(u, v, look), u0, u1, nu * sub, box || 0, pool), j % 2 === 0); }
+    for (let i = 0; i <= nu; i++) { const u = place(u0, u1, i * sub, nu * sub); take(follow((v, look) => f(u, v, look), v0, v1, nv * sub, box || 0, pool), i % 2 === 0); }
     return { lines, coarse, good, bad, short };
   }
 
@@ -2189,7 +2201,7 @@ const G3 = (() => {
     return [q[0] * k, q[1] * k, q[2]];
   }
 
-  return { TAU, RAD, cleanOpts, full, cs, snapQuarter, readNum, slots, slotOf, ranges, reach, toXYZ, fromXYZ, niceStep, ticks, withEnds, straight, trace, coordLines, coordSurfaces, clipLines, inBox, finite, follow, sampleCurve, sampleSurface, basis, rotate, project };
+  return { TAU, RAD, cleanOpts, full, cs, snapQuarter, readNum, slots, slotOf, ranges, reach, toXYZ, fromXYZ, niceStep, ticks, withEnds, straight, trace, coordLines, coordSurfaces, clipLines, inBox, finite, place, follow, sampleCurve, sampleSurface, basis, rotate, project };
 })();
 
 /* ---------- numbers as text ---------- */
@@ -2278,10 +2290,11 @@ function defaults() {
   return { sys: 'cart', naming: 'phi-around', updown: 'axis', deg: true, box: 5, pt: ['2', '3', '2'], on: [true, true, true], cross: true, items: [], view: Object.assign({}, DEFAULT_VIEW), pin: true };
 }
 // Saved data is read back one field at a time, so something old or damaged can never break the page.
+let kept = null;   // the saved work as this page last read it or wrote it: its text, or null for none
 function load() {
   const d = defaults();
   let raw = null;
-  try { raw = JSON.parse(localStorage.getItem(LS) || 'null'); } catch (e) { raw = null; }
+  try { kept = localStorage.getItem(LS); raw = JSON.parse(kept || 'null'); } catch (e) { raw = null; }
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return d;
   const fr = cleanFrame(raw);
   if (raw.sys === 'cart' || raw.sys === 'cyl' || raw.sys === 'sph') d.sys = raw.sys;
@@ -2296,7 +2309,7 @@ function load() {
   if (Array.isArray(raw.items)) d.items = raw.items.slice(0, MAX_ITEMS).map(cleanItem).filter(Boolean);
   const v = raw.view;
   if (v && typeof v === 'object') {
-    if (Number.isFinite(v.az)) d.view.az = ((v.az + Math.PI) % G3.TAU + G3.TAU) % G3.TAU - Math.PI;
+    if (Number.isFinite(v.az)) d.view.az = v.az >= -Math.PI && v.az < Math.PI ? v.az : ((v.az + Math.PI) % G3.TAU + G3.TAU) % G3.TAU - Math.PI;
     if (Number.isFinite(v.el)) d.view.el = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, v.el));
     if (Number.isFinite(v.zoom)) d.view.zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, v.zoom));
   }
@@ -2305,8 +2318,17 @@ function load() {
 }
 let st;
 try { st = load(); } catch (e) { st = defaults(); }   // whatever was saved, the page starts
+let mine = JSON.stringify(st);            // this page's own work as it started with it, or as it last saved it
 let saveT = 0;                            // not 0 while a change is waiting to be saved
-const saveNow = () => { clearTimeout(saveT); saveT = 0; try { localStorage.setItem(LS, JSON.stringify(st)); } catch (e) { /* storage unavailable or full: the page still works */ } };
+// A save writes only when the work differs from what this page started with or last saved. A press that changes nothing
+// (the view sent back to where it already is) writes nothing, so it can't put this tab's older copy over newer work from
+// another tab. whole: a whole state was just put on the page (the example), which is saved whatever was saved before.
+const saveNow = (whole) => {
+  clearTimeout(saveT); saveT = 0;
+  const s = JSON.stringify(st);
+  if (s === mine && whole !== true) return;
+  try { localStorage.setItem(LS, s); kept = mine = s; } catch (e) { /* storage unavailable or full: the page still works */ }
+};
 const save = () => { clearTimeout(saveT); saveT = setTimeout(saveNow, 200); };
 // A change made just before the page is left or put away is kept too. A phone that puts the tab away may never run a timer
 // in it again, so a change still waiting is saved at once, both when the page is left and when it is hidden. FIRST holds
@@ -2617,7 +2639,7 @@ $('g3-items').addEventListener('click', (e) => {
     const r = it.p.length > MAX_TEXT ? { err: 'too long' } : readTriple(it.p, it.frame);   // a field over its limit is not read
     if (r.err) { lastCant = `Item ${i + 1} can’t be converted until its numbers can be read.`; sayItems(lastCant); return; }
     // its exact place is kept while its text stays as the page wrote it, so converting there and back does not let it drift
-    const kept = itemPlace.get(it), P = kept && kept.frame === it.frame && kept.text === it.p ? kept.P : G3.toXYZ(it.frame.sys, it.frame, r.vals);
+    const was = itemPlace.get(it), P = was && was.frame === it.frame && was.text === it.p ? was.P : G3.toXYZ(it.frame.sys, it.frame, r.vals);
     it.p = '(' + rewritten(now, G3.fromXYZ(now.sys, now, P)).join(', ') + ')';
     it.frame = now;
     itemPlace.set(it, { text: it.p, frame: now, P });
@@ -2727,7 +2749,10 @@ function compute(it, L) {
 function computed(it, L) {
   const key = JSON.stringify([it.kind, it.frame, ITEM_KEYS[it.kind].map((k) => it[k]), it.subj, L]);
   let r = cache.get(key);
-  if (!r) { if (cache.size > 40) cache.clear(); r = compute(it, L); cache.set(key, r); }
+  // One in use goes to the back of the line. When more than forty are kept, only the one unused for longest is dropped,
+  // so the items on the page are never all worked out again at once.
+  if (r) cache.delete(key); else { if (cache.size > 40) cache.delete(cache.keys().next().value); r = compute(it, L); }
+  cache.set(key, r);
   return r;
 }
 
@@ -2972,7 +2997,8 @@ function draw() {
 /* ---------- turning and zooming ---------- */
 const vsay = (t) => { const el = $('g3-vsay'); el.textContent = el.textContent === t ? t + ' ' : t; };
 const clampEl = (v) => Math.max(-Math.PI / 2, Math.min(Math.PI / 2, v));
-const wrapAz = (v) => ((v + Math.PI) % G3.TAU + G3.TAU) % G3.TAU - Math.PI;
+// an angle already inside the half turn each way is left exactly as it is, so a view sent to where it already is does not move
+const wrapAz = (v) => (v >= -Math.PI && v < Math.PI ? v : ((v + Math.PI) % G3.TAU + G3.TAU) % G3.TAU - Math.PI);
 function turn(daz, del) { stopGlide(); view.az = wrapAz(view.az + daz); view.el = clampEl(view.el + del); draw(); save(); }
 function zoomBy(f) { endGlide(); view.zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, view.zoom * f)); draw(); save(); }
 let glide = 0;
@@ -2989,7 +3015,9 @@ function lookFrom(az, el, zoom) {
   glideTo = [wrapAz(az), el, zoom];
   const stepf = (now) => {
     const t = Math.min(1, (now - t0) / ms), k = t * t * (3 - 2 * t);
-    view.az = wrapAz(a0 + da * k); view.el = e0 + (el - e0) * k; view.zoom = z0 + (zoom - z0) * k; draw();
+    view.az = wrapAz(a0 + da * k); view.el = e0 + (el - e0) * k; view.zoom = z0 + (zoom - z0) * k;
+    if (t >= 1) { view.az = glideTo[0]; view.el = glideTo[1]; view.zoom = glideTo[2]; }   // it ends exactly where it was sent
+    draw();
     if (t < 1) glide = requestAnimationFrame(stepf); else { glide = 0; glideTo = null; save(); }
   };
   glide = requestAnimationFrame(stepf);
@@ -3085,7 +3113,7 @@ function loadExample() {
   st = Object.assign(defaults(), { sys: EXAMPLE.sys, naming: EXAMPLE.naming, updown: EXAMPLE.updown, deg: EXAMPLE.deg, box: EXAMPLE.box, pt: EXAMPLE.pt.slice(), on: EXAMPLE.on.slice(), cross: EXAMPLE.cross, items: exampleItems() }, keep);
   Object.assign(view, DEFAULT_VIEW);
   anchor = null; convMsg = ''; cache.clear(); surfsKey = '';
-  fillStep1(); renderPoint(); renderItems(); saveNow(); refresh();
+  fillStep1(); renderPoint(); renderItems(); saveNow(true); refresh();
   vsay('The example is loaded: spherical coordinates with a point, its three surfaces, and a surface, a curve and a point in Step 3.');
   // To the top of the view and the two steps beside or under it. Not scrollIntoView: that leaves room above for the pinned
   // view, which is the very thing being scrolled to, and would push it half-way down a phone's screen.
@@ -3108,7 +3136,39 @@ readColours(); setPin(st.pin); fillStep1(); renderPoint(); renderItems(); refres
 // than the saved work (a visit further back in the history), or be all there is (nothing could be saved), while the words
 // and the picture follow the page's own settings. So each time the page is shown, every such control is set from those
 // settings again. (The text boxes ask the browser not to refill them.) Nothing is drawn again: only the controls move.
-window.addEventListener('pageshow', () => {
+//
+// Back can also bring the page back whole, just as it was left, without loading it. Its work is then as old as that visit,
+// and the next change would save it over anything saved since, here or in another tab. So when what is saved is no longer
+// what this page last read or wrote, the page starts again from what is saved, as a new tab would. It loads nothing to do
+// so, so it works with no signal. Everything of its own was saved when it was left. If the saved work can't be read, or
+// is what the page already has, the page stays exactly as it was left.
+function startAgain() {
+  // nothing of the older visit carries on: no change waiting to be saved or read, no turn or drag of the view under way
+  clearTimeout(saveT); saveT = 0; clearTimeout(typeT);
+  stopGlide(); ptrs.clear(); pinch = 0; dragging = false;
+  let d;
+  try { d = load(); } catch (e) { d = defaults(); }
+  Object.assign(view, d.view); d.view = view; st = d;   // the drawing holds the view itself, so it is filled in, not swapped
+  mine = JSON.stringify(st);
+  held = viewNow();
+  // nor anything said or opened about the older work: the question about replacing it, its messages, its open tables,
+  // the exact place kept for its point, and the two folded explanations, which a new tab shows closed
+  anchor = null; convMsg = ''; lastProblem = ''; lastCant = ''; surfsKey = ''; lastLegend = null; lastTables = null;
+  openTables.clear(); cache.clear();
+  $('g3-ask').hidden = true;
+  $('g3-items-say').textContent = ''; $('g3-vsay').textContent = '';
+  [$('g3-fhelp').closest('details'), document.querySelector('details.howto')].forEach((el) => { if (el) el.open = false; });
+  setPin(st.pin); fillStep1(); renderPoint(); renderItems(); refresh();
+}
+window.addEventListener('pageshow', (ev) => {
+  if (ev.persisted) {
+    // A drag of the view that was under way when the page was left is over, whatever was saved since: the button or the
+    // finger was let go on another page, and the view it had turned to was saved as the page was left.
+    if (dragging) { ptrs.clear(); pinch = 0; dragging = false; held = viewNow(); draw(); }
+    let now = kept;
+    try { now = localStorage.getItem(LS); } catch (e) { /* storage is off: there is nothing newer to show */ }
+    if (now !== kept) startAgain();
+  }
   fillStep1(); syncSliders();
   st.on.forEach((on, i) => { const el = $('g3-on' + i); if (el) el.checked = on; });
   $('g3-cross').checked = st.cross;

@@ -38,6 +38,11 @@ Make puzzles *slightly* more accessible: take the tedium out, never hand solvers
   (`--brass`) is for small labels. Keep text at 4.5:1 contrast or better, and input borders at 3:1.
 - Every tool links back to the index (`../`), and every tool is listed in `index.html` and in
   `README.md`.
+- **The coordinate converter** sits at the top of the main `index.html`, by the owner's choice, and is the
+  one tool with no folder of its own. It turns a latitude and longitude, written in degrees in any common
+  way, into `N dd° mm.mmm W ddd° mm.mmm`. It reads no other coordinate system (UTM, Plus Codes and so on):
+  spotting which system a puzzle uses is the solver's part. When a text could mean two things it says so
+  rather than guessing. Its test is `coordstest.js` in the source repo.
 - **Folders** group related tools: a folder holds its own `index.html` listing its tools, plus one
   subfolder per tool. The main index lists the folder as a card, not each tool inside it. A tool in
   a folder links to the folder (`../`) and to the main index (`../../`).

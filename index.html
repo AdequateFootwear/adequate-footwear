@@ -19,7 +19,7 @@
   --ink:#172019; --ink-2:#434C41; --muted:#646C60;
   --line:#D0D6C8; --line-strong:#848E7D;
   --accent:#1D6A3D; --accent-ink:#FFFFFF; --accent-soft:#E2F0E6;
-  --brass:#86590A;
+  --brass:#86590A; --error:#B42318;
   --focus:#1F5FBF;
   --band:#1D4D30; --band-ink:#F4F2E8; --band-ink-2:#C9D8CA; --band-hl:#E8BE66; --band-line:rgba(232,190,102,.36);
   --shadow:0 1px 2px rgba(23,32,25,.06), 0 6px 18px -8px rgba(23,32,25,.2);
@@ -30,7 +30,7 @@
     --ink:#E7ECE3; --ink-2:#C0C8BB; --muted:#929C8C;
     --line:#2C362E; --line-strong:#667361;
     --accent:#6FC78E; --accent-ink:#0E1A12; --accent-soft:#1C3324;
-    --brass:#DDB05A;
+    --brass:#DDB05A; --error:#FF8C82;
     --focus:#7FB0FF;
     --band:#16281D; --band-line:rgba(232,190,102,.26);
     --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 24px -10px rgba(0,0,0,.6);
@@ -42,7 +42,7 @@
   --ink:#E7ECE3; --ink-2:#C0C8BB; --muted:#929C8C;
   --line:#2C362E; --line-strong:#667361;
   --accent:#6FC78E; --accent-ink:#0E1A12; --accent-soft:#1C3324;
-  --brass:#DDB05A;
+  --brass:#DDB05A; --error:#FF8C82;
   --focus:#7FB0FF;
   --band:#16281D; --band-line:rgba(232,190,102,.26);
   --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 24px -10px rgba(0,0,0,.6);
@@ -114,6 +114,32 @@ ul.tools a:hover{border-color:var(--accent)}
 .go svg{width:18px;height:18px}
 ul.tools a:hover .go{transform:translateX(3px)}
 @media (prefers-reduced-motion:reduce){ul.tools a,.go{transition:none}}
+
+/* ---------- coordinate converter ---------- */
+.conv{
+  margin:0 0 28px;padding:16px 18px 18px;background:var(--surface);border:1px solid var(--line);
+  border-radius:10px;box-shadow:var(--shadow);
+}
+.conv h2{margin:0 0 2px}
+.conv label{display:block;color:var(--ink-2);font-size:15px;margin-bottom:8px}
+.conv textarea{
+  display:block;width:100%;min-height:46px;max-height:140px;field-sizing:content;resize:none;
+  padding:10px 12px;border:1px solid var(--line-strong);border-radius:6px;background:var(--surface);
+  color:var(--ink);font:inherit;font-variant-numeric:tabular-nums;
+}
+.conv textarea::placeholder{color:var(--muted);opacity:1}
+.conv-out{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;margin-top:12px}
+.conv output{font-size:22px;line-height:1.25;font-weight:500;font-variant-numeric:tabular-nums;user-select:all;-webkit-user-select:all}
+.conv output span{white-space:nowrap}
+.conv button{
+  border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);border-radius:6px;
+  padding:9px 16px;min-width:92px;cursor:pointer;line-height:1.1;
+  font-family:"Barlow Condensed","Barlow",sans-serif;font-weight:600;font-size:16px;letter-spacing:.04em;text-transform:uppercase;
+}
+.conv button:hover{filter:brightness(1.06)}
+.conv-msg{margin:10px 0 0;color:var(--ink-2);font-size:15px}
+.conv-msg.bad{color:var(--error)}
+.conv [hidden],.conv[hidden]{display:none}
 footer{margin-top:36px;color:var(--muted);font-size:13px}
 </style>
 </head>
@@ -131,6 +157,14 @@ footer{margin-top:36px;color:var(--muted);font-size:13px}
 </header>
 
 <main class="wrap">
+  <section class="conv" id="conv" aria-labelledby="conv-h" hidden>
+    <h2 class="section-label" id="conv-h">Coordinate converter</h2>
+    <label for="conv-in">Paste coordinates in almost any latitude and longitude format to get them in geocaching format.</label>
+    <textarea id="conv-in" rows="1" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="12.34567, -123.45678" aria-describedby="conv-msg"></textarea>
+    <div class="conv-out" id="conv-row" hidden><output id="conv-out" for="conv-in"></output><button type="button" id="conv-copy">Copy</button></div>
+    <p class="conv-msg" id="conv-msg" role="status"></p>
+  </section>
+
   <p class="note">You never need these. Everything required to solve each cache is on its cache page and in the field. Each tool runs entirely in your browser: nothing you type is sent anywhere, and it keeps working once it has loaded, even if you lose signal.</p>
 
   <h2 class="section-label">The tools</h2>
@@ -303,5 +337,145 @@ footer{margin-top:36px;color:var(--muted);font-size:13px}
 
   <footer>AdequateFootwear · Tools of the Trade</footer>
 </main>
+<script>
+/* COORDS-START: reads a latitude and longitude, and writes them as N dd° mm.mmm W ddd° mm.mmm. No page access. */
+const Coords = (() => {
+  const UNIT = ['degrees', 'minutes', 'seconds'], MAX = { lat: 90, lon: 180 }, NAME = { lat: 'latitude', lon: 'longitude' };
+  const HEMI = { N: ['lat', false], S: ['lat', true], E: ['lon', false], W: ['lon', true] };
+  const WORD = /^(?:(north|south|east|west)|(latitude|lat)|(longitude|long|lon|lng)|(degrees|degree|deg|d)|(minutes|minute|mins|min|m)|(seconds|second|secs|sec)|([nsew]))/i;
+  const fail = (m) => { throw new Error(m); };
+
+  function tokens(text) {
+    let s = text.replace(/[\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/g, '').replace(/[−–—‒‐‑]/g, '-')
+      .replace(/''|′′|’’|´´|``/g, '"').replace(/^\s*geo:|\bWGS[\s-]?84\b/gi, ' ').trim();
+    // A comma between two digits is a decimal comma only when nothing uses a point and it can't be separating a list.
+    const pairs = s.match(/\d,(?=\d)/g) || [], letters = /[nsew]/i.test(s.replace(/seconds?|secs?|degrees?|deg|minutes?|longitude|latitude/gi, ''));
+    if (pairs.length && !/\d\.\d/.test(s) && !/\d,\d+,\d/.test(s) && (letters || pairs.length === 2)) s = s.replace(/(\d),(?=\d)/g, '$1.');
+    const bare = !letters && (s.match(/\d+(?:\.\d+)?/g) || []).length === 2;
+    const out = []; let i = 0;
+    while (i < s.length) {
+      const rest = s.slice(i), prev = out[out.length - 1], num = /^(?:\d+(?:\.\d*)?|\.\d+)/.exec(rest);
+      if (num) { out.push({ t: 'num', text: num[0] }); i += num[0].length; continue; }
+      const c = s[i];
+      let unit = /[°º˚*]/.test(c) ? 0 : /['′‘’´`ʹ]/.test(c) ? 1 : /["″“”ʺ]/.test(c) ? 2 : -1, len = 1;
+      const w = WORD.exec(rest);
+      if (w) {
+        len = w[0].length;
+        const back = out[out.length - 2];
+        if (w[2] || w[3]) out.push({ t: 'label', kind: w[2] ? 'lat' : 'lon' });
+        else if (w[4] || w[5] || w[6]) unit = w[4] ? 0 : w[5] ? 1 : 2;
+        // In 12d34m56s the small s is seconds; anywhere else it is south.
+        else if (c === 's' && len === 1 && prev && prev.t === 'num' && back && back.word && back.unit === 1) unit = 2;
+        else out.push({ t: 'hemi', c: c.toUpperCase() });
+      } else if (c === '-' || c === '+') {
+        const digitNext = /^.\s*[\d.]/.test(rest), tightNext = /^.[\d.]/.test(rest), gap = /\s/.test(s[i - 1] || ' ');
+        if (!digitNext) { if (!letters) fail('There’s a dash or plus sign with no number after it.'); }
+        else if (!prev || prev.t !== 'num' || prev.after || (gap && tightNext) || (bare && !gap)) out.push({ t: 'sign', neg: c === '-' });
+        else if (gap && !letters) fail('I can’t tell whether that dash is a minus sign. Put it right against its number, or use N, S, E and W.');
+      } else if (/[,;\/|\n]/.test(c)) { if (prev) prev.after = true; }
+      else if (unit < 0 && !/[\s:=.()[\]]/.test(c)) fail(`I can’t read “${String.fromCodePoint(s.codePointAt(i))}” as part of a latitude and longitude.`);
+      if (unit >= 0) {
+        if (!prev || prev.t !== 'num' || prev.unit !== undefined) fail(`The mark for ${UNIT[unit]} needs a number just before it.`);
+        prev.unit = unit; prev.word = !!w;
+      }
+      i += len;
+    }
+    return out;
+  }
+
+  /* The numbers of one half: [degrees], [degrees, minutes] or [degrees, minutes, seconds] */
+  function half(kind, nums, letter) {
+    const name = NAME[kind];
+    if (!nums.length) fail(`I can’t find a number for the ${name}.`);
+    if (nums.length > 3) fail(`The ${name} has ${nums.length} numbers, and it can have at most three: degrees, minutes and seconds.`);
+    let parts = nums.map((n) => n.text), neg = nums[0].neg;
+    nums.forEach((n, k) => {
+      if (n.unit !== undefined && n.unit !== k) fail(`In the ${name}, ${n.text} is marked as ${UNIT[n.unit]} where the ${UNIT[k]} should be.`);
+      if (k && n.neg !== undefined) fail(`In the ${name}, only the degrees can have a plus or minus sign.`);
+      if (k < nums.length - 1 && /\.\d*[1-9]/.test(n.text)) fail(`In the ${name}, only the last number can have decimals.`);
+    });
+    if (letter) {
+      if (neg && !HEMI[letter][1]) fail(`The ${name} has both ${letter} and a minus sign, which disagree.`);
+      neg = HEMI[letter][1];
+      // Run together, as in N1220.740 or 122044N: degrees take two digits in a latitude and three in a longitude.
+      const w = kind === 'lat' ? 2 : 3, run = nums[0].unit === undefined && nums.length === 1 && new RegExp(`^(\\d{${w}})(\\d\\d)(\\d\\d)?(\\.\\d*)?$`).exec(parts[0]);
+      if (run) parts = run[3] ? [run[1], run[2], run[3] + (run[4] || '')] : [run[1], run[2] + (run[4] || '')];
+    }
+    const v = parts.map(Number);
+    for (let k = 1; k < v.length; k++) if (v[k] >= 60) fail(`In the ${name}, the ${UNIT[k]} are ${parts[k]}, but they must be less than 60.`);
+    if (v[0] + (v[1] || 0) / 60 + (v[2] || 0) / 3600 > MAX[kind]) fail(`The ${name} can’t be more than ${MAX[kind]}°.${kind === 'lat' && !letter ? ' If the longitude comes first, label the numbers with N, S, E and W.' : ''}`);
+    const mm = Math.floor(v[0] * 60000 + (v[1] || 0) * 1000 + (v[2] || 0) * 1000 / 60 + 0.5 + 1e-6); // thousandths of a minute
+    const pad = (n, w) => String(n).padStart(w, '0');
+    return { form: v.length, text: `${kind === 'lat' ? (neg && mm ? 'S' : 'N') : (neg && mm ? 'W' : 'E')} ${pad(Math.floor(mm / 60000), kind === 'lat' ? 2 : 3)}° ${pad(Math.floor(mm % 60000 / 1000), 2)}.${pad(mm % 1000, 3)}` };
+  }
+
+  function read(text) { // { text, lat, lon, note } or { err } or { empty }
+    if (!String(text).trim()) return { empty: true };
+    try {
+      const items = [];
+      let sign;
+      for (const t of tokens(String(text))) {
+        if (t.t === 'sign') { sign = t.neg; continue; }
+        if (t.t === 'num' && sign !== undefined) t.neg = sign;
+        sign = undefined; items.push(t);
+      }
+      const nums = items.filter((t) => t.t === 'num'), hemis = items.filter((t) => t.t === 'hemi'), labels = items.filter((t) => t.t === 'label');
+      if (nums.length < 2) fail('Type a latitude and a longitude.');
+      if (hemis.length === 1) fail(`There’s only one direction letter, ${hemis[0].c}. Give both (N or S, and E or W), or use minus signs for south and west.`);
+      if (hemis.length > 2) fail('There are more than two direction letters. Paste one pair of coordinates at a time.');
+      if (nums.length > 6) fail('There are too many numbers for one latitude and longitude. Paste one pair at a time.');
+      const main = items.filter((t) => t.t !== 'label'), at = hemis.map((h) => main.indexOf(h));
+      let cut; // how many of the numbers belong to the first half
+      if (hemis.length && at[0] === 0) cut = at[1] - 1;
+      else if (hemis.length && at[1] === main.length - 1) cut = at[0];
+      else {
+        const degs = nums.filter((n) => n.unit === 0);
+        if (degs.length === 2) cut = nums.indexOf(degs[1]);
+        else if (nums.length % 2 === 0) cut = nums.length / 2;
+        else fail('I can’t tell where the latitude ends and the longitude starts. Try adding N, S, E and W.');
+      }
+      const kinds = hemis.length ? hemis.map((h) => HEMI[h.c][0]) : labels.length === 2 ? labels.map((l) => l.kind) : ['lat', 'lon'];
+      if (kinds[0] === kinds[1]) fail(`Both halves are marked as a ${NAME[kinds[0]]}. One should be a latitude (N or S) and the other a longitude (E or W).`);
+      const h = [nums.slice(0, cut), nums.slice(cut)].map((n, k) => half(kinds[k], n, hemis[k] && hemis[k].c));
+      const [lat, lon] = kinds[0] === 'lat' ? h : [h[1], h[0]];
+      const plain = !hemis.length && nums.every((n) => n.neg === undefined);
+      return { text: `${lat.text} ${lon.text}`, lat: lat.text, lon: lon.text,
+        note: plain ? 'There were no letters or minus signs, so this is read as north and east. For south or west, add a minus sign or a letter.' : '' };
+    } catch (e) { return { err: e.message }; }
+  }
+  return { read };
+})();
+/* COORDS-END */
+
+(() => {
+  const $ = (id) => document.getElementById(id), box = $('conv-in'), row = $('conv-row'), out = $('conv-out'), msg = $('conv-msg'), copy = $('conv-copy');
+  let wait, back;
+  const say = (t, bad) => { msg.textContent = t; msg.classList.toggle('bad', !!bad); };
+  function show() {
+    const r = Coords.read(box.value);
+    clearTimeout(wait); clearTimeout(back); copy.textContent = 'Copy';
+    row.hidden = !r.text; out.textContent = ''; box.removeAttribute('aria-invalid');
+    if (r.empty) say('For example, 12.34567, -123.45678 becomes N 12° 20.740 W 123° 27.407.');
+    else if (r.text) {
+      const [a, b] = [r.lat, r.lon].map((t) => { const s = document.createElement('span'); s.textContent = t; return s; });
+      out.append(a, ' ', b); say(r.note);
+    } else { say(''); wait = setTimeout(() => { say(r.err, true); box.setAttribute('aria-invalid', 'true'); }, 700); } // not while it's still being typed
+  }
+  function done(ok) {
+    copy.textContent = ok ? 'Copied' : 'Press and hold';
+    clearTimeout(back); back = setTimeout(() => { copy.textContent = 'Copy'; }, 1800);
+  }
+  function byHand() { // no clipboard access: select the text and try the older way
+    const sel = getSelection(), g = document.createRange(); g.selectNodeContents(out); sel.removeAllRanges(); sel.addRange(g);
+    let ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+    done(ok);
+  }
+  copy.addEventListener('click', () => {
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(out.textContent).then(() => done(true), byHand); else byHand();
+  });
+  box.addEventListener('input', show);
+  $('conv').hidden = false; show();
+})();
+</script>
 </body>
 </html>

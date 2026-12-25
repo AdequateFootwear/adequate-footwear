@@ -10,6 +10,7 @@ None of these tools is needed to solve any cache. Everything required is on each
 
 | Tool | Address | What it does |
 |---|---|---|
+| Coordinate converter | https://adequatefootwear.github.io/adequate-footwear/ | At the top of the main page: paste a latitude and longitude in almost any form (decimal degrees, degrees and minutes, or degrees, minutes and seconds) and copy it in geocaching format. |
 | Read the Sign | https://adequatefootwear.github.io/adequate-footwear/read-the-sign/ | Decodes (line, word, character) sign puzzles, with adjustable counting rules and a trace of every triple. First built for GCAZ6T9. |
 | Coordinate Formulas | https://adequatefootwear.github.io/adequate-footwear/coordinate-formulas/ | Reads coordinate formulas (multi-word and hyphenated names included), takes the values you’ve found, and assembles the coordinates with range checks and the distance from the listed coordinates (2-mile rule). |
 | Day of the Week | https://adequatefootwear.github.io/adequate-footwear/day-of-the-week/ | Conway’s Doomsday rule: the formulas and why they work, a calculator that shows every step on a 7-day wheel, and a practice game. |

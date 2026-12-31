@@ -3,7 +3,8 @@
 This repository is **public**, and GitHub Pages publishes it to the open internet at
 https://adequatefootwear.github.io/adequate-footwear/ from the `main` branch, root folder.
 It holds Aegis's (AdequateFootwear's) **solver-facing helper tools** for its own geocaches,
-the "Tools of the Trade" (TOTTs). Aegis uses **it/its** pronouns.
+"Adequate's Toolbox" (called "Tools of the Trade", or TOTTs, until 2026-12-31; the repository's name
+and every address stay as they were). Aegis uses **it/its** pronouns.
 
 ## The charter
 Make puzzles *slightly* more accessible: take the tedium out, never hand solvers the method.
@@ -33,9 +34,11 @@ Make puzzles *slightly* more accessible: take the tedium out, never hand solvers
 - **House look** (copy it from `read-the-sign/index.html`, since tools can't share a stylesheet):
   the forest-green-and-brass tokens on `:root` (light, dark, and `[data-theme]` blocks, plus
   `color-scheme`), the compass-needle favicon, and the green `.band` masthead with the brass
-  topo-contour SVG and the "Tools of the Trade" bar linking back to `../`. Green (`--accent`) is
+  topo-contour SVG and the "Adequate's Toolbox" bar linking back to `../`. Green (`--accent`) is
   for actions and highlights; red (`--error`) is only for things that went wrong; brass
   (`--brass`) is for small labels. Keep text at 4.5:1 contrast or better, and input borders at 3:1.
+- The main `index.html` alone links to Adequate's Shoebox (`https://adequatefootwear.github.io/adequate-shoebox/`),
+  at the top right of its bar. Tool pages keep "AdequateFootwear" there: on a phone they have no room for both.
 - Every tool links back to the index (`../`), and every tool is listed in `index.html` and in
   `README.md`.
 - **The coordinate converter** sits at the top of the main `index.html`, by the owner's choice, and is the

@@ -1,8 +1,10 @@
-# adequate-footwear
+# Adequate's Toolbox
 
 Optional files and tools associated with AdequateFootwear's geocaches.
 
-**Live site:** https://adequatefootwear.github.io/adequate-footwear/
+**Live site:** https://adequatefootwear.github.io/adequate-footwear/ (called Tools of the Trade until December 2026; the address hasn't changed)
+
+**Sister site:** [Adequate's Shoebox](https://adequatefootwear.github.io/adequate-shoebox/), AdequateFootwear's trackable collection
 
 None of these tools is needed to solve any cache. Everything required is on each cache page and in the field. The tools run entirely in the browser and send nothing anywhere. Tools built with help from Claude (Anthropic).
 
